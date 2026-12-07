@@ -29,6 +29,7 @@ A repeat marks the last fix as failed. Only evidence from a named build can clos
 | D6 | 2026-12-07 | bar.md is confirmed; phones are not a launch target | Owner: "confirms" | owner |
 | D7 | 2026-12-07 | Autopilot runs #4-#14 for 8 hours with up to 4 workers and a Claude reviewer | Owner: "yes" | owner |
 | D8 | 2026-12-07 | Blender and ffmpeg are installed with Homebrew | Owner: "yes" | owner |
+| D9 | 2026-12-07 | The latest playable address moves from port 4173 to 4317 | Another project on this machine already uses 4173 | coordinator |
 
 ## Only the owner can decide
 
