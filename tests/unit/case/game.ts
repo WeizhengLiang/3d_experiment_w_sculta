@@ -1,4 +1,3 @@
-import audio from '../../../src/audio/system';
 import { createCaseSystem } from '../../../src/case/system';
 import { GameClock } from '../../../src/core/clock';
 import { EventBus } from '../../../src/core/events';
@@ -6,10 +5,6 @@ import { loadSave, saveGame } from '../../../src/core/save';
 import { settingsStore } from '../../../src/core/settings';
 import { StateMachine } from '../../../src/core/state';
 import { ServiceRegistry, type GameContext } from '../../../src/core/system';
-import input from '../../../src/input/system';
-import physics from '../../../src/physics/system';
-import look from '../../../src/render/system';
-import scene from '../../../src/scene/system';
 import { memoryStorage } from '../core/storage';
 import { fairCase } from './fixtures';
 
@@ -31,9 +26,25 @@ export function game(storage = memoryStorage()) {
     get camera(): never { throw new Error('No camera in this test'); },
     get uiRoot(): never { throw new Error('No UI in this test'); },
   };
-  input.init(ctx);
+  ctx.services.provide('picking', { setClickable() {}, focus() {} });
   system.init(ctx);
-  for (const stub of [physics, scene, look, audio]) stub.init(ctx);
+  ctx.services.provide('collapse', { async prepare() {}, async play() {}, skip() {} });
+  ctx.services.provide('diorama', {
+    async load(id) {
+      return {
+        id, sizeM: [8, 6], models: [], light: 'calm',
+        camera: { target: [2, 1, 3], distance: 10, pitchDeg: 45, yawDeg: 0, orbitLimitDeg: 90, zoom: [1, 2] },
+      };
+    },
+    current: () => null,
+    object: () => undefined,
+  });
+  ctx.services.provide('look', {
+    setLight() {},
+    setFocus() {},
+    material() { throw new Error('No materials in this test'); },
+  });
+  ctx.services.provide('audio', { async unlock() {}, setStormIntensity() {}, ui() {}, voice() {} });
   ctx.state.goto('title');
   ctx.state.goto('hub');
   const runtime = ctx.services.get('caseRuntime');

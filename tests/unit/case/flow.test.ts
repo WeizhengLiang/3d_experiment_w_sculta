@@ -32,7 +32,9 @@ it('loads and prepares at intro, plays once at peak, investigates, deduces, then
     calls.push(`play in ${ctx.state.state}`);
     return new Promise<void>(resolve => { finishCollapse = resolve; });
   });
-  vi.spyOn(ctx.services.get('look'), 'setLight').mockImplementation(light => { calls.push(`light ${light}`); });
+  const look = ctx.services.get('look');
+  vi.spyOn(look, 'setLight').mockImplementation(light => { calls.push(`light ${light}`); });
+  vi.spyOn(look, 'setFocus').mockImplementation(target => { calls.push(`focus ${target.join(',')}`); });
   vi.spyOn(ctx.services.get('audio'), 'setStormIntensity').mockImplementation(x => { calls.push(`volume ${x}`); });
   ctx.events.on('state:change', ({ to }) => states.push(to));
   ctx.events.on('storm:phase', ({ phase }) => calls.push(phase));
@@ -67,7 +69,7 @@ it('loads and prepares at intro, plays once at peak, investigates, deduces, then
     'caseIntro', 'storm', 'pause', 'storm', 'investigate', 'deduce', 'investigate', 'deduce', 'caseResult', 'hub',
   ]);
   expect(calls).toEqual([
-    'load pump-house in caseIntro', 'light calm', 'prepare pump-house in caseIntro',
+    'load pump-house in caseIntro', 'light calm', 'focus 2,1,3', 'prepare pump-house in caseIntro',
     'calm', 'volume 0', 'build', 'volume 0.5', 'light storm', 'peak', 'volume 1', 'play in storm',
     'settle', 'volume 0.25', 'after', 'volume 0', 'light dusk', 'play in caseResult',
   ]);
