@@ -51,6 +51,8 @@ There is no concept art yet. Until there is, each screen has a written frame. Th
 | Draw calls at the storm peak | ≤ 300 a frame |
 | Live debris bodies | ≤ 300 at one time |
 | Recorded collapse pieces | ≤ 400 for each diorama |
+| Triangles for each diorama, pieces included | ≤ 150,000 |
+| Texture files in the shipped build | ≤ 2 MB in total (the clay detail is procedural) |
 | Storm particles | 1,000,000 WebGPU high, 200,000 WebGPU low, 50,000 WebGL 2 |
 | Lights | 1 key light with shadows, 1 hemisphere fill, ≤ 4 point lights |
 | Paid generation spend | 0 |
