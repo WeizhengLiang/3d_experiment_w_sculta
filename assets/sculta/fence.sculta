@@ -1,0 +1,9 @@
+# A two-bay split rail with hand-pointed posts.
+def rail(span) = box(span,0.11,0.135) | bevel(all,0.022) | mat("salt oak",color=(0.54,0.41,0.29),roughness=1)
+_post = extrude2d([(-0.09,0),(0.09,0),(0.09,1.21),(-0.025,1.32),(-0.09,1.25)],-0.084,0.084)
+  | rot(90,0,0) | align_z0(0) | mat("end grain",color=(0.65,0.50,0.33),roughness=0.96)
+postLeft = _post | move(-1.64,0,0)
+postMid = _post
+postRight = _post | rot(0,0,180) | move(1.64,0,0)
+westRails = rail(1.69) | rot(0,-2,0) | array(2,(0,0,0.47)) | move(-0.82,-0.075,0.51)
+eastRails = rail(1.69) | rot(0,3,0) | array(2,(0,0,0.47)) | move(0.82,0.075,0.50)

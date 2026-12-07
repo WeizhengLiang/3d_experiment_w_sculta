@@ -1,0 +1,9 @@
+# Wide open stave tank with a shallow surface of green brine below the lip.
+base = cyl(1.02,0.14,segs=20) | bevel(outer_rim,0.024) | align_z0(0) | color(0.54,0.39,0.25)
+staves = pipe(1.05,0.96,1.00,segs=20) | align_z0(0.10)
+  | mat("wet cedar",color=(0.64,0.46,0.30),roughness=0.97)
+bands = pipe(1.075,1.03,0.07,segs=20) | array(2,(0,0,0.62)) | align_z0(0.28) | color(0.30,0.33,0.30)
+brine = cyl(0.965,0.03,segs=20) | align_z0(0.80)
+  | mat("brine",color=(0.46,0.70,0.64),roughness=0.30)
+rim = pipe(1.065,0.94,0.065,segs=20) | align_z0(1.055) | color(0.83,0.76,0.61)
+dipBoard = box(0.23,1.78,0.055) | bevel(all,0.018) | rot(0,0,-12) | move(0.71,0.08,1.145) | color(0.56,0.40,0.26)
