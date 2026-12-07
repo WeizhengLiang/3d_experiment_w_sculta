@@ -5,8 +5,7 @@ import { EventBus } from '../../../src/core/events';
 import { saveStore } from '../../../src/core/save';
 import { settingsStore } from '../../../src/core/settings';
 import { StateMachine } from '../../../src/core/state';
-import { ServiceRegistry, SystemRunner, type GameContext, type GameSystem } from '../../../src/core/system';
-import sceneSystem from '../../../src/scene/system';
+import { ServiceRegistry, SystemRunner, type DioramaService, type GameContext, type GameSystem } from '../../../src/core/system';
 
 function context(): GameContext {
   const events = new EventBus();
@@ -28,12 +27,9 @@ it('provides a named service once and reports missing and duplicate names', () =
   expect(services.get('example')).toBe(0);
 });
 
-it('loads a diorama with its width and depth in metres', async () => {
-  const ctx = context();
-  await sceneSystem.init(ctx);
-  const { sizeM } = await ctx.services.get('diorama').load('pump-house');
-  expectTypeOf(sizeM).toEqualTypeOf<[number, number]>();
-  expect(sizeM).toEqual([0, 0]);
+// The contract only fixes the type. Loading real dioramas is tested by the scene stream.
+it('types a loaded diorama size as width and depth in metres', () => {
+  expectTypeOf<Awaited<ReturnType<DioramaService['load']>>['sizeM']>().toEqualTypeOf<[number, number]>();
 });
 
 it('awaits each init and dispatches fixed steps and frames in system order', async () => {
