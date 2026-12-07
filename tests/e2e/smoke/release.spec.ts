@@ -5,8 +5,11 @@ test('the release build reaches title with no page errors', async ({ page }) => 
   const logs: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
   page.on('console', message => logs.push(message.text()));
+  const started = Date.now();
   await page.goto(new URL('/?tier=webgl2', process.env.SALT_RELEASE_URL).href);
   await expect(page.locator('#state')).toHaveText('title');
+  // Recorded so CI shows the boot-time trend; the budget lives in docs/bar.md.
+  console.info(`Release build reached title in ${Date.now() - started} ms`);
   await page.evaluate(() => new Promise<void>(resolve =>
     requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
   ));
