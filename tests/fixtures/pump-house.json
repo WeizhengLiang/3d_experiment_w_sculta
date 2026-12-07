@@ -1,0 +1,21 @@
+{
+  "id": "pump-house",
+  "title": "case.pump.title",
+  "dioramaId": "pump-house",
+  "introTextId": "case.pump.intro",
+  "storm": { "durationS": 30, "windDir": [1, 0, 0], "strength": 1, "trackUrl": "./assets/tracks/pump.json" },
+  "clues": [
+    { "id": "latch", "objectId": "door", "titleId": "clue.latch", "textId": "clue.latch.text", "kind": "break" }
+  ],
+  "characters": [
+    { "id": "keeper", "nameId": "character.keeper", "figure": { "coat": "ochre" } }
+  ],
+  "statements": [
+    { "id": "locked", "characterId": "keeper", "textId": "statement.locked", "unlockedBy": ["latch"] }
+  ],
+  "causes": [
+    { "id": "wind", "textId": "cause.wind", "supportedBy": ["latch"], "ruledOutBy": [] }
+  ],
+  "answer": { "causeId": "wind", "links": [{ "statementId": "locked", "clueId": "latch" }] },
+  "feedback": [{ "id": "correct", "textId": "feedback.correct" }]
+}

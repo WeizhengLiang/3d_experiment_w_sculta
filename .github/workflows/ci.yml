@@ -9,8 +9,19 @@ permissions:
   contents: read
 
 jobs:
-  "ci":
+  ci:
     runs-on: ubuntu-latest
     steps:
-      - name: Placeholder for the product's tests
-        run: echo "Replace this step with the product test command."
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install-deps chromium
+      - run: npm run check
+      - uses: actions/upload-artifact@v4
+        with:
+          name: title-webgl2
+          path: test-results/**/title-webgl2.png
+          if-no-files-found: error

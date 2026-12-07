@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#e7d9c5">
+    <title>After the Salt Storm</title>
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg">
+    <style>
+      :root { font-family: ui-monospace, monospace; color: #392c23; background: #e7d9c5; }
+      body { margin: 0; }
+      canvas { display: block; width: 100vw; height: 100dvh; }
+      #hud { position: fixed; inset: auto 0 0; padding: 1.25rem; pointer-events: none; }
+      footer { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; }
+      footer span { background: #f5eddf; padding: .38rem .6rem; border-radius: .2rem; }
+      #build { font-size: .75rem; }
+      [role=alert] { background: #f5eddf; padding: .6rem; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <canvas id="scene" role="img" aria-label="Clay box on a ground plane"></canvas>
+      <div id="hud"></div>
+    </main>
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>
