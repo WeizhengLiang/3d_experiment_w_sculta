@@ -123,6 +123,72 @@ window.__salt = {
 };
 ```
 
+### Systems and services (added 2026-12-07)
+
+- `src/core/system.ts` defines `GameSystem`, `GameContext` and the service types below.
+- `src/main.ts` finds every `src/<stream>/system.ts` with `import.meta.glob` and runs the systems in `order`.
+- A stream plugs into the game only through its own `system.ts`. It never edits `main.ts`.
+- A stream offers a service with `ctx.services.provide(name, impl)` and uses another stream's service with `ctx.services.get(name)`.
+- Heavy modules (Rapier, Tone.js, diorama assets) load only after the state leaves `title`.
+
+```ts
+interface GameSystem {
+  id: string;
+  order: number; // input 10, case 20, physics 30, world 40, vfx 50, scene 60, look 90, audio 95, ui 100
+  init(ctx: GameContext): void | Promise<void>;
+  fixedUpdate?(ctx: GameContext, stepS: number): void; // 60 Hz game clock
+  frame?(ctx: GameContext, alpha: number): void;       // once per rendered frame
+  dispose?(): void;
+}
+interface GameContext {
+  renderer: WebGPURenderer; scene: Scene; camera: PerspectiveCamera;
+  clock: GameClock; events: EventBus<GameEvents>; state: StateMachine;
+  settings: SettingsStore; save: SaveStore; tier: Tier; uiRoot: HTMLElement;
+  services: ServiceRegistry<Services>; // provide once; get throws a clear error if missing
+}
+type Services = {
+  wind: WindField; diorama: DioramaService; picking: PickingService; caseRuntime: CaseRuntime;
+  collapse: CollapseService; look: LookService; audio: AudioService;
+};
+// Owner stream in brackets.
+interface WindField { direction: Vec3; intensity: number; sample(p: Vec3, out?: Vec3): Vec3 }            // [Storm]
+interface DioramaService { load(id: string): Promise<Diorama>; object(id: string): Object3D | undefined;
+                           current(): Diorama | null }                                                    // [Scene]
+interface PickingService { setClickable(ids: string[]): void; focus(id: string | null): void }           // [Input]
+interface CaseRuntime { start(caseId: string): Promise<void>; view(): CaseView; findClue(clueId: string): void;
+                        hear(statementId: string): void; submit(causeId: string, links: Link[]): DeductionResult } // [Case logic]
+interface CollapseService { prepare(dioramaId: string): Promise<void>; play(): Promise<void>; skip(): void } // [Physics]
+interface LookService { setLight(preset: "calm" | "storm" | "dusk", blendS?: number): void;
+                        setFocus(target: Vec3): void }                                                    // [Look]
+interface AudioService { unlock(): Promise<void>; setStormIntensity(x: number): void;
+                         ui(sound: "hover" | "select" | "back" | "note"): void;
+                         voice(characterId: string, text: string): void }                                 // [Audio]
+```
+
+`CaseView`, `Link` and `DeductionResult` live in `src/case/schema.ts`:
+
+```ts
+type Link = { statementId: string; clueId: string };
+type CaseView = { caseId: string; clues: { id: string; found: boolean }[];
+  statements: { id: string; characterId: string; unlocked: boolean; heard: boolean }[];
+  causes: { id: string }[]; solved: boolean };
+type DeductionResult = { correct: boolean; feedbackId: string; wrongLinks: Link[] };
+```
+
+Added events:
+
+```ts
+"pick:hover": { objectId: string | null };
+"pick:select": { objectId: string };
+"ui:panel": { panel: "notebook" | "board" | "dialogue" | "settings" | "pause" | null };
+```
+
+### Case flow (added 2026-12-07)
+
+The Case logic stream owns the flow of one case, in `src/case/flow.ts`:
+`caseIntro` loads the diorama and prepares the collapse; `storm` runs the storm phases and plays the collapse;
+`investigate` and `deduce` use the case runtime; `caseResult` replays the true cause and saves progress.
+
 ### Quality tiers (`src/core/tier.ts`)
 
 `webgpu-high`, `webgpu-low`, `webgl2`. Chosen before the first frame. The player can override it in settings.
@@ -134,7 +200,7 @@ Each stream edits only its own paths. A need in another stream's paths becomes a
 
 | Stream | Paths |
 | --- | --- |
-| Foundation (coordinator issues only after the first merge) | `package.json`, `package-lock.json`, configs, `index.html`, `src/main.ts`, `src/core/**`, `src/case/schema.ts`, `.github/**`, `docs/**` |
+| Foundation (coordinator issues only after the first merge) | `package.json`, `package-lock.json`, configs, `index.html`, `src/main.ts`, `src/core/**`, `src/case/schema.ts`, `.github/**`, `docs/**`; the first stub of each `src/<stream>/system.ts` |
 | Look | `src/render/**` |
 | Storm | `src/world/**`, `src/vfx/**` |
 | Physics | `src/physics/**`, `tools/bake/**` |
