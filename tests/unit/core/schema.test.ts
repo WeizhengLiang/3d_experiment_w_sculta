@@ -1,8 +1,25 @@
 import { expect, it } from 'vitest';
 import { caseSchema } from '../../../src/case/schema';
-import sample from '../../fixtures/pump-house.json';
+import pumpHouse from '../../fixtures/pump-house.json';
 
-it('loads the sample case', () => {
+const figure = {
+  modelUrl: './assets/keeper.glb', color: '#ba7744', voice: { pitch: 1, timbre: 'round' }, idle: 'sway',
+};
+const sample = { ...pumpHouse, characters: pumpHouse.characters.map(character => ({ ...character, figure })) };
+
+it.each([
+  { coat: 'ochre' },
+  { ...figure, color: 'ochre' },
+  { ...figure, voice: { pitch: 0.49, timbre: 'round' } },
+  { ...figure, voice: { pitch: 2.01, timbre: 'round' } },
+  { ...figure, voice: { pitch: 1, timbre: 'loud' } },
+  { ...figure, idle: 'wave' },
+])('rejects an invalid villager figure %j', invalid => {
+  const character = { ...sample.characters[0], figure: invalid };
+  expect(caseSchema.safeParse({ ...sample, characters: [character] }).success).toBe(false);
+});
+
+it('loads the pump-house case with a typed villager figure', () => {
   expect(caseSchema.parse(sample)).toEqual(sample);
 });
 

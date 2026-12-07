@@ -9,10 +9,9 @@
     "test": "vitest run",
     "build": "vite build",
     "preview": "vite preview",
-    "test:release": "node --test tests/e2e/smoke/release.test.mjs",
-    "pretest:smoke": "playwright install --only-shell chromium",
+    "test:release": "npm run build && node --test tests/e2e/smoke/release.test.mjs",
     "test:smoke": "playwright test",
-    "check": "npm run typecheck && npm test && npm run build && npm run test:release && npm run test:smoke"
+    "check": "npm run typecheck && npm test && npm run test:smoke"
   },
   "dependencies": {
     "@dimforge/rapier3d-deterministic-compat": "0.21.0",

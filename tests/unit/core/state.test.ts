@@ -30,6 +30,39 @@ describe('state machine', () => {
     }
   });
 
+  it('preserves the running storm across pause and resume', () => {
+    const calls: string[] = [];
+    const machine = new StateMachine(new EventBus(), {
+      storm: {
+        enter: () => calls.push('start storm'),
+        pause: () => calls.push('pause storm'),
+        resume: () => calls.push('resume storm'),
+        exit: () => calls.push('stop storm'),
+      },
+      pause: {
+        enter: () => calls.push('open pause menu'),
+        exit: () => calls.push('close pause menu'),
+      },
+    });
+    follow(machine, 'title', 'hub', 'caseIntro', 'storm', 'pause', 'storm', 'investigate');
+    expect(calls).toEqual([
+      'start storm', 'pause storm', 'open pause menu', 'close pause menu', 'resume storm', 'stop storm',
+    ]);
+  });
+
+  it('finishes the current move before running a goto from an enter hook', () => {
+    const bus = new EventBus();
+    const changes: string[] = [];
+    bus.on('state:change', ({ from, to }) => changes.push(`${from} -> ${to} (${machine.state})`));
+    const machine = new StateMachine(bus, {
+      title: { enter: () => machine.goto('hub', 'queued') },
+      hub: { enter: args => changes.push(String(args)) },
+    });
+    expect(machine.goto('title')).toBe(true);
+    expect(machine.state).toBe('hub');
+    expect(changes).toEqual(['boot -> title (title)', 'queued', 'title -> hub (hub)']);
+  });
+
   it('runs exit and enter once and emits a change only on a legal move', () => {
     const bus = new EventBus();
     const exit = vi.fn();

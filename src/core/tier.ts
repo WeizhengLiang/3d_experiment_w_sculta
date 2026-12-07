@@ -1,5 +1,6 @@
 export const qualityTiers = ['webgpu-high', 'webgpu-low', 'webgl2'] as const;
 export type QualityTier = typeof qualityTiers[number];
+export type Tier = QualityTier;
 
 export function requestedTier(search: string, saved: QualityTier | null): QualityTier | null {
   const query = new URLSearchParams(search).get('tier');
