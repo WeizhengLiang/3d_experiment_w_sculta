@@ -1,0 +1,55 @@
+import type { GameSystem } from '../../../src/core/system';
+import type { CaseView } from '../../../src/case/schema';
+import { data } from './data';
+
+export const caseSystem: GameSystem = {
+  id: 'case', order: 20,
+  init(ctx) {
+    const view: CaseView = {
+      caseId: data.id, solved: false,
+      clues: data.clues.map(({ id }) => ({ id, found: id === 'latch' })),
+      statements: data.statements.map(({ id, characterId }) => ({
+        id, characterId, heard: false, unlocked: id === 'locked',
+      })),
+      causes: data.causes.map(({ id }) => ({ id })),
+    };
+    ctx.services.provide('caseRuntime', {
+      async start(caseId) {
+        if (caseId !== data.id) throw new Error('Unexpected case ' + caseId);
+        ctx.state.goto('caseIntro');
+        ctx.events.emit({ type: 'case:start', payload: { caseId } });
+        ctx.state.goto('storm');
+        if (!new URLSearchParams(location.search).has('holdStorm')) ctx.state.goto('investigate');
+      },
+      view: () => structuredClone(view),
+      findClue() {},
+      hear(statementId) {
+        const line = view.statements.find(s => s.id === statementId && s.unlocked);
+        if (line && !line.heard) {
+          line.heard = true;
+          ctx.events.emit({ type: 'statement:heard', payload: { caseId: data.id, statementId } });
+        }
+      },
+      submit(causeId, links) {
+        if (ctx.state.state !== 'deduce') throw new Error('Board submitted outside deduce');
+        const correct = causeId === 'wind' && links.length === 1 &&
+          links[0].statementId === 'locked' && links[0].clueId === 'latch';
+        const feedbackId = correct ? 'correct' : 'retry';
+        ctx.events.emit({ type: 'deduction:submit', payload: { caseId: data.id, causeId, links } });
+        if (correct) ctx.state.goto('caseResult');
+        ctx.events.emit({ type: 'deduction:result', payload: { caseId: data.id, correct, feedbackId } });
+        return { correct, feedbackId, wrongLinks: [] };
+      },
+    });
+  },
+};
+
+export const audioSystem: GameSystem = {
+  id: 'audio', order: 95,
+  init({ services }) {
+    services.provide('audio', {
+      async unlock() {}, setStormIntensity() {}, ui() {},
+      voice(characterId, text) { console.info('voice', characterId, text); },
+    });
+  },
+};

@@ -1,0 +1,287 @@
+import type { ComponentChildren } from 'preact';
+import { useLayoutEffect, useRef, useState } from 'preact/hooks';
+import type { GameContext } from '../core/system';
+import type { GameEvents } from '../core/events';
+import type { GameStateId } from '../core/state';
+import { settingsSchema, type Settings } from '../core/settings';
+import { Board, blankBoard } from './board';
+import { caseText } from './catalog';
+import { Dialogue, Notebook } from './evidence';
+import { SettingsPanel } from './settings';
+import ui from './strings.en.json';
+
+type Layer = { kind: 'settings' | 'credits' | 'notebook' } | { kind: 'dialogue'; id: string };
+const caseOne = 'pump-house';
+const focusable = 'button:enabled, input:enabled, select:enabled';
+
+export function Overlay({ ctx }: { ctx: GameContext }) {
+  const runtime = ctx.services.get('caseRuntime');
+  const audio = ctx.services.get('audio');
+  const [settings, setSettings] = useState(() => ctx.settings.load());
+  const [saveError, setSaveError] = useState(false);
+  const [state, setState] = useState(ctx.state.state);
+  const [layer, setLayer] = useState<Layer | null>(null);
+  const [draft, setDraft] = useState(blankBoard);
+  const [feedback, setFeedback] = useState('');
+  const [opening, setOpening] = useState(false);
+  const [failure, setFailure] = useState<{ resume?: GameStateId } | null>(null);
+  const [, refresh] = useState(0);
+  const resumeState = useRef<GameStateId>('investigate');
+  const savedDestination = useRef<GameStateId | undefined>(undefined);
+  const focusAfterClose = useRef<string | undefined>(undefined);
+  const root = useRef<HTMLDivElement>(null);
+  const view = runtime.view();
+  const copy = caseText(view.caseId);
+  const screen = layer?.kind ?? state;
+  const textSize = Math.min(2, Math.max(1, settings.textSize));
+  const fontSize = textSize + 'rem';
+  const panel: GameEvents['ui:panel']['panel'] = screen === 'deduce' ? 'board' :
+    screen === 'settings' || screen === 'notebook' || screen === 'dialogue' || screen === 'pause' ? screen : null;
+
+  const modal = panel !== null || layer !== null;
+
+  function speak(id: string) {
+    setLayer({ kind: 'dialogue', id });
+    runtime.hear(id);
+  }
+  function talkTo(characterId: string) {
+    const lines = runtime.view().statements.filter(s => s.characterId === characterId && s.unlocked);
+    const first = lines.find(s => !s.heard) ?? lines[0];
+    if (first) speak(first.id);
+  }
+
+  useLayoutEffect(() => {
+    let unlocked = false;
+    function onActivate(event: MouseEvent) {
+      if (!unlocked) {
+        unlocked = true;
+        void audio.unlock().catch(() => { unlocked = false; });
+      }
+      if (event.target instanceof Element && event.target.closest('button')) audio.ui('select');
+    }
+    ctx.uiRoot.addEventListener('click', onActivate, true);
+    const off = [
+      ctx.events.on('state:change', ({ from, to }) => {
+        if (to === 'pause') resumeState.current = from;
+        setState(to);
+        setLayer(null);
+        // Let the case flow finish its storm and settle the evidence before reopening a saved panel.
+        if (to === 'investigate') {
+          const destination = savedDestination.current;
+          savedDestination.current = undefined;
+          if (destination === 'deduce' || destination === 'caseResult') ctx.state.goto('deduce');
+          if (destination === 'caseResult' || destination === 'pause') ctx.state.goto(destination);
+        }
+      }),
+      ctx.events.on('case:start', () => {
+        setDraft(blankBoard());
+        setFailure(null);
+        setFeedback('');
+        refresh(n => n + 1);
+      }),
+      ctx.events.on('clue:found', () => refresh(n => n + 1)),
+      ctx.events.on('statement:heard', ({ caseId, statementId }) => {
+        if (ctx.state.state === 'investigate' && caseId === runtime.view().caseId) {
+          refresh(n => n + 1);
+          setLayer(current => !current || current.kind === 'dialogue' ? { kind: 'dialogue', id: statementId } : current);
+        }
+      }),
+      ctx.events.on('deduction:result', ({ caseId, correct, feedbackId }) => {
+        if (caseId === runtime.view().caseId) setFeedback(caseText(caseId).feedback(feedbackId) || (correct ? ui.correct : ui.incorrect));
+      }),
+      ctx.events.on('settings:change', ({ settings }) => setSettings(settings)),
+    ];
+    return () => {
+      off.forEach(stop => stop());
+      ctx.uiRoot.removeEventListener('click', onActivate, true);
+      ctx.events.emit({ type: 'ui:panel', payload: { panel: null } });
+    };
+  }, [ctx, runtime, audio]);
+
+  useLayoutEffect(() => {
+    if (screen !== 'investigate') return;
+    return ctx.events.on('pick:select', ({ objectId }) => talkTo(objectId));
+  }, [ctx, runtime, screen]);
+
+  useLayoutEffect(() => {
+    ctx.events.emit({ type: 'ui:panel', payload: { panel } });
+  }, [ctx, panel]);
+
+  useLayoutEffect(() => {
+    const element = root.current;
+    if (!element) return;
+    const target = Array.from(element.querySelectorAll<HTMLElement>('[data-action]'))
+      .find(el => el.dataset.action === focusAfterClose.current);
+    (target ?? element.querySelector<HTMLElement>('[tabindex="-1"]'))?.focus({ preventScroll: true });
+    focusAfterClose.current = undefined;
+  }, [screen]);
+
+  function back() {
+    if (layer) {
+      focusAfterClose.current = layer.kind === 'dialogue' ? 'talk-' + statement?.characterId : layer.kind;
+      setLayer(null);
+    } else if (state === 'pause') {
+      focusAfterClose.current = 'pause';
+      ctx.state.goto(resumeState.current);
+    } else if (state === 'deduce') {
+      focusAfterClose.current = 'board';
+      ctx.state.goto('investigate');
+    } else if (state === 'investigate' || state === 'storm') {
+      ctx.state.goto('pause');
+    }
+  }
+  useLayoutEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
+      if (event.key === 'Escape' && (layer || ['pause', 'deduce', 'storm', 'investigate'].includes(state))) {
+        event.preventDefault();
+        if (!event.repeat) back();
+      }
+      if (event.key !== 'Tab' || !root.current || !modal) return;
+      const buttons = root.current.querySelectorAll<HTMLElement>(focusable);
+      const first = buttons[0], last = buttons[buttons.length - 1];
+      if (!root.current.contains(document.activeElement)) {
+        event.preventDefault();
+        (event.shiftKey ? last : first)?.focus();
+      } else if ((event.shiftKey && (document.activeElement === first || document.activeElement?.id === 'salt-heading')) || (!event.shiftKey && document.activeElement === last)) {
+        event.preventDefault();
+        (event.shiftKey ? last : first)?.focus();
+      }
+    }
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
+
+  function changeSettings(next: Settings) {
+    const validated = settingsSchema.parse(next);
+    setSaveError(!ctx.settings.save(validated));
+    ctx.events.emit({ type: 'settings:change', payload: { settings: validated } });
+  }
+
+  async function start(continueFrom?: GameStateId) {
+    if (opening) return;
+    setFailure(null);
+    setOpening(true);
+    savedDestination.current = continueFrom;
+    try {
+      if (ctx.state.state === 'title') ctx.state.goto('hub');
+      if (continueFrom === 'hub') return;
+      await runtime.start(caseOne);
+      // A runtime may accept the case while leaving its intro transition to the caller.
+      if (ctx.state.state === 'hub') ctx.state.goto('caseIntro', { caseId: caseOne });
+      if (!runtime.view().caseId) setFailure({ resume: continueFrom });
+    } catch {
+      savedDestination.current = undefined;
+      setFailure({ resume: continueFrom });
+    } finally {
+      setOpening(false);
+    }
+  }
+
+  function action(label: string, run: () => void, id?: string, primary = false) {
+    return <button key={id ?? label} class={primary ? 'salt-primary' : undefined} data-action={id}
+      onClick={run}>{label}</button>;
+  }
+  const statement = layer?.kind === 'dialogue' ? view.statements.find(s => s.id === layer.id) : undefined;
+  let heading: string;
+  let body: ComponentChildren;
+  let close = false;
+  switch (screen) {
+    case 'boot': return null;
+    case 'title': {
+      const { save } = ctx.save.load();
+      const canContinue = save.currentState !== 'boot' || save.casesSolved.length > 0 ||
+        Object.keys(save.cluesFound).length > 0 || Object.keys(save.statementsHeard).length > 0;
+      heading = ui.title;
+      body = <div class="salt-menu">
+        {action(ui.start, () => void start(), 'start', true)}
+        {canContinue && action(ui.continue, () => void start(save.currentState))}
+        {action(ui.settings, () => setLayer({ kind: 'settings' }), 'settings')}
+        {action(ui.credits, () => setLayer({ kind: 'credits' }), 'credits')}
+      </div>;
+      break;
+    }
+    case 'credits':
+      heading = ui.credits;
+      body = <><p>{ui.creditText}</p><p>{ui.moreCredits}</p></>;
+      close = !!layer;
+      break;
+    case 'settings':
+      heading = ui.settings;
+      close = true;
+      body = <SettingsPanel settings={{ ...settings, textSize }} change={changeSettings} saveError={saveError} />;
+      break;
+    case 'pause':
+      heading = ui.paused;
+      body = <div class="salt-menu">
+        {action(ui.resume, back, 'resume', true)}
+        {action(ui.settings, () => setLayer({ kind: 'settings' }), 'settings')}
+      </div>;
+      break;
+    case 'caseIntro':
+    case 'hub':
+      heading = screen === 'hub' ? ui.hub : failure ? ui.caseOne : ui.loading;
+      body = failure ? <><p role="alert">{ui.loadError}</p>{action(ui.retry, () => void start(failure.resume))}</> :
+        screen === 'hub' && !opening ? action(ui.openCase, () => void start(), 'case', true) : null;
+      break;
+    case 'storm':
+    case 'investigate': {
+      const witnesses = new Set(view.statements.filter(s => s.unlocked).map(s => s.characterId));
+      return <div ref={root} class="salt-ui salt-tools" style={{ fontSize }}>
+        <nav class="salt-toolbar" aria-label={ui.investigate} tabIndex={-1}>
+          {screen === 'investigate' && <>
+            {action(ui.notebook, () => setLayer({ kind: 'notebook' }), 'notebook')}
+            {[...witnesses].map(id => action(ui.talk.replace('{speaker}', () => copy.speaker(id)),
+              () => talkTo(id), 'talk-' + id))}
+            {action(ui.board, () => ctx.state.goto('deduce'), 'board')}
+          </>}
+          {action(ui.pause, () => ctx.state.goto('pause'), 'pause')}
+        </nav>
+      </div>;
+    }
+    case 'notebook':
+      heading = ui.notebook;
+      close = true;
+      body = <Notebook view={view} copy={copy} />;
+      break;
+    case 'dialogue': {
+      heading = statement ? copy.speaker(statement.characterId) : ui.dialogue;
+      close = true;
+      const lines = view.statements.filter(s => s.unlocked && s.characterId === statement?.characterId);
+      const next = lines[lines.findIndex(s => s.id === statement?.id) + 1];
+      body = statement && <Dialogue key={statement.id} line={{ characterId: statement.characterId, text: copy.statement(statement.id) }}
+        reduced={settings.reducedMotion || matchMedia('(prefers-reduced-motion: reduce)').matches}
+        audio={audio} next={next ? () => speak(next.id) : undefined} />;
+      break;
+    }
+    case 'deduce':
+      heading = ui.board;
+      close = true;
+      body = <Board view={view} copy={copy} draft={draft} change={next => { setDraft(next); setFeedback(''); }}
+        feedback={feedback} submit={() => {
+          const result = runtime.submit(draft.cause, draft.links);
+          setFeedback(copy.feedback(result.feedbackId) || (result.correct ? ui.correct : ui.incorrect));
+          if (result.correct && ctx.state.state === 'deduce') ctx.state.goto('caseResult');
+        }} />;
+      break;
+    case 'caseResult':
+      heading = ui.result;
+      body = <><p class="salt-line">{feedback || ui.correct}</p>
+        {action(ui.returnHub, () => ctx.state.goto('hub'), 'return', true)}</>;
+      break;
+  }
+
+  return <div ref={root} class={'salt-ui salt-stage salt-' + screen +
+    (state === 'title' && !ctx.services.get('diorama').current() ? ' salt-cover' : '')}
+    style={{ fontSize }}>
+    <section key={screen} class="salt-paper" aria-labelledby="salt-heading"
+      role={modal ? 'dialog' : undefined} aria-modal={modal || undefined}>
+      <header><h1 id="salt-heading" tabIndex={-1}>{heading}</h1></header>
+      {body}
+      {close && <div class="salt-back">
+        {action(ui.back, back)}
+        {screen === 'deduce' && action(ui.pause, () => ctx.state.goto('pause'), 'pause')}
+      </div>}
+    </section>
+  </div>;
+}
