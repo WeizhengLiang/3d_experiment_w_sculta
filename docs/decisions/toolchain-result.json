@@ -1,0 +1,398 @@
+{
+  "seed": 20261207,
+  "rerolls": {},
+  "picks": {
+    "renderer": "three.js",
+    "physics": "Rapier (deterministic build)",
+    "fracture": "Blender Cell Fracture (headless bpy)",
+    "models": "Sculta CLI",
+    "dialogue": "Typed JSON data (our schema)",
+    "validation": "zod",
+    "ui": "Preact",
+    "sfx": "Procedural Web Audio + ZzFX",
+    "music": "Tone.js generative score",
+    "build": "Vite",
+    "optimize": "glTF-Transform CLI",
+    "unit": "Vitest",
+    "e2e": "Playwright",
+    "a11y": "axe-core via @axe-core/playwright",
+    "perf": "stats-gl",
+    "errors": "Sentry SDK + self-hosted GlitchTip",
+    "analytics": "Umami (self-hosted)",
+    "capture": "Playwright + stepped game clock + ffmpeg",
+    "licences": "license-checker-rseidelsohn",
+    "tuning": "lil-gui"
+  },
+  "log": [
+    {
+      "step": "renderer",
+      "mode": "scored",
+      "pick": "three.js",
+      "pool_size": 4,
+      "reroll": 0,
+      "blanks_left": [
+        "physics",
+        "fracture",
+        "models",
+        "dialogue",
+        "validation",
+        "ui",
+        "sfx",
+        "music",
+        "build",
+        "optimize",
+        "unit",
+        "e2e",
+        "a11y",
+        "perf",
+        "errors",
+        "analytics",
+        "capture",
+        "licences",
+        "tuning"
+      ]
+    },
+    {
+      "step": "physics",
+      "mode": "scored",
+      "pick": "Rapier (deterministic build)",
+      "pool_size": 3,
+      "reroll": 0,
+      "blanks_left": [
+        "fracture",
+        "models",
+        "dialogue",
+        "validation",
+        "ui",
+        "sfx",
+        "music",
+        "build",
+        "optimize",
+        "unit",
+        "e2e",
+        "a11y",
+        "perf",
+        "errors",
+        "analytics",
+        "capture",
+        "licences",
+        "tuning"
+      ]
+    },
+    {
+      "step": "fracture",
+      "mode": "scored",
+      "pick": "Blender Cell Fracture (headless bpy)",
+      "pool_size": 4,
+      "reroll": 0,
+      "blanks_left": [
+        "models",
+        "dialogue",
+        "validation",
+        "ui",
+        "sfx",
+        "music",
+        "build",
+        "optimize",
+        "unit",
+        "e2e",
+        "a11y",
+        "perf",
+        "errors",
+        "analytics",
+        "capture",
+        "licences",
+        "tuning"
+      ]
+    },
+    {
+      "step": "models",
+      "mode": "scored",
+      "pick": "Sculta CLI",
+      "pool_size": 3,
+      "reroll": 0,
+      "blanks_left": [
+        "dialogue",
+        "validation",
+        "ui",
+        "sfx",
+        "music",
+        "build",
+        "optimize",
+        "unit",
+        "e2e",
+        "a11y",
+        "perf",
+        "errors",
+        "analytics",
+        "capture",
+        "licences",
+        "tuning"
+      ]
+    },
+    {
+      "step": "dialogue",
+      "mode": "scored",
+      "pick": "Typed JSON data (our schema)",
+      "pool_size": 3,
+      "reroll": 0,
+      "blanks_left": [
+        "validation",
+        "ui",
+        "sfx",
+        "music",
+        "build",
+        "optimize",
+        "unit",
+        "e2e",
+        "a11y",
+        "perf",
+        "errors",
+        "analytics",
+        "capture",
+        "licences",
+        "tuning"
+      ]
+    },
+    {
+      "step": "validation",
+      "mode": "scored",
+      "pick": "zod",
+      "pool_size": 3,
+      "reroll": 0,
+      "blanks_left": [
+        "ui",
+        "sfx",
+        "music",
+        "build",
+        "optimize",
+        "unit",
+        "e2e",
+        "a11y",
+        "perf",
+        "errors",
+        "analytics",
+        "capture",
+        "licences",
+        "tuning"
+      ]
+    },
+    {
+      "step": "ui",
+      "mode": "scored",
+      "pick": "Preact",
+      "pool_size": 4,
+      "reroll": 0,
+      "blanks_left": [
+        "sfx",
+        "music",
+        "build",
+        "optimize",
+        "unit",
+        "e2e",
+        "a11y",
+        "perf",
+        "errors",
+        "analytics",
+        "capture",
+        "licences",
+        "tuning"
+      ]
+    },
+    {
+      "step": "sfx",
+      "mode": "scored",
+      "pick": "Procedural Web Audio + ZzFX",
+      "pool_size": 3,
+      "reroll": 0,
+      "blanks_left": [
+        "music",
+        "build",
+        "optimize",
+        "unit",
+        "e2e",
+        "a11y",
+        "perf",
+        "errors",
+        "analytics",
+        "capture",
+        "licences",
+        "tuning"
+      ]
+    },
+    {
+      "step": "music",
+      "mode": "scored",
+      "pick": "Tone.js generative score",
+      "pool_size": 4,
+      "reroll": 0,
+      "blanks_left": [
+        "build",
+        "optimize",
+        "unit",
+        "e2e",
+        "a11y",
+        "perf",
+        "errors",
+        "analytics",
+        "capture",
+        "licences",
+        "tuning"
+      ]
+    },
+    {
+      "step": "build",
+      "mode": "scored",
+      "pick": "Vite",
+      "pool_size": 4,
+      "reroll": 0,
+      "blanks_left": [
+        "optimize",
+        "unit",
+        "e2e",
+        "a11y",
+        "perf",
+        "errors",
+        "analytics",
+        "capture",
+        "licences",
+        "tuning"
+      ]
+    },
+    {
+      "step": "optimize",
+      "mode": "scored",
+      "pick": "glTF-Transform CLI",
+      "pool_size": 3,
+      "reroll": 0,
+      "blanks_left": [
+        "unit",
+        "e2e",
+        "a11y",
+        "perf",
+        "errors",
+        "analytics",
+        "capture",
+        "licences",
+        "tuning"
+      ]
+    },
+    {
+      "step": "unit",
+      "mode": "scored",
+      "pick": "Vitest",
+      "pool_size": 3,
+      "reroll": 0,
+      "blanks_left": [
+        "e2e",
+        "a11y",
+        "perf",
+        "errors",
+        "analytics",
+        "capture",
+        "licences",
+        "tuning"
+      ]
+    },
+    {
+      "step": "e2e",
+      "mode": "scored",
+      "pick": "Playwright",
+      "pool_size": 3,
+      "reroll": 0,
+      "blanks_left": [
+        "a11y",
+        "perf",
+        "errors",
+        "analytics",
+        "capture",
+        "licences",
+        "tuning"
+      ]
+    },
+    {
+      "step": "a11y",
+      "mode": "scored",
+      "pick": "axe-core via @axe-core/playwright",
+      "pool_size": 3,
+      "reroll": 0,
+      "blanks_left": [
+        "perf",
+        "errors",
+        "analytics",
+        "capture",
+        "licences",
+        "tuning"
+      ]
+    },
+    {
+      "step": "perf",
+      "mode": "scored",
+      "pick": "stats-gl",
+      "pool_size": 3,
+      "reroll": 0,
+      "blanks_left": [
+        "errors",
+        "analytics",
+        "capture",
+        "licences",
+        "tuning"
+      ]
+    },
+    {
+      "step": "errors",
+      "mode": "scored",
+      "pick": "Sentry SDK + self-hosted GlitchTip",
+      "pool_size": 3,
+      "reroll": 0,
+      "blanks_left": [
+        "analytics",
+        "capture",
+        "licences",
+        "tuning"
+      ]
+    },
+    {
+      "step": "analytics",
+      "mode": "scored",
+      "pick": "Umami (self-hosted)",
+      "pool_size": 3,
+      "reroll": 0,
+      "blanks_left": [
+        "capture",
+        "licences",
+        "tuning"
+      ]
+    },
+    {
+      "step": "capture",
+      "mode": "scored",
+      "pick": "Playwright + stepped game clock + ffmpeg",
+      "pool_size": 3,
+      "reroll": 0,
+      "blanks_left": [
+        "licences",
+        "tuning"
+      ]
+    },
+    {
+      "step": "licences",
+      "mode": "scored",
+      "pick": "license-checker-rseidelsohn",
+      "pool_size": 3,
+      "reroll": 0,
+      "blanks_left": [
+        "tuning"
+      ]
+    },
+    {
+      "step": "tuning",
+      "mode": "scored",
+      "pick": "lil-gui",
+      "pool_size": 3,
+      "reroll": 0,
+      "blanks_left": []
+    }
+  ],
+  "blanks_left": []
+}

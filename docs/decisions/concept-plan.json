@@ -1,0 +1,366 @@
+{
+ "title": "Browser game concept (example: reproduces seed 3889148759)",
+ "template": [
+  {
+   "id": "player",
+   "question": "Player: who you are"
+  },
+  {
+   "id": "loop",
+   "question": "Loop: the 3-5 actions you repeat each minute"
+  },
+  {
+   "id": "goal_end",
+   "question": "Goal and end: what you try to do, and when it ends"
+  },
+  {
+   "id": "place_look",
+   "question": "Place and look: setting and art style"
+  },
+  {
+   "id": "showcase",
+   "question": "Showcase in play: what the tech feature does in the loop"
+  },
+  {
+   "id": "scope",
+   "question": "Scope: play time and number of levels"
+  }
+ ],
+ "check": "Write the one-sentence pitch from the six filled lines.",
+ "steps": [
+  {
+   "id": "genre",
+   "mode": "random",
+   "fills": {
+    "loop": 0.1
+   },
+   "options": [
+    "Action",
+    "Adventure",
+    "Puzzle",
+    "Racing and sports",
+    "Rhythm and music",
+    "Role-playing",
+    "Simulation",
+    "Strategy"
+   ]
+  },
+  {
+   "id": "sub",
+   "mode": "random",
+   "under": "genre",
+   "fills": {
+    "loop": 0.15
+   },
+   "options": {
+    "Action": [
+     "Shooter",
+     "Platformer",
+     "Hack-and-slash",
+     "Stealth"
+    ],
+    "Adventure": [
+     "Exploration",
+     "Puzzle adventure",
+     "Survival",
+     "Ability-gated exploration"
+    ],
+    "Role-playing": [
+     "Action RPG",
+     "Tactics RPG",
+     "Dungeon crawler",
+     "Narrative RPG"
+    ],
+    "Strategy": [
+     "Real-time strategy",
+     "Turn-based strategy",
+     "Builder / management"
+    ],
+    "Simulation": [
+     "Vehicle sim",
+     "Cozy life sim",
+     "Physics sandbox",
+     "Craft sim"
+    ],
+    "Puzzle": [
+     "Spatial puzzle",
+     "Physics puzzle",
+     "Logic puzzle"
+    ],
+    "Racing and sports": [
+     "Racing",
+     "Extreme sports",
+     "Ball sports"
+    ],
+    "Rhythm and music": [
+     "Rhythm action",
+     "Music toy"
+    ]
+   }
+  },
+  {
+   "id": "core",
+   "mode": "random",
+   "under": "sub",
+   "fills": {
+    "loop": 0.25
+   },
+   "options": {
+    "Shooter": [
+     "Twin-stick arena shooter",
+     "Third-person cover shooter",
+     "Rail shooter",
+     "Fast arena first-person shooter"
+    ],
+    "Platformer": [
+     "3D collect-a-thon platformer",
+     "Precision platformer",
+     "Momentum / speed platformer",
+     "Puzzle platformer"
+    ],
+    "Hack-and-slash": [
+     "Character-action brawler",
+     "Boss rush",
+     "Horde survival (bullet heaven)",
+     "Duel-focused melee combat"
+    ],
+    "Stealth": [
+     "Infiltration sandbox",
+     "Light-and-shadow stealth",
+     "Heist planner"
+    ],
+    "Exploration": [
+     "Narrative walking exploration",
+     "Open-world traversal (glide / climb)",
+     "Underwater exploration",
+     "Archaeology dig"
+    ],
+    "Puzzle adventure": [
+     "Environmental puzzle box",
+     "Point-and-click",
+     "Time-loop mystery",
+     "Physics-puzzle adventure"
+    ],
+    "Survival": [
+     "Survival crafting",
+     "Survival horror",
+     "Extraction run"
+    ],
+    "Ability-gated exploration": [
+     "2.5D side-view ability-gated map",
+     "3D ability-gated world",
+     "Ability-gated small planet"
+    ],
+    "Action RPG": [
+     "Isometric loot ARPG",
+     "Monster hunt",
+     "Roguelite ARPG"
+    ],
+    "Tactics RPG": [
+     "Grid tactics",
+     "Real-time-with-pause squad",
+     "Deckbuilder tactics"
+    ],
+    "Dungeon crawler": [
+     "Grid-based first-person crawler",
+     "Roguelike dungeon",
+     "Systemic (immersive-sim) crawler"
+    ],
+    "Narrative RPG": [
+     "Dialogue-driven detective",
+     "Choices-matter road trip"
+    ],
+    "Real-time strategy": [
+     "Base-builder RTS",
+     "Tower defense",
+     "Auto-battler"
+    ],
+    "Turn-based strategy": [
+     "Small 4X",
+     "Tactical wargame",
+     "Roguelike tactics"
+    ],
+    "Builder / management": [
+     "City builder",
+     "Colony sim",
+     "Factory automation",
+     "Island builder"
+    ],
+    "Vehicle sim": [
+     "Arcade flight",
+     "Sailing",
+     "Spaceship piloting",
+     "Drone piloting"
+    ],
+    "Cozy life sim": [
+     "Farming",
+     "Cafe / shop keeping",
+     "Gardening",
+     "Wildlife photography"
+    ],
+    "Physics sandbox": [
+     "Destruction sandbox",
+     "Bridge / construction builder",
+     "Marble machine builder"
+    ],
+    "Craft sim": [
+     "Restoration (repair and clean)",
+     "Diorama builder",
+     "Glassblowing / pottery"
+    ],
+    "Spatial puzzle": [
+     "Perspective / illusion puzzle",
+     "3D push-block puzzle",
+     "Rotate-the-world puzzle"
+    ],
+    "Physics puzzle": [
+     "Light / laser routing",
+     "Fluid routing",
+     "Chain reaction"
+    ],
+    "Logic puzzle": [
+     "3D picture-logic (nonogram)",
+     "Escape room",
+     "Programming puzzle"
+    ],
+    "Racing": [
+     "Arcade drift racer",
+     "Anti-gravity racer",
+     "Off-road rally",
+     "Kart combat"
+    ],
+    "Extreme sports": [
+     "Skateboarding",
+     "Downhill snowboarding",
+     "Wingsuit flying"
+    ],
+    "Ball sports": [
+     "Mini golf",
+     "Pinball",
+     "Arcade football"
+    ],
+    "Rhythm action": [
+     "Rhythm shooter",
+     "Rhythm runner",
+     "Lane rhythm"
+    ],
+    "Music toy": [
+     "Generative music sandbox",
+     "Instrument simulator"
+    ]
+   }
+  },
+  {
+   "id": "setting",
+   "mode": "random",
+   "fills": {
+    "place_look": 0.5
+   },
+   "options": [
+    "Solarpunk city",
+    "Deep-sea trench",
+    "Overgrown megastructure",
+    "Desert salt flats with storms",
+    "Floating sky archipelago",
+    "Frozen mountain observatory",
+    "Neon rain megacity",
+    "Jungle temple ruins",
+    "Orbital station",
+    "Miniature tabletop world",
+    "Ink-wash mythic mountains",
+    "Clockwork underground city"
+   ]
+  },
+  {
+   "id": "art",
+   "mode": "random",
+   "fills": {
+    "place_look": 0.5
+   },
+   "options": [
+    "Stylized PBR with a hand-painted look",
+    "Low-poly flat shading with dramatic light",
+    "Painterly brush-stroke shader",
+    "Cel shading with an ink outline",
+    "Voxels with soft global light",
+    "Toy diorama: clay materials and tilt-shift",
+    "Retro low-res with dithering",
+    "Holographic wireframe sci-fi",
+    "Monochrome with one accent colour"
+   ]
+  },
+  {
+   "id": "tech",
+   "mode": "random",
+   "fills": {
+    "showcase": 0.5
+   },
+   "options": [
+    "WebGPU compute particles (one million)",
+    "GPU fluid and smoke simulation",
+    "Real-time volumetric clouds and fog",
+    "Real-time destruction (fracture + physics)",
+    "Procedural world from a seed",
+    "Dynamic time of day and weather",
+    "GPU crowds (ten thousand agents)",
+    "Deformable terrain (snow, sand, mud)",
+    "Water with reflections and caustics",
+    "Audio-reactive world"
+   ]
+  },
+  {
+   "id": "detail:7",
+   "mode": "random",
+   "fills": {
+    "loop": 0.5
+   },
+   "options": [
+    "Classic inventory: pick up, combine, use",
+    "One-click context actions on a diorama you can rotate",
+    "Dialogue and deduction: talk, ask, accuse",
+    "Search and reveal: find what the storm buried"
+   ]
+  },
+  {
+   "id": "detail:8",
+   "mode": "random",
+   "fills": {
+    "player": 1
+   },
+   "options": [
+    "A salt harvester whose family works the flats",
+    "A storm chaser who records each storm",
+    "A courier who crosses the flats between towns",
+    "A cartographer who redraws the map after each storm",
+    "The keeper of a lighthouse on dry land"
+   ]
+  },
+  {
+   "id": "detail:9",
+   "mode": "random",
+   "fills": {
+    "showcase": 0.5,
+    "goal_end": 0.5
+   },
+   "options": [
+    "Each storm breaks the scene; the player solves the rubble",
+    "The player breaks things on purpose to open paths",
+    "The player rebuilds what broke; the break is the start state",
+    "The player scrubs the storm forwards and backwards in time"
+   ]
+  },
+  {
+   "id": "detail:10",
+   "mode": "random",
+   "fills": {
+    "scope": 1,
+    "goal_end": 0.5
+   },
+   "options": [
+    "5 small dioramas, one per storm, 60-90 minutes",
+    "1 large diorama that changes across 4 storms, about 45 minutes",
+    "3 dioramas linked by a hub, about 45 minutes"
+   ]
+  }
+ ]
+}
