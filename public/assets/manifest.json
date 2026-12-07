@@ -1,6 +1,27 @@
 {
   "models": [
     {
+      "name": "beacon-keeper",
+      "sourceSha256": "97cc6b88db9de195a3536faa3eff20942c03f7ee24246b9f5763f5e5aad01144",
+      "glbSha256": "dfb91252c5d2899912e6fb7f063b8fe011227e59320afbe8e3f1da20e516649c",
+      "triangles": 8672,
+      "bytes": 78696
+    },
+    {
+      "name": "beacon-marker",
+      "sourceSha256": "2e0508e31b01201173b08b12a6d9aca8310ef0ffaec63211e078d6e3e0d9907d",
+      "glbSha256": "0534eb763e0d0e68f33425062bde0307f279c282706c7c0247107daf43e0bbab",
+      "triangles": 736,
+      "bytes": 19232
+    },
+    {
+      "name": "beacon-tower",
+      "sourceSha256": "720ae00f25261ecff5ade0d335ebbe62979ce69728b5e374d266df305f9fa8ea",
+      "glbSha256": "3021888d40d9bb0f02bded17ff3daacfc28a3d5b4953cb19b192944e6167d82f",
+      "triangles": 4412,
+      "bytes": 69140
+    },
+    {
       "name": "boardwalk",
       "sourceSha256": "fe8d332500ff1eb2d61564b2c0ed2d6f5d68a9797951f03b6dd0d8c84b5e4d6a",
       "glbSha256": "ce35f7620ffc9d7e60479109ebc40a19b3d4e23763e3cb7b671aeaec9095f104",
@@ -15,11 +36,39 @@
       "bytes": 25624
     },
     {
+      "name": "caravan-cart",
+      "sourceSha256": "55fc4d61404b5b5a262a3e43401aa7373984e430668051836869eeae548c7a31",
+      "glbSha256": "e932c84652a335bf7bb37a36552083ce1bf5f5f12d5b063dbb871346a51da6f9",
+      "triangles": 2876,
+      "bytes": 38660
+    },
+    {
+      "name": "caravan-marker",
+      "sourceSha256": "0c86aa8377a4492a47e77ba62285c206e5ec425b246f560e598e99887dd54010",
+      "glbSha256": "dedd1d423fa09cd61f8584b1c234500eb6eb1a870983c2e448ce75db9c705abc",
+      "triangles": 700,
+      "bytes": 16248
+    },
+    {
+      "name": "drying-rack",
+      "sourceSha256": "d3939397af2689e21b1fab64f9e09eeea302d1e29b6866593b4b12edc3471661",
+      "glbSha256": "9f5a428faa683f2c222ca9650161cc7533951c8b18f702d0f9deb471aa22e796",
+      "triangles": 1368,
+      "bytes": 22448
+    },
+    {
       "name": "drying-shed",
       "sourceSha256": "dcc1b6ec5cddacacdd9aaf7a8413ea886908ae819137c777c0b179fcf4411991",
       "glbSha256": "02e5abe9dacae03e459093c4e390a0d72fcdcc817ba76f0f67699ebfdd69a02c",
       "triangles": 2236,
       "bytes": 34360
+    },
+    {
+      "name": "family-house",
+      "sourceSha256": "251fc2c921bba6200a9ce669612fa847fd191cf0b621c874effa91367a5711ff",
+      "glbSha256": "ef7befee3d97abfa4bc4faa63164adcb12ed31531c39eb3d681fe3464b3aab80",
+      "triangles": 2596,
+      "bytes": 54828
     },
     {
       "name": "fence",
@@ -29,6 +78,13 @@
       "bytes": 7368
     },
     {
+      "name": "guide-rope-line",
+      "sourceSha256": "89583d5ebaea94187b07c100fc87be149afd54e407a81ea4bef33f7e2705b53a",
+      "glbSha256": "d3679d2331c34ab1b61c684d27671c57a7dff466629513f18c6c9d3640949c45",
+      "triangles": 1480,
+      "bytes": 13672
+    },
+    {
       "name": "harvester",
       "sourceSha256": "422f007ce928f0c3e21e3eabd267533f50f4f44337fa959d7b30748bb2ba5590",
       "glbSha256": "66011e4e447a8ce8b7f707c4ab0114f81d69d9ca157ac8c1a854fdeff17cb099",
@@ -36,11 +92,32 @@
       "bytes": 42460
     },
     {
+      "name": "keeper-hut",
+      "sourceSha256": "9fbac9dfdffa4f9389443f2c2c585b7191ae43e3d23e4a351423e0536131bf52",
+      "glbSha256": "ddbd2234b09b016c17d4bc30826d26255869b730cada9086ab570ba8dafec551",
+      "triangles": 904,
+      "bytes": 24860
+    },
+    {
+      "name": "market-stall",
+      "sourceSha256": "bc250ef3efc7a736c26a098371032b81f4faf8529072e5e313ac76de099d3154",
+      "glbSha256": "ba88d837fc4f1e8a00161e2cac344b4e8e2e121c861c8c8d354357071e436612",
+      "triangles": 1368,
+      "bytes": 27528
+    },
+    {
       "name": "neighbour",
       "sourceSha256": "dc79d26163aa89685779c8329edc50e6aa6fe61a69814ecc4ca98b3105dad925",
       "glbSha256": "fc7545239a4b4a163c387ee67c69b0b19bb04289a83fcb2f1d4c60e5029c0136",
       "triangles": 5868,
       "bytes": 53792
+    },
+    {
+      "name": "notice-board",
+      "sourceSha256": "b67a175fbc1cd451f10878d3a80686939da2d0f6e4b3c4c41e8a8f78e65fafee",
+      "glbSha256": "b7fc6e6c8568c30fb116ea8948e9ebf00cdfd723c5cb4bfe63ce823b08b5889c",
+      "triangles": 636,
+      "bytes": 20844
     },
     {
       "name": "pump-house",
@@ -57,11 +134,39 @@
       "bytes": 42588
     },
     {
+      "name": "pump-marker",
+      "sourceSha256": "c7a82217a57bf90a4e80ebff5dce5ee22de246d72aadde2f54d1aeb9dc10d585",
+      "glbSha256": "f3a281e5fa652b5f356dd138138a752749c6d540fafa1c96cb212b69a94b484b",
+      "triangles": 544,
+      "bytes": 17464
+    },
+    {
+      "name": "rest-stop-shelter",
+      "sourceSha256": "dd2079da51429dca49cb31df005bffb7ff57724657cfb6a8f81960d8f171726b",
+      "glbSha256": "fed72d4d5734bc30a75838a6ca7dbf32a5193c0af284155bc7b417059566e446",
+      "triangles": 3580,
+      "bytes": 40696
+    },
+    {
       "name": "salt-heap",
       "sourceSha256": "d9baa37623ff1a21c5202f0e89869f5c246c646fbf3a2b5d24a4923d587f254f",
       "glbSha256": "2c9b3a4f50116d9e64c9628d44515ca7e09e51a4e88dd720955f9842a8cbc90d",
       "triangles": 364,
       "bytes": 10464
+    },
+    {
+      "name": "salt-heaps",
+      "sourceSha256": "96eeb99340b06667a6768930a25f43cd29e16f64ad7709b25a9fc315da5cd0a6",
+      "glbSha256": "16ad66456a1e96ceff134c6baf995ca1358a4331d831013b73c342b63c7bf079",
+      "triangles": 508,
+      "bytes": 11432
+    },
+    {
+      "name": "salt-sack",
+      "sourceSha256": "d98ab72c927d3738e5b0d09d9a9ca7dcd8e97440c51c55168768d44f6520807a",
+      "glbSha256": "e9bd770faf0d5c141a4e33f5aecbea8b3382d3ec0bd617dd05459a64030d369a",
+      "triangles": 1204,
+      "bytes": 21640
     },
     {
       "name": "salt-windrow",
@@ -97,10 +202,31 @@
       "glbSha256": "2b4e44665ec5027925ccf26af063079dcc7a9d10c4ae70bcf271eb6db621d01f",
       "triangles": 1168,
       "bytes": 26292
+    },
+    {
+      "name": "trader",
+      "sourceSha256": "7761a42d7e9465f56fe80183cfc349eefa2ca046ecbb4784fd9fb7903f4827a3",
+      "glbSha256": "06c7a17f87dc524a743286b6e13e13089cd46b33f1e7f43b83d367afd00d6f17",
+      "triangles": 9856,
+      "bytes": 61096
+    },
+    {
+      "name": "water-trough",
+      "sourceSha256": "3a6b913f1b4d4c906732c41132af71efced2b337671b28e2e61faf52586ceb64",
+      "glbSha256": "dd17162efc1f86d54df0b2ebb5f847601a2b0b00785f1e2a1570c5cc31725bd2",
+      "triangles": 376,
+      "bytes": 11916
+    },
+    {
+      "name": "works-cart",
+      "sourceSha256": "b22dc8206a713d180d5b88c8b4ef62952d46d938d3852d315377222eca88438e",
+      "glbSha256": "aa653d9626a8cd601dbf2cc3f0ccf51a8a9fba5b2ebbae5dd9a25bc2da04f6eb",
+      "triangles": 700,
+      "bytes": 14404
     }
   ],
   "totals": {
-    "triangles": 30760,
-    "bytes": 346044
+    "triangles": 73276,
+    "bytes": 910848
   }
 }
