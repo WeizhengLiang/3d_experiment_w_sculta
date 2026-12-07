@@ -1,0 +1,6 @@
+# Drag rake, stored on its blade with the shaft tilted back.
+blade = box(1.06,0.07,0.17) | bevel(all,0.016) | align_z0(0)
+  | mat("salt-worn blade",color=(0.75,0.63,0.45),roughness=1)
+shaft = cyl(0.032,1.97,segs=12) | bevel(outer_rim,0.008) | rot(-27,0,0) | align_z0(0.09) | move(0,0.43,0)
+  | mat("ash handle",color=(0.65,0.45,0.27),roughness=0.96)
+stays = tube([(-0.34,0,0.12),(0,0.14,0.40),(0.34,0,0.12)],r=0.019) | color(0.38,0.36,0.29)

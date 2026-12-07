@@ -1,0 +1,106 @@
+{
+  "models": [
+    {
+      "name": "boardwalk",
+      "sourceSha256": "fe8d332500ff1eb2d61564b2c0ed2d6f5d68a9797951f03b6dd0d8c84b5e4d6a",
+      "glbSha256": "ce35f7620ffc9d7e60479109ebc40a19b3d4e23763e3cb7b671aeaec9095f104",
+      "triangles": 792,
+      "bytes": 14248
+    },
+    {
+      "name": "brine-cistern",
+      "sourceSha256": "0de4eb334c9805116499b0913761604b2be152532dcf7df20afda2165e26b4e0",
+      "glbSha256": "66d0ae84e73584f29d51c92decff4da04feb4d72cb64258a382bcd38f16cde53",
+      "triangles": 1876,
+      "bytes": 25624
+    },
+    {
+      "name": "drying-shed",
+      "sourceSha256": "dcc1b6ec5cddacacdd9aaf7a8413ea886908ae819137c777c0b179fcf4411991",
+      "glbSha256": "02e5abe9dacae03e459093c4e390a0d72fcdcc817ba76f0f67699ebfdd69a02c",
+      "triangles": 2236,
+      "bytes": 34360
+    },
+    {
+      "name": "fence",
+      "sourceSha256": "21011caecefa66ce91633916d5fd0035e5c448434922dc2e67c8689e46afb821",
+      "glbSha256": "b2088de9a5d786b36a521359b434e7d741d2534fa37a8bfdce7e521ebc1751b7",
+      "triangles": 224,
+      "bytes": 7368
+    },
+    {
+      "name": "harvester",
+      "sourceSha256": "422f007ce928f0c3e21e3eabd267533f50f4f44337fa959d7b30748bb2ba5590",
+      "glbSha256": "66011e4e447a8ce8b7f707c4ab0114f81d69d9ca157ac8c1a854fdeff17cb099",
+      "triangles": 5492,
+      "bytes": 42460
+    },
+    {
+      "name": "neighbour",
+      "sourceSha256": "dc79d26163aa89685779c8329edc50e6aa6fe61a69814ecc4ca98b3105dad925",
+      "glbSha256": "fc7545239a4b4a163c387ee67c69b0b19bb04289a83fcb2f1d4c60e5029c0136",
+      "triangles": 5868,
+      "bytes": 53792
+    },
+    {
+      "name": "pump-house",
+      "sourceSha256": "684425586564cc93f0230c070c60324b6861411582ffff53374ed9976aead754",
+      "glbSha256": "f1ef27349dc773c562aed55910da92e874fec375c6ac67e4c390c3a19da48c1e",
+      "triangles": 3160,
+      "bytes": 46004
+    },
+    {
+      "name": "pump-keeper",
+      "sourceSha256": "49072eb848e7e970a28479bd3431b25e7599bc5f84f707d64967757f98f211ba",
+      "glbSha256": "016e0c0cf43bf37e70d4d596bbe31b24ac936bd1301eb89d1f50d7b6a49bf70a",
+      "triangles": 7284,
+      "bytes": 42588
+    },
+    {
+      "name": "salt-heap",
+      "sourceSha256": "d9baa37623ff1a21c5202f0e89869f5c246c646fbf3a2b5d24a4923d587f254f",
+      "glbSha256": "2c9b3a4f50116d9e64c9628d44515ca7e09e51a4e88dd720955f9842a8cbc90d",
+      "triangles": 364,
+      "bytes": 10464
+    },
+    {
+      "name": "salt-windrow",
+      "sourceSha256": "acf164d1186bf399d44bf6c98f9dea79dcf48e366a10ea48aea22c214c848389",
+      "glbSha256": "149b1935eb4e630339d38943efe0135019c55bb445bb22907817cce9b70aee4c",
+      "triangles": 800,
+      "bytes": 11596
+    },
+    {
+      "name": "scraper-rake",
+      "sourceSha256": "90b5b476a009eb5cf3447c47689c35a93ab4251dd6f4361049567b202f324437",
+      "glbSha256": "710832718ac836e2975280c619262b16df724e1978774e7fc37b7c1b7cbd53bd",
+      "triangles": 204,
+      "bytes": 6452
+    },
+    {
+      "name": "settling-vat",
+      "sourceSha256": "efb956ae220a1d1b4bee0b107c3d1a4b2a9325037e31f01ead92ddcc401ec4ed",
+      "glbSha256": "c9024a2418b434b6de75ccda5d6f4af77afe0d127ca27f1ade8249d9a461ce43",
+      "triangles": 916,
+      "bytes": 14780
+    },
+    {
+      "name": "tined-rake",
+      "sourceSha256": "9d00868685725552966a63917a4009037b0336d623e35388718a7e2e1db047e2",
+      "glbSha256": "d35347bb3ecd4e6d6dd401988c956e1a043298f57b7737e56a268e10072056f8",
+      "triangles": 376,
+      "bytes": 10016
+    },
+    {
+      "name": "tool-shed",
+      "sourceSha256": "124ff29429ba7d5a9d86f7e8480186c9326d656621993b8757520d63bbbdce5b",
+      "glbSha256": "2b4e44665ec5027925ccf26af063079dcc7a9d10c4ae70bcf271eb6db621d01f",
+      "triangles": 1168,
+      "bytes": 26292
+    }
+  ],
+  "totals": {
+    "triangles": 30760,
+    "bytes": 346044
+  }
+}
