@@ -1,14 +1,7 @@
 import type { GameSystem } from '../core/system';
+import { StormWind } from './wind';
 
 export default {
   id: 'world', order: 40,
-  init({ services }) {
-    services.provide('wind', {
-      direction: [0, 0, 0], intensity: 0,
-      sample(_p, out = [0, 0, 0]) {
-        out.fill(0);
-        return out;
-      },
-    });
-  },
+  init({ services }) { services.provide('wind', new StormWind()); },
 } satisfies GameSystem;
