@@ -1,7 +1,7 @@
 # Bar file: After the Salt Storm
 
 Every spec number lives in this file and nowhere else. Other documents and code comments link here.
-**Status: every value is PROPOSED until the owner confirms it.** Confirmed values will say "confirmed" and the date.
+**Status: confirmed by the owner on 2026-12-07 ("confirms").** A change to any value needs a new owner decision in [asks.md](asks.md).
 
 ## Owner's goal (quoted)
 
@@ -9,7 +9,7 @@ Every spec number lives in this file and nowhere else. Other documents and code 
 - "start making the game you just proposed to a ready to release stage" (2026-12-07)
 - Tools must be open source and agent friendly (2026-12-07).
 
-## Reference frames per screen (proposed)
+## Reference frames per screen
 
 There is no concept art yet. Until there is, each screen has a written frame. The owner can replace any frame with an image.
 
@@ -22,7 +22,7 @@ There is no concept art yet. Until there is, each screen has a written frame. Th
 | Notebook and board | Paper overlay at 60% width | Clue cards and statement cards. The diorama blurs behind. |
 | Result | Same as investigate | The true cause replays once. Short text. |
 
-## Reference games (proposed; compare quality, never copy)
+## Reference games (compare quality, never copy)
 
 | Area | Reference |
 | --- | --- |
@@ -32,15 +32,15 @@ There is no concept art yet. Until there is, each screen has a written frame. Th
 | Weight of physical destruction | Teardown |
 | Miniature framing | Real tilt-shift photographs of towns |
 
-## Frame rate and devices (proposed)
+## Frame rate and devices
 
 - Desktop floor: 60 fps at 1920×1080 on the high tier. Test devices: a MacBook Air M1 (Chrome, Safari) and an Intel Iris Xe laptop (Chrome, Edge).
 - Storm peak floor: 50 fps on the same devices.
 - Browsers: current Chrome, Edge, Safari and Firefox. WebGPU where the browser has it, WebGL 2 everywhere else.
 - Phones and tablets: not a launch target. They must reach the title and play case 1 at 30 fps on the low tier.
-  Test on one iPhone (Safari) and one Android phone (Chrome) before release. **Owner decides if phones are in scope.**
+  Test on one iPhone (Safari) and one Android phone (Chrome) before release. Phones are not a launch target (confirmed 2026-12-07).
 
-## Budgets (proposed)
+## Budgets
 
 | Budget | Value |
 | --- | --- |
@@ -51,6 +51,8 @@ There is no concept art yet. Until there is, each screen has a written frame. Th
 | Draw calls at the storm peak | ≤ 300 a frame |
 | Live debris bodies | ≤ 300 at one time |
 | Recorded collapse pieces | ≤ 400 for each diorama |
+| Triangles for each diorama, pieces included | ≤ 150,000 |
+| Texture files in the shipped build | ≤ 2 MB in total (the clay detail is procedural) |
 | Storm particles | 1,000,000 WebGPU high, 200,000 WebGPU low, 50,000 WebGL 2 |
 | Lights | 1 key light with shadows, 1 hemisphere fill, ≤ 4 point lights |
 | Paid generation spend | 0 |
@@ -63,7 +65,7 @@ The game copies no item from another game. Collect real-world photos before mode
 salt-flat hexagon crust, evaporation pans, salt rakes and piles, dust storms, brine pools.
 Keep reference photos outside the shipped build.
 
-## The loop (proposed)
+## The loop
 
 | Item | Value |
 | --- | --- |
@@ -71,7 +73,7 @@ Keep reference photos outside the shipped build.
 | Path ownership | [architecture.md](architecture.md#path-ownership) |
 | Latest playable address | `http://localhost:4173`, served from main by a supervised `vite preview`. Owner picks a hosted private preview later. |
 | Build clock | every merge to main |
-| Agents | one coordinator (Claude) and up to 4 Codex workers, one issue each, path-owned |
+| Agents | one coordinator (Claude) and up to 4 Codex workers, one issue each, path-owned; autopilot runs the approved queue |
 | Status updates | after each merged batch |
 
 ## Calibration (owner input)
