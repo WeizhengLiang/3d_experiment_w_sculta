@@ -1,0 +1,50 @@
+import { describe, expect, it, vi } from 'vitest';
+import { EventBus } from '../../../src/core/events';
+import { StateMachine, type GameStateId } from '../../../src/core/state';
+
+function follow(machine: StateMachine, ...path: GameStateId[]) {
+  for (const state of path) {
+    expect(machine.goto(state)).toBe(true);
+    expect(machine.state).toBe(state);
+  }
+}
+
+describe('state machine', () => {
+  it('boots, plays a case, returns to the hub and reaches credits', () => {
+    const machine = new StateMachine(new EventBus());
+    expect(machine.state).toBe('boot');
+    follow(machine, 'title', 'hub', 'caseIntro', 'storm', 'investigate',
+      'deduce', 'investigate', 'deduce', 'caseResult', 'hub', 'credits');
+    expect(machine.goto('caseIntro')).toBe(false);
+  });
+
+  it('pauses and resumes only the interrupted state', () => {
+    const machine = new StateMachine(new EventBus());
+    follow(machine, 'title', 'hub', 'caseIntro');
+    for (const state of ['storm', 'investigate', 'deduce'] as const) {
+      follow(machine, state, 'pause');
+      for (const wrong of ['storm', 'investigate', 'deduce', 'hub'] as const) {
+        if (wrong !== state) expect(machine.goto(wrong)).toBe(false);
+      }
+      follow(machine, state);
+    }
+  });
+
+  it('runs exit and enter once and emits a change only on a legal move', () => {
+    const bus = new EventBus();
+    const exit = vi.fn();
+    const enter = vi.fn();
+    const changes = vi.fn();
+    bus.on('state:change', changes);
+    const machine = new StateMachine(bus, { boot: { exit }, title: { enter } });
+    expect(machine.goto('hub')).toBe(false);
+    expect(machine.goto('boot')).toBe(false);
+    follow(machine, 'title');
+    expect(machine.goto('pause')).toBe(false);
+    expect(machine.state).toBe('title');
+    expect(exit).toHaveBeenCalledTimes(1);
+    expect(enter).toHaveBeenCalledTimes(1);
+    expect(exit.mock.invocationCallOrder[0]).toBeLessThan(enter.mock.invocationCallOrder[0]);
+    expect(changes.mock.calls).toEqual([[{ from: 'boot', to: 'title' }]]);
+  });
+});
