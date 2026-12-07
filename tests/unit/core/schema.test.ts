@@ -2,10 +2,8 @@ import { expect, it } from 'vitest';
 import { caseSchema } from '../../../src/case/schema';
 import pumpHouse from '../../fixtures/pump-house.json';
 
-const figure = {
-  modelUrl: './assets/keeper.glb', color: '#ba7744', voice: { pitch: 1, timbre: 'round' }, idle: 'sway',
-};
-const sample = { ...pumpHouse, characters: pumpHouse.characters.map(character => ({ ...character, figure })) };
+const sample = pumpHouse;
+const figure = sample.characters[0].figure;
 
 it.each([
   { coat: 'ochre' },
