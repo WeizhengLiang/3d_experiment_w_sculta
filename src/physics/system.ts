@@ -12,14 +12,17 @@ class Collapse implements CollapseService {
 
   constructor(private readonly ctx: GameContext) {}
 
-  async prepare(dioramaId: string) {
+  async prepare(dioramaIdOrTrackUrl: string) {
     if (this.ctx.state.state === 'boot' || this.ctx.state.state === 'title') {
       throw new Error('Prepare a collapse after leaving title');
     }
     this.clear();
     const request = new AbortController();
     this.request = request;
-    const url = import.meta.env.BASE_URL + 'assets/tracks/' + encodeURIComponent(dioramaId) + '/track.json';
+    // Case flow can pass Case.storm.trackUrl directly. A bare diorama id uses its asset directory.
+    const url = /[/?#]|\.json$/i.test(dioramaIdOrTrackUrl)
+      ? dioramaIdOrTrackUrl
+      : import.meta.env.BASE_URL + 'assets/tracks/' + encodeURIComponent(dioramaIdOrTrackUrl) + '/track.json';
     const [api, track] = await Promise.all([
       loadRapier(),
       fetch(url, { signal: request.signal }).then(async response => {

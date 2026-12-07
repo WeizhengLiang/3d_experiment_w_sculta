@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { BoxGeometry, Group, Vector3, Mesh, MeshStandardMaterial, PerspectiveCamera, Scene } from 'three/webgpu';
+import { Box3, BoxGeometry, Group, InstancedMesh, Raycaster, Vector3, Mesh, MeshStandardMaterial, PerspectiveCamera, Scene } from 'three/webgpu';
 import { afterEach, expect, it, vi } from 'vitest';
 import { GameClock } from '../../../src/core/clock';
 import { EventBus } from '../../../src/core/events';
@@ -61,6 +61,69 @@ it('prevents a prepare on title from loading the track or the physics engine', a
   expect(fetchTrack).not.toHaveBeenCalled();
 });
 
+it.each(['./assets/tracks/pump.json?v=2', '/tracks/stack?take=1'])('loads the case storm track URL %s verbatim', async url => {
+  const { ctx, collapse, fetchTrack } = setup();
+  ctx.state.goto('hub');
+  await collapse.prepare(url);
+  expect(fetchTrack).toHaveBeenCalledWith(url, expect.anything());
+});
+
+it('batches a full cap of chips across face layouts and draws an uncut box once', async () => {
+  const group = track.breaks[0];
+  const debris = Array.from({ length: 300 }, (_, i) => ({
+    id: 'chip' + i, halfExtents: [0.03, 0.04, 0.05],
+    innerFaces: [0, 1, 2, 3, 4, 5].filter(face => (i & (1 << face)) !== 0),
+    pose: [i / 5, 2, 0, 0, 0, 0, 1],
+  }));
+  const { ctx, collapse, outer, inner, intact } = setup({
+    ...track, breaks: [{ ...group, pieces: [{ ...group.pieces[0], innerFaces: [] }], debris }],
+  });
+  ctx.state.goto('hub');
+  await collapse.prepare('test');
+  void collapse.play();
+  ctx.clock.step(1);
+  const piece = ctx.scene.getObjectByName('top');
+  expect(piece).toBeInstanceOf(Mesh);
+  if (!(piece instanceof Mesh)) throw new Error('Missing piece');
+  expect(piece.material).toBe(outer);
+  const batches: Mesh[] = [];
+  ctx.scene.traverse(node => {
+    if (node instanceof Mesh && node !== piece && node !== intact) batches.push(node);
+  });
+  expect(batches.map(batch => batch.material)).toEqual(expect.arrayContaining([inner, outer]));
+  expect(batches.length).toBeLessThanOrEqual(2);
+  expect(batches.every(batch => batch instanceof InstancedMesh && !batch.userData.objectId)).toBe(true);
+  const ray = new Raycaster(new Vector3(0, 3, 0), new Vector3(0, -1, 0));
+  expect(ray.intersectObjects(batches)).toHaveLength(0);
+});
+
+it.each(['play', 'skip'])('%s leaves the chip resting on the recorded platform at its final pose', async mode => {
+  const group = track.breaks[0];
+  const frames = Array.from({ length: 180 }, (_, i) => [Math.max(0, 2 - i / 10), 2, 0, 0, 0, 0, 1]);
+  const { ctx, collapse, intact } = setup({
+    ...track, frameCount: frames.length + 1, impacts: [], breaks: [{
+      ...group, pieces: [{ ...group.pieces[0], frames }], debris: [{
+        id: 'chip', halfExtents: [0.05, 0.05, 0.05], pose: [0, 4, 0, 0, 0, 0, 1], innerFaces: [],
+      }],
+    }],
+  });
+  ctx.state.goto('hub');
+  await collapse.prepare('test');
+  const done = collapse.play();
+  if (mode === 'skip') collapse.skip();
+  else ctx.clock.step(frames.length);
+  await done;
+  const bounds = new Box3();
+  ctx.scene.traverse(node => {
+    if (node instanceof Mesh && node !== intact && node.name !== 'top') {
+      if (node instanceof InstancedMesh) node.computeBoundingBox();
+      bounds.expandByObject(node);
+    }
+  });
+  expect(bounds.min.y).toBeCloseTo(2.5, 2);
+  expect(bounds.max.y).toBeCloseTo(2.6, 2);
+});
+
 it('swaps box faces on the break tick, follows both pauses, steps, and replays after skip', async () => {
   const { ctx, collapse, intact, outer, inner, material } = setup();
   const breaks = vi.fn();
@@ -84,7 +147,14 @@ it('swaps box faces on the break tick, follows both pauses, steps, and replays a
   if (!(top instanceof Mesh)) throw new Error('Missing piece');
   expect(top.position.toArray()).toEqual([2, 3, 4]);
   expect(material).toHaveBeenCalledWith('wood', { inner: true });
-  const faces = top.geometry.groups.map((g: { materialIndex: number }) => top.material[g.materialIndex]);
+  const faces = [];
+  for (const group of top.geometry.groups) {
+    for (let i = group.start; i < group.start + group.count; i += 6) {
+      const face = Math.floor(top.geometry.index.getX(i) / 4);
+      faces[face] = top.material[group.materialIndex];
+    }
+  }
+  expect(top.geometry.groups).toHaveLength(2);
   expect(faces).toEqual([outer, outer, outer, inner, outer, outer]);
   system.frame?.(ctx, 0.5);
   expect(top.position.toArray()).toEqual([2.5, 2.5, 4]);

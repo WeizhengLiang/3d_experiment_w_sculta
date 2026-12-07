@@ -53,12 +53,28 @@ export class Breakable {
     return { objectId: group.objectId, kind: group.kind, at: [position.x, position.y, position.z] };
   }
 
-  addBox(box: BoxSpec, pose: Pose) {
+  faceMaterials(box: BoxSpec) {
+    return Array.from({ length: 6 }, (_, face) =>
+      box.innerFaces.includes(face) ? this.inner : this.outer[face] ?? this.outer[0]);
+  }
+
+  private addBox(box: BoxSpec, pose: Pose) {
     const [x, y, z] = box.halfExtents;
     const geometry = new BoxGeometry(x * 2, y * 2, z * 2);
-    const materials = geometry.groups.map((_, face) => box.innerFaces.includes(face)
-      ? this.inner : this.outer[face] ?? this.outer[0]);
-    const mesh = new Mesh(geometry, materials);
+    const materials = this.faceMaterials(box);
+    const palette = [...new Set(materials)];
+    const indices = geometry.getIndex()!;
+    const ordered: number[] = [];
+    geometry.clearGroups();
+    for (const [index, material] of palette.entries()) {
+      const start = ordered.length;
+      for (const [face, faceMaterial] of materials.entries()) {
+        if (faceMaterial === material) ordered.push(...indices.array.subarray(face * 6, face * 6 + 6));
+      }
+      geometry.addGroup(start, ordered.length - start, index);
+    }
+    geometry.setIndex(ordered);
+    const mesh = new Mesh(geometry, palette.length === 1 ? palette[0] : palette);
     mesh.name = box.id;
     mesh.userData.objectId = this.group.objectId;
     mesh.castShadow = true;

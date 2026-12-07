@@ -1,7 +1,10 @@
-import { existsSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
+import { EventBus } from '../../src/core/events.ts';
+import type { GameContext, Services, WindField } from '../../src/core/system.ts';
 import { boxSchema, breakSchema, collapseTrackSchema, poseSchema, type CollapseTrack } from '../../src/physics/track.ts';
 import { BoxWorld, loadRapier } from '../../src/physics/world.ts';
 import type { StormWind } from './standalone-wind.ts';
@@ -17,12 +20,32 @@ const sceneSchema = z.object({
   })),
 });
 
-async function sceneWind(): Promise<StormWind> {
-  // Use the Storm stream's implementation when present. The standalone copy
-  // also allows baking on the foundation checkout, before issue 6 is integrated.
-  const source = new URL('../../src/world/wind.ts', import.meta.url);
-  const module = existsSync(source) ? await import(source.href) : await import('./standalone-wind.ts');
-  return new module.StormWind();
+type BakeWind = Pick<StormWind, 'reset' | 'advance' | 'sample'>;
+
+function canDrive(field: WindField): field is WindField & BakeWind {
+  return 'reset' in field && typeof field.reset === 'function'
+    && 'advance' in field && typeof field.advance === 'function' && typeof field.sample === 'function';
+}
+
+async function sceneWind(): Promise<BakeWind> {
+  const systemPath = fileURLToPath(new URL('../../src/world/system.ts', import.meta.url));
+  // Only the known foundation stub may use the standalone gusts. Any change
+  // to the live provider must participate in the bake or produce an error.
+  const source = (await readFile(systemPath, 'utf8')).replaceAll('\r\n', '\n');
+  if (createHash('sha256').update(source).digest('hex') === 'a71b205b91926cef828d35790d5b2d6dcea6abf99b32b7c044eea27dda701f84') {
+    const { StormWind } = await import('./standalone-wind.ts');
+    return new StormWind();
+  }
+  const { runnerImport } = await import('vite');
+  type WorldModule = { default: { init(ctx: Pick<GameContext, 'events' | 'services'>): void | Promise<void> } };
+  const { module } = await runnerImport<WorldModule>(systemPath);
+  const registryPath = fileURLToPath(new URL('../../src/core/system.ts', import.meta.url));
+  const { module: core } = await runnerImport<typeof import('../../src/core/system.ts')>(registryPath);
+  const services = new core.ServiceRegistry<Services>();
+  await module.default.init({ events: new EventBus(), services });
+  const field = services.get('wind');
+  if (!canDrive(field)) throw new Error('Bake needs the live wind field to implement reset(direction, seed), advance(time, intensity, stepS) and sample(position)');
+  return field;
 }
 
 export async function record(input: unknown): Promise<CollapseTrack> {

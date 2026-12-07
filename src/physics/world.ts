@@ -15,11 +15,13 @@ export function loadRapier(): Promise<Engine> {
 
 type Body = {
   id: string; material: MaterialKind; body: Rapier.RigidBody; velocity: Vec3;
+  role: 'bake' | 'replay' | 'debris';
 };
 type Impact = GameEvents['impact'];
 const still: Vec3 = [0, 0, 0];
 const dt = 1 / 60;
-const maxDebris = 300;
+/** Live debris body limit from [the budgets](../../docs/bar.md#budgets). */
+export const maxLiveDebris = 300;
 
 /** Shared by the offline recorder and the cosmetic debris simulation. */
 export class BoxWorld {
@@ -39,19 +41,39 @@ export class BoxWorld {
 
   get size() { return this.bodies.size; }
 
-  private add(box: BoxSpec, pose: Pose, material: MaterialKind, fixed: boolean) {
+  private add(box: BoxSpec, pose: Pose, material: MaterialKind, role: Body['role']) {
     const [x, y, z, qx, qy, qz, w] = pose;
-    const desc = fixed ? this.api.RigidBodyDesc.fixed() : this.api.RigidBodyDesc.dynamic();
+    const types = this.api.RigidBodyDesc;
+    let desc: Rapier.RigidBodyDesc;
+    switch (role) {
+      case 'bake': desc = types.fixed(); break;
+      case 'replay': desc = types.kinematicPositionBased(); break;
+      case 'debris': desc = types.dynamic(); break;
+    }
     const body = this.world.createRigidBody(desc.setTranslation(x, y, z).setRotation({ x: qx, y: qy, z: qz, w }));
     const collider = this.world.createCollider(this.api.ColliderDesc.cuboid(...box.halfExtents)
       .setActiveEvents(this.api.ActiveEvents.COLLISION_EVENTS), body);
-    const entry: Body = { id: box.id, body, material, velocity: [0, 0, 0] };
+    const entry: Body = { id: box.id, role, body, material, velocity: [0, 0, 0] };
     this.colliders.set(collider.handle, entry);
-    this.bodies.set(box.id, entry);
+    return entry;
   }
 
   addRecorded(box: BoxSpec, pose: Pose, material: MaterialKind) {
-    this.add(box, pose, material, true);
+    this.bodies.set(box.id, this.add(box, pose, material, 'bake'));
+  }
+
+  /** Only the track drives this collider. Live chips can receive its impulses. */
+  addPlaybackBox(box: BoxSpec, pose: Pose, material: MaterialKind) {
+    const { body, velocity } = this.add(box, pose, material, 'replay');
+    return (target: Pose) => {
+      const [x, y, z, qx, qy, qz, w] = target;
+      const from = body.translation();
+      velocity[0] = (x - from.x) / dt;
+      velocity[1] = (y - from.y) / dt;
+      velocity[2] = (z - from.z) / dt;
+      body.setNextKinematicTranslation({ x, y, z });
+      body.setNextKinematicRotation({ x: qx, y: qy, z: qz, w });
+    };
   }
 
   release(id: string) {
@@ -59,7 +81,7 @@ export class BoxWorld {
   }
 
   addDebris(box: BoxSpec, pose: Pose, material: MaterialKind) {
-    if (this.size >= maxDebris) {
+    if (this.size >= maxLiveDebris) {
       // Insertion order is birth order. The renderer retains the last sleeping pose.
       let oldest: Body | undefined;
       for (const entry of this.bodies.values()) {
@@ -70,7 +92,7 @@ export class BoxWorld {
       oldest.body.setBodyType(this.api.RigidBodyType.Fixed, false);
       this.bodies.delete(oldest.id);
     }
-    this.add(box, pose, material, false);
+    this.bodies.set(box.id, this.add(box, pose, material, 'debris'));
     return true;
   }
 
@@ -82,15 +104,19 @@ export class BoxWorld {
     return [p.x, p.y, p.z, q.x, q.y, q.z, q.w];
   }
 
-  step(wind: Pick<WindField, 'sample'>, impact: (event: Impact) => void) {
+  step(wind: Pick<WindField, 'sample'>, impact?: (event: Impact) => void) {
     for (const entry of this.bodies.values()) {
       const { body, velocity } = entry;
-      if (!body.isDynamic()) continue;
+      const wakeWithWind = entry.role === 'bake';
+      if (!body.isDynamic() || (!wakeWithWind && body.isSleeping())) {
+        velocity.fill(0);
+        continue;
+      }
       const p = body.translation();
       const [wx, wy, wz] = wind.sample([p.x, p.y, p.z]);
       if (wx || wy || wz) {
         const scale = body.mass() * dt;
-        body.applyImpulse({ x: wx * scale, y: wy * scale, z: wz * scale }, true);
+        body.applyImpulse({ x: wx * scale, y: wy * scale, z: wz * scale }, wakeWithWind);
       }
       const v = body.linvel();
       velocity[0] = v.x;
@@ -115,8 +141,9 @@ export class BoxWorld {
       });
       hits.push({ objectId: moving.id, material: moving.material, speed, at: [p.x, p.y, p.z] });
     });
-    // Listeners may skip and dispose the world. Finish draining WASM before dispatch.
-    for (const hit of hits) impact(hit);
+    // A listener may dispose the world. Drain WASM completely before dispatch.
+    if (impact) for (const hit of hits) impact(hit);
+    return hits;
   }
 
   dispose() {

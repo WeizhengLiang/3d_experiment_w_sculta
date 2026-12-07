@@ -19,6 +19,10 @@ export const breakSchema = z.object({
   debris: z.array(boxSchema.extend({ pose: poseSchema })).default([]),
 });
 
+/** Each sample holds world position in metres followed by a unit quaternion
+ * [qx, qy, qz, qw], from breakFrame through frameCount - 1. Debris has only a spawn pose.
+ * Impact frames are absolute ticks on the same fixed clock as the breaks.
+ */
 export const collapseTrackSchema = z.object({
   version: z.literal(1), fps: z.literal(60), frameCount: z.int().positive(),
   breaks: z.array(breakSchema.extend({
@@ -47,6 +51,7 @@ export const collapseTrackSchema = z.object({
     }
     for (const chip of group.debris) addId(chip.id);
   }
+  // Recorded pieces per diorama: [budgets](../../docs/bar.md#budgets).
   if (pieces.size > 400) ctx.addIssue({ code: 'custom', message: 'Exceeds 400 recorded pieces' });
   for (const hit of track.impacts) {
     const group = pieces.get(hit.objectId);

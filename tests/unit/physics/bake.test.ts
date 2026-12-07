@@ -1,10 +1,37 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { expect, it, onTestFinished } from 'vitest';
 import { collapseTrackSchema } from '../../../src/physics/track';
+
+it('bakes with the field registered by the world system and rejects an unsupported replacement', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'salt-world-'));
+  onTestFinished(() => rmSync(dir, { recursive: true, force: true }));
+  mkdirSync(join(dir, 'src/world'), { recursive: true });
+  cpSync('tools/bake', join(dir, 'tools/bake'), { recursive: true });
+  for (const path of ['src/physics', 'src/core', 'node_modules']) symlinkSync(resolve(path), join(dir, path));
+  writeFileSync(join(dir, 'package.json'), '{"type":"module"}');
+  writeFileSync(join(dir, 'src/world/system.ts'), `
+    import { field } from './storm-field';
+    export default { init({ services }) { services.provide('wind', field); } };
+  `);
+  const fieldPath = join(dir, 'src/world/storm-field.ts');
+  writeFileSync(fieldPath, `export const field = { reset() {}, advance() {}, sample() { return [0,0,0]; } };`);
+  function bake() {
+    execFileSync(process.execPath, ['tools/bake/record.ts', 'tools/bake/test-scene.json', 'track.json'],
+      { cwd: dir, stdio: 'pipe' });
+    return createHash('sha256').update(readFileSync(join(dir, 'track.json'))).digest('hex');
+  }
+  const result = bake();
+  const scene = JSON.parse(readFileSync(join(dir, 'tools/bake/test-scene.json'), 'utf8'));
+  scene.wind.intensity = 0;
+  writeFileSync(join(dir, 'tools/bake/test-scene.json'), JSON.stringify(scene));
+  expect(bake()).toBe(result);
+  writeFileSync(fieldPath, 'export const field = { sample() { return [1,0,0]; } };');
+  expect(bake).toThrow(/wind.*reset.*advance/i);
+});
 
 it('two independent Node bakes reproduce the shipped wind collapse byte for byte', () => {
   const dir = mkdtempSync(join(tmpdir(), 'salt-bake-'));
