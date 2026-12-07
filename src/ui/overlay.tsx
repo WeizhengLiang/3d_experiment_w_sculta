@@ -30,9 +30,11 @@ export function Overlay({ ctx }: { ctx: GameContext }) {
   const savedDestination = useRef<GameStateId | undefined>(undefined);
   const focusAfterClose = useRef<string | undefined>(undefined);
   const root = useRef<HTMLDivElement>(null);
+  const backButton = useRef<HTMLButtonElement>(null);
   const view = runtime.view();
   const copy = caseText(view.caseId);
   const screen = layer?.kind ?? state;
+  const statementId = layer?.kind === 'dialogue' ? layer.id : undefined;
   const textSize = Math.min(2, Math.max(1, settings.textSize));
   const fontSize = textSize + 'rem';
   const panel: GameEvents['ui:panel']['panel'] = screen === 'deduce' ? 'board' :
@@ -70,7 +72,8 @@ export function Overlay({ ctx }: { ctx: GameContext }) {
           const destination = savedDestination.current;
           savedDestination.current = undefined;
           if (destination === 'deduce' || destination === 'caseResult') ctx.state.goto('deduce');
-          if (destination === 'caseResult' || destination === 'pause') ctx.state.goto(destination);
+          if (destination === 'caseResult' && runtime.view().solved) ctx.state.goto('caseResult');
+          if (destination === 'pause') ctx.state.goto('pause');
         }
       }),
       ctx.events.on('case:start', () => {
@@ -114,7 +117,7 @@ export function Overlay({ ctx }: { ctx: GameContext }) {
       .find(el => el.dataset.action === focusAfterClose.current);
     (target ?? element.querySelector<HTMLElement>('[tabindex="-1"]'))?.focus({ preventScroll: true });
     focusAfterClose.current = undefined;
-  }, [screen]);
+  }, [screen, statementId]);
 
   function back() {
     if (layer) {
@@ -182,7 +185,7 @@ export function Overlay({ ctx }: { ctx: GameContext }) {
     return <button key={id ?? label} class={primary ? 'salt-primary' : undefined} data-action={id}
       onClick={run}>{label}</button>;
   }
-  const statement = layer?.kind === 'dialogue' ? view.statements.find(s => s.id === layer.id) : undefined;
+  const statement = view.statements.find(s => s.id === statementId);
   let heading: string;
   let body: ComponentChildren;
   let close = false;
@@ -230,6 +233,11 @@ export function Overlay({ ctx }: { ctx: GameContext }) {
       return <div ref={root} class="salt-ui salt-tools" style={{ fontSize }}>
         <nav class="salt-toolbar" aria-label={ui.investigate} tabIndex={-1}>
           {screen === 'investigate' && <>
+            {action(ui.explore, () => {
+              const canvas = ctx.renderer.domElement;
+              canvas.tabIndex = -1;
+              canvas.focus();
+            }, 'explore')}
             {action(ui.notebook, () => setLayer({ kind: 'notebook' }), 'notebook')}
             {[...witnesses].map(id => action(ui.talk.replace('{speaker}', () => copy.speaker(id)),
               () => talkTo(id), 'talk-' + id))}
@@ -251,7 +259,7 @@ export function Overlay({ ctx }: { ctx: GameContext }) {
       const next = lines[lines.findIndex(s => s.id === statement?.id) + 1];
       body = statement && <Dialogue key={statement.id} line={{ characterId: statement.characterId, text: copy.statement(statement.id) }}
         reduced={settings.reducedMotion || matchMedia('(prefers-reduced-motion: reduce)').matches}
-        audio={audio} next={next ? () => speak(next.id) : undefined} />;
+        audio={audio} next={next ? () => speak(next.id) : undefined} backButton={backButton} />;
       break;
     }
     case 'deduce':
@@ -271,15 +279,13 @@ export function Overlay({ ctx }: { ctx: GameContext }) {
       break;
   }
 
-  return <div ref={root} class={'salt-ui salt-stage salt-' + screen +
-    (state === 'title' && !ctx.services.get('diorama').current() ? ' salt-cover' : '')}
-    style={{ fontSize }}>
+  return <div ref={root} class={'salt-ui salt-stage salt-' + screen} style={{ fontSize }}>
     <section key={screen} class="salt-paper" aria-labelledby="salt-heading"
       role={modal ? 'dialog' : undefined} aria-modal={modal || undefined}>
       <header><h1 id="salt-heading" tabIndex={-1}>{heading}</h1></header>
       {body}
       {close && <div class="salt-back">
-        {action(ui.back, back)}
+        <button ref={backButton} onClick={back}>{ui.back}</button>
         {screen === 'deduce' && action(ui.pause, () => ctx.state.goto('pause'), 'pause')}
       </div>}
     </section>

@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'preact/hooks';
+import type { RefObject } from 'preact';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import type { CaseView } from '../case/schema';
 import type { AudioService } from '../core/system';
 import type { CaseText } from './case-text';
@@ -22,24 +23,33 @@ export function Notebook({ view, copy }: { view: CaseView; copy: CaseText }) {
   </div>;
 }
 
-export function Dialogue({ line, reduced, audio, next }: {
+export function Dialogue({ line, reduced, audio, next, backButton }: {
   line: { characterId: string; text: string }; reduced: boolean; audio: AudioService; next?: () => void;
+  backButton: RefObject<HTMLButtonElement | null>;
 }) {
   const { text, characterId } = line;
   const [length, setLength] = useState(0);
+  const revealButton = useRef<HTMLButtonElement>(null);
+  const nextButton = useRef<HTMLButtonElement>(null);
   const complete = reduced || length >= text.length;
+  function reveal(count: number) {
+    if (count === text.length && document.activeElement === revealButton.current) {
+      (nextButton.current ?? backButton.current)?.focus();
+    }
+    setLength(count);
+  }
   useEffect(() => { audio.voice(characterId, text); }, [characterId, text, audio]);
   useEffect(() => {
     if (complete) return;
     const start = performance.now();
-    const timer = window.setInterval(() => setLength(Math.min(text.length, Math.floor((performance.now() - start) / 24))), 24);
+    const timer = window.setInterval(() => reveal(Math.min(text.length, Math.floor((performance.now() - start) / 24))), 24);
     return () => window.clearInterval(timer);
   }, [text, complete]);
   return <>
     <p class="salt-line">
       {complete ? text : <><span class="sr-only">{text}</span><span aria-hidden="true">{text.slice(0, length)}</span></>}
     </p>
-    {!complete && <button onClick={() => setLength(text.length)}>{ui.showLine}</button>}
-    {next && <button onClick={next}>{ui.nextLine}</button>}
+    {!complete && <button ref={revealButton} onClick={() => reveal(text.length)}>{ui.showLine}</button>}
+    {next && <button ref={nextButton} onClick={next}>{ui.nextLine}</button>}
   </>;
 }

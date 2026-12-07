@@ -6,10 +6,10 @@ export const caseSystem: GameSystem = {
   id: 'case', order: 20,
   init(ctx) {
     const view: CaseView = {
-      caseId: data.id, solved: false,
+      caseId: data.id, solved: ctx.save.load().save.casesSolved.includes(data.id),
       clues: data.clues.map(({ id }) => ({ id, found: id === 'latch' })),
       statements: data.statements.map(({ id, characterId }) => ({
-        id, characterId, heard: false, unlocked: id === 'locked',
+        id, characterId, heard: false, unlocked: true,
       })),
       causes: data.causes.map(({ id }) => ({ id })),
     };
@@ -18,6 +18,7 @@ export const caseSystem: GameSystem = {
         if (caseId !== data.id) throw new Error('Unexpected case ' + caseId);
         ctx.state.goto('caseIntro');
         ctx.events.emit({ type: 'case:start', payload: { caseId } });
+        await ctx.services.get('diorama').load(data.dioramaId);
         ctx.state.goto('storm');
         if (!new URLSearchParams(location.search).has('holdStorm')) ctx.state.goto('investigate');
       },
@@ -36,7 +37,10 @@ export const caseSystem: GameSystem = {
           links[0].statementId === 'locked' && links[0].clueId === 'latch';
         const feedbackId = correct ? 'correct' : 'retry';
         ctx.events.emit({ type: 'deduction:submit', payload: { caseId: data.id, causeId, links } });
-        if (correct) ctx.state.goto('caseResult');
+        if (correct) {
+          view.solved = true;
+          ctx.state.goto('caseResult');
+        }
         ctx.events.emit({ type: 'deduction:result', payload: { caseId: data.id, correct, feedbackId } });
         return { correct, feedbackId, wrongLinks: [] };
       },

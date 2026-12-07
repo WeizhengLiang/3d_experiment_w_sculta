@@ -105,9 +105,14 @@
   border-width: 1.6px 1.6px 0 0;
   transform: rotate(45deg);
 }
-.salt-title { justify-items: start; padding-left: clamp(16px, 9vw, 180px); }
+.salt-title {
+  justify-items: start;
+  padding-left: clamp(16px, 9vw, 180px);
+  -webkit-backdrop-filter: blur(1px);
+  backdrop-filter: blur(1px);
+}
 .salt-title .salt-paper {
-  width: min(25em, 100%);
+  width: min(clamp(20em, 33vw, 25em), 100%);
   padding-block: 1.9em;
   border-top-width: .55rem;
 }
@@ -131,7 +136,8 @@
 }
 .salt-cards li + li, .salt-evidence + .salt-evidence { margin-top: .55em; }
 .salt-cards p { margin-top: .3em; color: var(--faded); }
-.salt-ui button.salt-evidence { width: 100%; text-align: start; cursor: grab; }
+.salt-ui button.salt-evidence { width: 100%; text-align: start; cursor: grab; touch-action: none; user-select: none; }
+.salt-ui button.salt-evidence:active { cursor: grabbing; }
 .salt-ui button.salt-evidence[aria-pressed=true] {
   border-color: var(--rust);
   box-shadow: inset 0 0 0 2px var(--rust);
@@ -202,16 +208,10 @@
 }
 @media (max-width: 760px) {
   .salt-title { justify-items: center; padding-inline: 4vw; }
+  .salt-title .salt-paper { width: min(25em, 100%); }
   .salt-notebook .salt-paper, .salt-deduce .salt-paper { width: 100%; }
 }
 
-.salt-cover::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(90deg, #35251c33, transparent 75%), url('./pump-house.webp') 60% center / cover no-repeat;
-}
-.salt-cover:not(.salt-title)::before { filter: blur(4px); }
 .salt-causes { border: 0; padding: 0; min-width: 0; }
 .salt-causes legend { padding: 0; }
 .salt-paper :is(h1, h2, legend) { padding-block: .2em; }

@@ -4,7 +4,7 @@
   "continue": "Continue",
   "settings": "Settings",
   "credits": "Credits",
-  "creditText": "Hand lettering in Kalam by Indian Type Foundry.",
+  "creditText": "Hand lettering in Kalam by Indian Type Foundry, licensed under the SIL Open Font License 1.1.",
   "moreCredits": "Full game credits will appear here.",
   "back": "Back",
   "pause": "Pause",
@@ -17,6 +17,7 @@
   "loadError": "The case could not be opened.",
   "retry": "Try again",
   "investigate": "Investigation",
+  "explore": "Explore scene",
   "notebook": "Notebook",
   "board": "Deduction board",
   "dialogue": "Dialogue",
@@ -55,9 +56,19 @@
   "flashLimit": "Limit flashes",
   "cameraShake": "Camera shake",
   "qualityTierOverride": "Quality tier",
+  "qualityNote": "Quality changes take effect after reloading the game.",
   "auto": "Automatic",
   "tiers": { "webgpu-high": "WebGPU · High", "webgpu-low": "WebGPU · Low", "webgl2": "WebGL 2" },
   "keys": "Keyboard controls",
-  "keyList": { "Tab / Shift + Tab": "Move focus", "Enter / Space": "Activate a button", "Esc": "Back or pause" },
+  "keyList": {
+    "focus": { "label": "Move focus", "keys": "Tab / Shift + Tab" },
+    "activate": { "label": "Activate a button", "keys": "Enter / Space" },
+    "pause": { "label": "Back or pause", "keys": "Esc" },
+    "orbit": { "label": "Orbit the camera", "keys": "Arrow keys or A / D" },
+    "zoom": { "label": "Zoom", "keys": "+ / −" },
+    "next": { "label": "Cycle scene items", "keys": "Tab / Shift + Tab" },
+    "select": { "label": "Select scene item", "keys": "Enter" }
+  },
+  "customAction": "Custom action",
   "saveError": "Settings apply for this session. Browser storage is unavailable."
 }

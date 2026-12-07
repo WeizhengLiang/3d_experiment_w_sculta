@@ -2,6 +2,7 @@ import { settingsSchema, type Settings } from '../core/settings';
 import ui from './strings.en.json';
 
 type Props = { settings: Settings; change: (settings: Settings) => void; saveError: boolean };
+const bindingLabels = new Map(Object.entries(ui.keyList).map(([action, entry]) => [action, entry.label]));
 
 function Range({ label, value, min, max, step, change }: {
   label: string; value: number; min: number; max: number; step: number; change: (n: number) => void;
@@ -37,19 +38,22 @@ export function SettingsPanel({ settings, change, saveError }: Props) {
             {ui[key]}
           </label>)}
         <label class="salt-select">{ui.qualityTierOverride}
-          <select value={settings.qualityTierOverride ?? ''} onChange={e => change({
+          <select aria-describedby="salt-quality-note" value={settings.qualityTierOverride ?? ''} onChange={e => change({
             ...settings, qualityTierOverride: schema.qualityTierOverride.parse(e.currentTarget.value || null),
           })}>
             <option value="">{ui.auto}</option>
             {schema.qualityTierOverride.unwrap().options.map(tier => <option value={tier} key={tier}>{ui.tiers[tier]}</option>)}
           </select>
         </label>
+        <p id="salt-quality-note">{ui.qualityNote}</p>
       </fieldset>
     </div>
     <section><h2>{ui.keys}</h2>
       <dl class="salt-keys">
-        {Object.entries(ui.keyList).map(([key, action]) => <div key={key}><dt>{action}</dt><dd><kbd>{key}</kbd></dd></div>)}
-        {Object.entries(keys).map(([action, key]) => <div key={action}><dt>{action}</dt><dd><kbd>{key}</kbd></dd></div>)}
+        {Object.entries(ui.keyList).map(([action, { label, keys }]) =>
+          <div key={action}><dt>{label}</dt><dd><kbd>{keys}</kbd></dd></div>)}
+        {Object.entries(keys).map(([action, key]) =>
+          <div key={'binding-' + action}><dt>{bindingLabels.get(action) ?? ui.customAction}</dt><dd><kbd>{key}</kbd></dd></div>)}
       </dl>
     </section>
     {saveError && <p role="alert">{ui.saveError}</p>}

@@ -1,18 +1,24 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page, type TestInfo } from '@playwright/test';
-import { defaultSettings } from '../../../src/core/settings';
-import { freshSave } from '../../../src/core/save';
+import { defaultSettings, type Settings } from '../../../src/core/settings';
+import { freshSave, type SaveData } from '../../../src/core/save';
+import diorama from '../../unit/scene/fixtures/three-boxes.json' with { type: 'json' };
 
-async function open(page: Page, { size = 1, resume = false, reducedMotion = true, holdStorm = false } = {}) {
+type FixtureOptions = {
+  size?: number; save?: SaveData; reducedMotion?: boolean; holdStorm?: boolean; keyBindings?: Settings['keyBindings'];
+};
+async function open(page: Page, { size = 1, save, reducedMotion = true, holdStorm = false, keyBindings = {} }: FixtureOptions = {}) {
   await page.addInitScript(({ settings, save }) => {
     if (sessionStorage.getItem('ui-fixture')) return;
     sessionStorage.setItem('ui-fixture', '1');
     localStorage.setItem('salt.settings', JSON.stringify(settings));
     if (save) localStorage.setItem('salt.save', JSON.stringify(save));
   }, {
-    settings: { ...defaultSettings(), textSize: size, reducedMotion },
-    save: resume ? { ...freshSave(), currentState: 'deduce' } : null,
+    settings: { ...defaultSettings(), keyBindings, textSize: size, reducedMotion }, save,
   });
+  await page.route('**/content/dioramas/pump-house.json', route => route.fulfill({
+    json: { ...diorama, id: 'pump-house', models: [{ ...diorama.models[0], id: 'keeper' }] },
+  }));
   for (const [path, replacement] of [
     ['case/system', 'caseSystem as default'], ['audio/system', 'audioSystem as default'],
     ['ui/catalog', 'caseText'],
@@ -43,6 +49,37 @@ async function activate(page: Page, name: string) {
 }
 
 const line = 'I locked the pump house before the wind came.';
+
+test('the rendered canvas shows through the title, Settings and Credits', async ({ page }) => {
+  await open(page);
+  const canvas = page.locator('#scene');
+  const clip = { x: 1190, y: 170, width: 50, height: 50 };
+  for (const layer of ['title', 'Settings', 'Credits']) {
+    if (layer !== 'title') await button(page, layer).click();
+    const visible = await page.screenshot({ clip });
+    await canvas.evaluate(el => { el.style.visibility = 'hidden'; });
+    expect(await page.screenshot({ clip }), layer).not.toEqual(visible);
+    await canvas.evaluate(el => { el.style.visibility = ''; });
+    if (layer !== 'title') await button(page, 'Back').click();
+  }
+});
+
+test('keyboard only moves from the toolbar to scene picking and back', async ({ page }) => {
+  await open(page);
+  await activate(page, 'Start');
+  await activate(page, 'Explore scene');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { name: 'Mara' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(button(page, 'Talk to Mara')).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(button(page, 'Notebook')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { name: 'Notebook' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(button(page, 'Notebook')).toBeFocused();
+});
 
 test('keyboard only opens Settings, saves a change and returns focus to Settings', async ({ page }) => {
   await open(page);
@@ -89,22 +126,39 @@ test('keyboard only talks, links evidence, retries the cause and solves the case
 });
 
 test('Continue restores the saved board through the case runtime', async ({ page }) => {
-  await open(page, { resume: true, holdStorm: true });
+  await open(page, { save: { ...freshSave(), currentState: 'deduce' }, holdStorm: true });
   await button(page, 'Continue').click();
   await expect(page.locator('#state')).toHaveText('storm');
   await page.evaluate(() => window.__salt!.goto('investigate'));
   await expect(page.getByRole('heading', { name: 'Deduction board' })).toBeVisible();
 });
 
+for (const solved of [false, true]) {
+  test('Continue checks the case runtime before restoring a result, solved=' + solved, async ({ page }) => {
+    await open(page, { save: { ...freshSave(), currentState: 'caseResult', casesSolved: solved ? ['pump-house'] : [] } });
+    await button(page, 'Continue').click();
+    await expect(page.getByRole('heading', { name: solved ? 'Case result' : 'Deduction board' })).toBeVisible();
+  });
+}
+
 test('dialogue reveals text over time and reduced motion shows it immediately', async ({ page }) => {
   await open(page, { reducedMotion: false });
   await button(page, 'Start').click();
+  await expect(button(page, 'Talk to Mara')).toBeVisible();
+  await page.clock.install({ time: new Date('2026-01-01T12:00:00Z') });
+  await page.clock.pauseAt(new Date('2026-01-01T12:00:01Z'));
   await button(page, 'Talk to Mara').click();
+  await page.clock.runFor(240);
   const animated = page.locator('.salt-line [aria-hidden="true"]');
   await expect(animated).toContainText('I');
   expect((await animated.textContent())!.length).toBeLessThan(line.length);
-  await button(page, 'Show full statement').click();
+  await activate(page, 'Show full statement');
   await expect(page.locator('.salt-line')).toHaveText(line);
+  await expect(button(page, 'Next statement')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { name: 'Mara' })).toBeFocused();
+  await activate(page, 'Show full statement');
+  await expect(button(page, 'Back')).toBeFocused();
   await button(page, 'Back').click();
   await button(page, 'Pause').click();
   await button(page, 'Settings').click();
@@ -117,7 +171,7 @@ test('dialogue reveals text over time and reduced motion shows it immediately', 
 });
 
 test('schema controls persist across reload and the key list is read-only', async ({ page }) => {
-  await open(page);
+  await open(page, { keyBindings: { next: 'ArrowRight', futureAction: 'F8' } });
   await button(page, 'Settings').click();
   await expect(page.getByRole('slider')).toHaveCount(5);
   const size = page.getByRole('slider', { name: 'Text size' });
@@ -131,31 +185,51 @@ test('schema controls persist across reload and the key list is read-only', asyn
   await button(page, 'Settings').click();
   await expect(size).toHaveValue('2');
   await expect(page.getByLabel('Quality tier')).toHaveValue('webgl2');
+  await expect(page.getByRole('combobox', { name: 'Quality tier' })).toHaveAccessibleDescription(/after reload/i);
   await expect(page.getByLabel('Limit flashes')).not.toBeChecked();
   await expect(page.getByLabel('Camera shake')).not.toBeChecked();
-  await expect(page.getByRole('definition').filter({ hasText: 'Tab / Shift + Tab' })).toBeVisible();
+  const keys = page.locator('.salt-keys');
+  for (const [action, binding] of [
+    ['Move focus', 'Tab / Shift + Tab'], ['Orbit the camera', 'Arrow keys or A / D'],
+    ['Zoom', '+ / −'], ['Cycle scene items', 'Tab / Shift + Tab'], ['Select scene item', 'Enter'],
+    ['Cycle scene items', 'ArrowRight'], ['Custom action', 'F8'],
+  ]) {
+    await expect(keys.locator('div').filter({ has: page.getByText(action, { exact: true }) })
+      .getByText(binding, { exact: true })).toBeVisible();
+  }
 });
 
 test('pausing the board preserves its links and a player can remove one', async ({ page }) => {
   await open(page);
   await button(page, 'Start').click();
   await button(page, 'Talk to Mara').click();
+  await button(page, 'Next statement').click();
   await button(page, 'Back').click();
   await button(page, 'Deduction board').click();
   await button(page, 'Broken latch').click();
   await button(page, line).click();
+  await button(page, 'Unheard testimony').click();
+  await button(page, 'Broken latch').click();
   await button(page, 'Pause').click();
   await button(page, 'Resume').click();
-  await page.getByRole('button', { name: /^Remove link/ }).click();
+  await tabTo(page, page.getByRole('button', { name: /^Remove link/ }).first());
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('button', { name: /Remove link between Unheard testimony/ })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { name: 'Evidence links' })).toBeFocused();
   await expect(page.getByText('No evidence linked yet.')).toBeVisible();
   await expect(button(page, 'Submit deduction')).toBeDisabled();
 });
 
 async function inspect(page: Page, info: TestInfo, panel: string, size: number) {
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText({
-    title: 'After the Salt Storm', settings: 'Settings', credits: 'Credits', pause: 'Paused',
-    dialogue: 'Mara', notebook: 'Notebook', board: 'Deduction board', result: 'Case result',
-  }[panel] ?? panel);
+  if (panel === 'investigate') {
+    await expect(page.getByRole('navigation', { name: 'Investigation' })).toBeVisible();
+  } else {
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText({
+      title: 'After the Salt Storm', settings: 'Settings', credits: 'Credits', pause: 'Paused',
+      dialogue: 'Mara', notebook: 'Notebook', board: 'Deduction board', result: 'Case result',
+    }[panel] ?? panel);
+  }
   expect(await page.evaluate(async () => (await document.fonts.load('700 1em Kalam')).length)).toBeGreaterThan(0);
   const violations = (await new AxeBuilder({ page }).analyze()).violations
     .filter(v => v.impact === 'serious' || v.impact === 'critical').map(v => [v.id, v.nodes.map(n => n.target)]);
@@ -208,6 +282,7 @@ for (const size of [1, 2]) {
     await check('credits');
     await click('Back');
     await click('Start');
+    await check('investigate');
     await click('Pause');
     await check('pause');
     await click('Resume');
