@@ -1,5 +1,6 @@
 import { StatsProfiler } from 'stats-gl';
-import { Mesh, NodeMaterial, RenderTarget, Vector3 } from 'three/webgpu';
+import { Mesh, MeshBasicNodeMaterial, NodeMaterial, RenderTarget, Vector3 } from 'three/webgpu';
+import { color } from 'three/tsl';
 import type { GameSystem, LookService, MaterialKind } from '../../../src/core/system';
 import look from '../../../src/render/system';
 
@@ -12,6 +13,10 @@ declare global {
       clayCenter: [number, number];
       capture(): Promise<string>;
       measure(): Promise<number>;
+      gpuFrameMs(): Promise<number | null>;
+      frameMetreBox(): void;
+      frameSalt(): void;
+      silhouette(enabled: boolean): void;
     };
   }
 }
@@ -34,11 +39,55 @@ system.init = async function (ctx) {
   const output = location.search.includes('readback=1') && ctx.tier !== 'webgl2'
     ? new RenderTarget(ctx.renderer.domElement.width, ctx.renderer.domElement.height) : null;
   if (output) ctx.renderer.setOutputRenderTarget(output);
+  const clay = box.material;
+  const sky = ctx.scene.backgroundNode;
   window.lookProbe = {
     setLight: (preset, seconds) => service.setLight(preset, seconds),
     setFocus: point => service.setFocus(point),
     swatch(kind, color) { box.material = service.material(kind, { color }); },
     clayCenter: [(1 + center.x) / 2, (1 - center.y) / 2],
+    frameMetreBox() {
+      box.scale.setScalar(0.5);
+      box.position.y = 0.5;
+      ctx.camera.position.set(2.6, 2.3, 7.8);
+      ctx.camera.lookAt(0, 0.5, 0);
+      ctx.camera.zoom = 2.75;
+      ctx.camera.updateProjectionMatrix();
+      service.setFocus([0, 0.5, 0.5]);
+      service.setLight('calm');
+    },
+    frameSalt() {
+      box.visible = false;
+      ctx.camera.position.set(0.2, 8.5, 4.6);
+      ctx.camera.lookAt(-0.44, 0, -0.56);
+      ctx.camera.zoom = 1;
+      ctx.camera.updateProjectionMatrix();
+      service.setFocus([-0.44, 0, -0.56]);
+      service.setLight('calm');
+    },
+    silhouette(enabled) {
+      if (!enabled) box.material.dispose();
+      box.material = enabled ? new MeshBasicNodeMaterial({ color: 0xffffff, toneMapped: false }) : clay;
+      ctx.scene.backgroundNode = enabled ? color(0x000000) : sky;
+    },
+    async gpuFrameMs() {
+      await ctx.renderer.setAnimationLoop(null);
+      const { backend } = ctx.renderer;
+      if (!ctx.renderer.hasFeature('timestamp-query') || !('trackTimestamp' in backend)) return null;
+      backend.trackTimestamp = true;
+      try {
+        const samples: number[] = [];
+        for (let i = 0; i < 46; i++) {
+          window.__salt!.step(1);
+          const ms = await ctx.renderer.resolveTimestampsAsync();
+          if (i >= 5 && ms !== undefined && ms > 0) samples.push(ms);
+        }
+        if (samples.length !== 41) throw new Error('Incomplete GPU timestamps');
+        return samples.sort((a, b) => a - b)[20];
+      } finally {
+        backend.trackTimestamp = false;
+      }
+    },
     async capture() {
       window.__salt!.step(0);
       if (!output) return '#scene';

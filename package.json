@@ -11,7 +11,8 @@
     "preview": "vite preview",
     "test:release": "npm run build && node --test tests/e2e/smoke/release.test.mjs",
     "test:smoke": "playwright test",
-    "check": "npm run typecheck && npm test && npm run test:smoke"
+    "check": "npm run typecheck && npm test && npm run test:streams && npm run test:smoke",
+    "test:streams": "for c in tests/e2e/*/playwright.config.ts; do echo \"== $c\"; playwright test -c \"$c\" || exit 1; done"
   },
   "dependencies": {
     "@dimforge/rapier3d-deterministic-compat": "0.21.0",
