@@ -1,0 +1,87 @@
+import { BoxGeometry, Group, Mesh, Quaternion, Vector3, type Material, type Object3D } from 'three/webgpu';
+import type { GameEvents } from '../core/events';
+import type { LookService } from '../core/system';
+import type { BoxSpec, Pose, RecordedBreak } from './track';
+
+const position = new Vector3();
+const rotation = new Quaternion();
+
+export function setPose(mesh: Mesh, pose: Pose) {
+  mesh.position.fromArray(pose);
+  mesh.quaternion.fromArray(pose, 3);
+}
+
+export class Breakable {
+  private readonly fragments = new Group();
+  private readonly recorded: { mesh: Mesh; frames: Pose[] }[] = [];
+  private readonly hidden: Object3D[] = [];
+  private readonly outer: Material[];
+  private readonly inner: Material;
+
+  constructor(readonly group: RecordedBreak, private readonly intact: Object3D, look: LookService) {
+    const mesh = intact.getObjectByProperty('isMesh', true);
+    const exterior = mesh instanceof Mesh ? mesh.material : look.material(group.material);
+    this.outer = Array.isArray(exterior) ? exterior : [exterior];
+    this.inner = look.material(group.material, { inner: true });
+  }
+
+  get broken() { return this.fragments.parent !== null; }
+
+  fracture(scene: Object3D, frame: number): GameEvents['break'] {
+    const { group, intact } = this;
+    const singleMesh = intact instanceof Mesh;
+    const originals = singleMesh ? [intact] : intact.children;
+    for (const node of originals) {
+      if (node.visible) {
+        this.hidden.push(node);
+        node.visible = false;
+      }
+    }
+
+    // Loaded model groups remain the raycast roots. Cancel their world transform
+    // once so the fragments below them take the recorded world-space poses.
+    const parent = singleMesh ? scene : intact;
+    parent.updateWorldMatrix(true, false);
+    this.fragments.matrixAutoUpdate = false;
+    this.fragments.matrix.copy(parent.matrixWorld).invert();
+    parent.add(this.fragments);
+    for (const piece of group.pieces) {
+      const mesh = this.addBox(piece, piece.frames[frame - group.breakFrame]);
+      this.recorded.push({ mesh, frames: piece.frames });
+    }
+    intact.getWorldPosition(position);
+    return { objectId: group.objectId, kind: group.kind, at: [position.x, position.y, position.z] };
+  }
+
+  addBox(box: BoxSpec, pose: Pose) {
+    const [x, y, z] = box.halfExtents;
+    const geometry = new BoxGeometry(x * 2, y * 2, z * 2);
+    const materials = geometry.groups.map((_, face) => box.innerFaces.includes(face)
+      ? this.inner : this.outer[face] ?? this.outer[0]);
+    const mesh = new Mesh(geometry, materials);
+    mesh.name = box.id;
+    mesh.userData.objectId = this.group.objectId;
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    setPose(mesh, pose);
+    this.fragments.add(mesh);
+    return mesh;
+  }
+
+  draw(frame: number, alpha: number) {
+    const index = frame - this.group.breakFrame;
+    for (const { mesh, frames } of this.recorded) {
+      setPose(mesh, frames[index]);
+      const next = frames[index + 1];
+      if (!alpha || !next) continue;
+      mesh.position.lerp(position.fromArray(next), alpha);
+      mesh.quaternion.slerp(rotation.fromArray(next, 3), alpha);
+    }
+  }
+
+  clear() {
+    this.fragments.removeFromParent();
+    for (const mesh of this.fragments.children) if (mesh instanceof Mesh) mesh.geometry.dispose();
+    for (const node of this.hidden) node.visible = true;
+  }
+}

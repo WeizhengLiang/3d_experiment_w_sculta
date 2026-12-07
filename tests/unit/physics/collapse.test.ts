@@ -1,0 +1,224 @@
+import { readFileSync } from 'node:fs';
+import { BoxGeometry, Group, Vector3, Mesh, MeshStandardMaterial, PerspectiveCamera, Scene } from 'three/webgpu';
+import { afterEach, expect, it, vi } from 'vitest';
+import { GameClock } from '../../../src/core/clock';
+import { EventBus } from '../../../src/core/events';
+import { saveStore } from '../../../src/core/save';
+import { settingsStore } from '../../../src/core/settings';
+import { StateMachine } from '../../../src/core/state';
+import { ServiceRegistry, type GameContext, type GameSystem } from '../../../src/core/system';
+import { collapseTrackSchema } from '../../../src/physics/track';
+import physics from '../../../src/physics/system';
+
+const system: GameSystem = physics;
+const track = {
+  version: 1, fps: 60, frameCount: 4,
+  breaks: [{
+    objectId: 'stack', kind: 'cut', material: 'wood', breakFrame: 1,
+    pieces: [{
+      id: 'top', halfExtents: [0.5, 0.5, 0.5], innerFaces: [3],
+      frames: [[2, 3, 4, 0, 0, 0, 1], [3, 2, 4, 0, 0.6, 0, 0.8], [4, 1, 4, 0, 1, 0, 0]],
+    }], debris: [],
+  }],
+  impacts: [{ frame: 2, objectId: 'top', speed: 4, material: 'wood', at: [3, 2, 4] }],
+};
+
+function setup(data: unknown = track) {
+  const events = new EventBus();
+  const state = new StateMachine(events);
+  const scene = new Scene();
+  const outer = new MeshStandardMaterial();
+  const inner = new MeshStandardMaterial();
+  const intact = new Mesh(new BoxGeometry(), outer);
+  intact.name = 'stack';
+  intact.position.set(2, 3, 4);
+  scene.add(intact);
+  const material = vi.fn(() => inner);
+  const ctx: GameContext = {
+    get renderer(): never { throw new Error('No renderer'); },
+    get uiRoot(): never { throw new Error('No DOM'); },
+    clock: new GameClock(dt => system.fixedUpdate?.(ctx, dt)),
+    services: new ServiceRegistry(), events, state, scene, camera: new PerspectiveCamera(),
+    settings: settingsStore, save: saveStore, tier: 'webgl2',
+  };
+  ctx.services.provide('wind', { direction: [0, 0, 0], intensity: 0, sample: () => [0, 0, 0] });
+  ctx.services.provide('look', { setLight() {}, setFocus() {}, material });
+  ctx.services.provide('diorama', {
+    object: id => scene.getObjectByName(id), current: () => null, load: async () => { throw new Error(); },
+  });
+  const fetchTrack = vi.fn(async () => Response.json(data));
+  vi.stubGlobal('fetch', fetchTrack);
+  system.init(ctx);
+  state.goto('title');
+  return { ctx, collapse: ctx.services.get('collapse'), intact, outer, inner, material, fetchTrack };
+}
+
+afterEach(() => { system.dispose?.(); vi.unstubAllGlobals(); });
+
+it('prevents a prepare on title from loading the track or the physics engine', async () => {
+  const { collapse, fetchTrack } = setup();
+  await expect(collapse.prepare('test')).rejects.toThrow(/title/);
+  expect(fetchTrack).not.toHaveBeenCalled();
+});
+
+it('swaps box faces on the break tick, follows both pauses, steps, and replays after skip', async () => {
+  const { ctx, collapse, intact, outer, inner, material } = setup();
+  const breaks = vi.fn();
+  const impacts = vi.fn();
+  ctx.events.on('break', breaks);
+  ctx.events.on('impact', impacts);
+  ctx.state.goto('hub');
+  ctx.state.goto('caseIntro');
+  await collapse.prepare('test');
+  ctx.state.goto('storm');
+  const done = collapse.play();
+  expect(intact.visible).toBe(true);
+  ctx.clock.pause();
+  ctx.clock.advance(1);
+  expect(breaks).not.toHaveBeenCalled();
+  ctx.clock.step(1);
+  expect(intact.visible).toBe(false);
+  expect(breaks.mock.calls).toEqual([[{ objectId: 'stack', kind: 'cut', at: [2, 3, 4] }]]);
+  const top = ctx.scene.getObjectByName('top');
+  expect(top).toBeInstanceOf(Mesh);
+  if (!(top instanceof Mesh)) throw new Error('Missing piece');
+  expect(top.position.toArray()).toEqual([2, 3, 4]);
+  expect(material).toHaveBeenCalledWith('wood', { inner: true });
+  const faces = top.geometry.groups.map((g: { materialIndex: number }) => top.material[g.materialIndex]);
+  expect(faces).toEqual([outer, outer, outer, inner, outer, outer]);
+  system.frame?.(ctx, 0.5);
+  expect(top.position.toArray()).toEqual([2.5, 2.5, 4]);
+  system.frame?.(ctx, 0);
+  ctx.state.goto('pause');
+  ctx.clock.step(3);
+  expect(top.position.toArray()).toEqual([2, 3, 4]);
+  ctx.state.goto('storm');
+  ctx.clock.step(1);
+  expect(top.quaternion.toArray()).toEqual([0, 0.6, 0, 0.8]);
+  expect(impacts.mock.calls).toEqual([[{ objectId: 'top', speed: 4, material: 'wood', at: [3, 2, 4] }]]);
+  collapse.skip();
+  await done;
+  expect(top.position.toArray()).toEqual([4, 1, 4]);
+  expect(top.quaternion.toArray()).toEqual([0, 1, 0, 0]);
+  expect(breaks).toHaveBeenCalledTimes(1);
+  const replay = collapse.play();
+  expect(intact.visible).toBe(true);
+  collapse.skip();
+  await replay;
+  expect(breaks).toHaveBeenCalledTimes(2);
+  expect(impacts).toHaveBeenCalledTimes(1);
+  expect(intact.visible).toBe(false);
+  system.dispose?.();
+  expect(intact.visible).toBe(true);
+  expect(ctx.scene.getObjectByName('top')).toBeUndefined();
+});
+
+it('keeps a diorama model pickable through its recorded children in world space', async () => {
+  const { ctx, collapse, intact } = setup();
+  const root = new Group();
+  root.name = 'stack';
+  root.position.set(-4, 2, 6);
+  root.rotation.y = 0.8;
+  intact.name = 'intact';
+  root.add(intact);
+  ctx.scene.add(root);
+  ctx.state.goto('hub');
+  await collapse.prepare('test');
+  const done = collapse.play();
+  collapse.skip();
+  await done;
+  const top = root.getObjectByName('top');
+  expect(top).toBeDefined();
+  expect(root.visible).toBe(true);
+  expect(intact.visible).toBe(false);
+  const at = top!.getWorldPosition(new Vector3());
+  expect(at.distanceTo(new Vector3(4, 1, 4))).toBeLessThan(1e-10);
+  system.dispose?.();
+  expect(intact.visible).toBe(true);
+  expect(root.children).toEqual([intact]);
+});
+
+it('applies every shipped sample exactly when stepped on the game clock', async () => {
+  const data = collapseTrackSchema.parse(JSON.parse(readFileSync('public/assets/tracks/test/track.json', 'utf8')));
+  const { ctx, collapse, intact } = setup(data);
+  ctx.state.goto('hub');
+  await collapse.prepare('test');
+  ctx.clock.pause();
+  const done = collapse.play();
+  for (let frame = 0; frame < data.frameCount; frame++) {
+    if (frame) ctx.clock.step(1);
+    system.frame?.(ctx, 0);
+    const [group] = data.breaks;
+    expect(intact.visible).toBe(frame < group.breakFrame);
+    if (frame < group.breakFrame) continue;
+    for (const piece of group.pieces) {
+      const mesh = ctx.scene.getObjectByName(piece.id)!;
+      expect([...mesh.position.toArray(), ...mesh.quaternion.toArray()]).toEqual(piece.frames[frame - group.breakFrame]);
+    }
+  }
+  await done;
+});
+
+it('shares a rolling budget of 30 impacts between recorded hits and live debris', async () => {
+  const data = structuredClone(track);
+  const group = data.breaks[0];
+  data.frameCount = 130;
+  group.breakFrame = 0;
+  group.pieces[0].frames = Array.from({ length: 130 }, () => [2, 3, 4, 0, 0, 0, 1]);
+  const hits = [59, 60, 118, 119].flatMap(frame =>
+    Array.from({ length: 30 }, () => ({ ...track.impacts[0], frame })));
+  const { ctx, collapse } = setup({
+    ...data, impacts: hits, breaks: [{ ...group, debris: [{
+      id: 'falling-chip', halfExtents: [0.05, 0.05, 0.05], innerFaces: [], pose: [0, 12, 0, 0, 0, 0, 1],
+    }] }],
+  });
+  const frames: number[] = [];
+  ctx.events.on('impact', () => frames.push(Math.round(ctx.clock.elapsedSeconds * 60)));
+  ctx.state.goto('hub');
+  await collapse.prepare('test');
+  const done = collapse.play();
+  ctx.clock.step(129);
+  await done;
+  expect(frames.filter(t => t === 59)).toHaveLength(30);
+  expect(frames.filter(t => t === 119)).toHaveLength(30);
+  for (const start of frames) expect(frames.filter(t => t >= start && t < start + 60).length).toBeLessThanOrEqual(30);
+});
+
+it('can skip directly from a break listener without restoring an earlier pose', async () => {
+  const { ctx, collapse } = setup();
+  ctx.state.goto('hub');
+  await collapse.prepare('test');
+  ctx.events.on('break', () => collapse.skip());
+  const done = collapse.play();
+  ctx.clock.step(1);
+  await done;
+  expect(ctx.scene.getObjectByName('top')!.position.toArray()).toEqual([4, 1, 4]);
+});
+
+it('rejects a superseded preparation and plays the most recent track', async () => {
+  const { ctx, collapse, fetchTrack } = setup();
+  ctx.state.goto('hub');
+  let respond!: (response: Response) => void;
+  fetchTrack.mockImplementationOnce(() => new Promise<Response>(resolve => { respond = resolve; }));
+  const first = collapse.prepare('old');
+  await collapse.prepare('test');
+  respond(Response.json(track));
+  await expect(first).rejects.toMatchObject({ name: 'AbortError' });
+  const done = collapse.play();
+  collapse.skip();
+  await done;
+  expect(ctx.scene.getObjectByName('top')!.position.toArray()).toEqual([4, 1, 4]);
+});
+
+it('validates pose counts, unique piece identities, and the 400 recorded piece budget', () => {
+  const group = track.breaks[0], [piece] = group.pieces;
+  function valid(pieces: typeof group.pieces) {
+    return collapseTrackSchema.safeParse({ ...track, breaks: [{ ...group, pieces }] }).success;
+  }
+  expect(valid([{ ...piece, frames: [] }])).toBe(false);
+  expect(valid([{ ...piece, frames: piece.frames.slice(0, 2) }])).toBe(false);
+  expect(valid([piece, piece])).toBe(false);
+  const full = [piece, ...Array.from({ length: 399 }, (_, i) => ({ ...piece, id: String(i) }))];
+  expect(valid(full)).toBe(true);
+  expect(valid([...full, { ...piece, id: 'over' }])).toBe(false);
+});
