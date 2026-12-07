@@ -16,6 +16,7 @@ A repeat marks the last fix as failed. Only evidence from a named build can clos
 | A7 | "1. yes" (autopilot for #4-#14, 8 hours, Claude reviewer) | Run the approved queue unattended; report each needs-owner item. | 1 | running |
 | A8 | "2. yes" (install Blender and ffmpeg) | Fracture and audio tools are installed on the build machine. | 1 | in progress |
 | A9 | "3. confirms" (the values in bar.md) | Treat bar.md as the confirmed target. | 1 | done: [bar.md](bar.md) |
+| A10 | "autopilot may run all follow up issues" | Label every milestone 2 and 3 issue and every review fix issue for autopilot; keep the queue running until they close. | 1 | running |
 
 ## Decisions
 
@@ -30,6 +31,7 @@ A repeat marks the last fix as failed. Only evidence from a named build can clos
 | D7 | 2026-12-07 | Autopilot runs #4-#14 for 8 hours with up to 4 workers and a Claude reviewer | Owner: "yes" | owner |
 | D8 | 2026-12-07 | Blender and ffmpeg are installed with Homebrew | Owner: "yes" | owner |
 | D9 | 2026-12-07 | The latest playable address moves from port 4173 to 4317 | Another project on this machine already uses 4173 | coordinator |
+| D10 | 2026-12-07 | Autopilot runs #21-#33 and every later follow-up issue; when a run ends with work left, the coordinator restarts it | Owner: "autopilot may run all follow up issues" | owner |
 
 ## Only the owner can decide
 
