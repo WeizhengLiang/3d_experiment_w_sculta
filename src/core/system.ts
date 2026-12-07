@@ -65,7 +65,7 @@ export interface WindField {
 
 export interface Diorama {
   id: string;
-  sizeM: Vec3;
+  sizeM: [width: number, depth: number];
   models: {
     id: string; url: string; at: Vec3; rotDeg: Vec3; material: MaterialKind;
     breakable?: { piecesUrl: string; kind: 'snap' | 'cut' };

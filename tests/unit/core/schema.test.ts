@@ -8,7 +8,7 @@ const figure = {
 const sample = { ...pumpHouse, characters: pumpHouse.characters.map(character => ({ ...character, figure })) };
 
 it.each([
-  pumpHouse.characters[0].figure,
+  { coat: 'ochre' },
   { ...figure, color: 'ochre' },
   { ...figure, voice: { pitch: 0.49, timbre: 'round' } },
   { ...figure, voice: { pitch: 2.01, timbre: 'round' } },

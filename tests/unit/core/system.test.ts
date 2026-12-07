@@ -1,11 +1,12 @@
 import { PerspectiveCamera, Scene } from 'three/webgpu';
-import { expect, it, vi } from 'vitest';
+import { expect, expectTypeOf, it, vi } from 'vitest';
 import { Clock } from '../../../src/core/clock';
 import { EventBus } from '../../../src/core/events';
 import { saveStore } from '../../../src/core/save';
 import { settingsStore } from '../../../src/core/settings';
 import { StateMachine } from '../../../src/core/state';
 import { ServiceRegistry, SystemRunner, type GameContext, type GameSystem } from '../../../src/core/system';
+import sceneSystem from '../../../src/scene/system';
 
 function context(): GameContext {
   const events = new EventBus();
@@ -25,6 +26,14 @@ it('provides a named service once and reports missing and duplicate names', () =
   services.provide('example', 0);
   expect(() => services.provide('example', 1)).toThrow(/example/);
   expect(services.get('example')).toBe(0);
+});
+
+it('loads a diorama with its width and depth in metres', async () => {
+  const ctx = context();
+  await sceneSystem.init(ctx);
+  const { sizeM } = await ctx.services.get('diorama').load('pump-house');
+  expectTypeOf(sizeM).toEqualTypeOf<[number, number]>();
+  expect(sizeM).toEqual([0, 0]);
 });
 
 it('awaits each init and dispatches fixed steps and frames in system order', async () => {
