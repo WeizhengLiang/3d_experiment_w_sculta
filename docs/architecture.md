@@ -86,7 +86,7 @@ Case = {
 }
 ```
 
-All player-facing text is a text id into `content/strings/en.json`.
+All player-facing case text is a text id into `content/strings/en.json` (Content stream). Menu and panel text lives in `src/ui/strings.en.json` (UI stream).
 
 ### Case solver (`src/case/solver.ts`, pure function)
 
@@ -159,7 +159,9 @@ interface CaseRuntime { start(caseId: string): Promise<void>; view(): CaseView; 
                         hear(statementId: string): void; submit(causeId: string, links: Link[]): DeductionResult } // [Case logic]
 interface CollapseService { prepare(dioramaId: string): Promise<void>; play(): Promise<void>; skip(): void } // [Physics]
 interface LookService { setLight(preset: "calm" | "storm" | "dusk", blendS?: number): void;
-                        setFocus(target: Vec3): void }                                                    // [Look]
+                        setFocus(target: Vec3): void;
+                        material(kind: MaterialKind, opts?: { color?: string; inner?: boolean }): Material } // [Look]
+type MaterialKind = "clay" | "wood" | "metal" | "salt" | "cloth";
 interface AudioService { unlock(): Promise<void>; setStormIntensity(x: number): void;
                          ui(sound: "hover" | "select" | "back" | "note"): void;
                          voice(characterId: string, text: string): void }                                 // [Audio]
