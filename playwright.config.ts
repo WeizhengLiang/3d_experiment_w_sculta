@@ -4,6 +4,10 @@ import { launchOptions, restrictedMac } from './tests/e2e/smoke/chromium';
 export default defineConfig({
   testDir: './tests/e2e/smoke',
   testMatch: '**/*.spec.ts',
+  // CI renders with software WebGL, which compiles shaders far slower than a real GPU.
+  // Boot-time budgets are measured by the performance work, not by these waits.
+  timeout: 90_000,
+  expect: { timeout: 30_000 },
   use: {
     browserName: 'chromium',
     // Single-process Chromium exits when its last context closes.
