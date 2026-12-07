@@ -71,7 +71,7 @@ Keep reference photos outside the shipped build.
 | --- | --- |
 | Ask register and decisions | [asks.md](asks.md) |
 | Path ownership | [architecture.md](architecture.md#path-ownership) |
-| Latest playable address | `http://localhost:4173`, served from main by a supervised `vite preview`. Owner picks a hosted private preview later. |
+| Latest playable address | `http://127.0.0.1:4317`. A build loop in the hub (`preview/build-loop.sh`) builds each new main commit, skips a failing one, and `preview/serve.py` serves the newest good build. The build id on screen is the commit. Owner picks a hosted private preview later. |
 | Build clock | every merge to main |
 | Agents | one coordinator (Claude) and up to 4 Codex workers, one issue each, path-owned; autopilot runs the approved queue |
 | Status updates | after each merged batch |
