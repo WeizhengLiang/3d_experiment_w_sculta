@@ -88,6 +88,20 @@ Case = {
 
 All player-facing case text is a text id into `content/strings/en.json` (Content stream). Menu and panel text lives in `src/ui/strings.en.json` (UI stream).
 
+### Figure spec (added 2026-12-07)
+
+A clay villager. Defined in `src/case/schema.ts`. Assets build the model; Audio reads the voice; the case and UI read the name.
+
+```ts
+FigureSpec = {
+  modelUrl: string,                  // GLB with nodes named body, head, armL, armR (optional: hat, tool)
+  color: string,                     // main clay colour, "#rrggbb"
+  voice: { pitch: number,            // 0.5-2.0, 1 is neutral
+           timbre: "round" | "reedy" | "gravel" | "bright" },
+  idle: "sway" | "fidget" | "still", // stop-motion idle, stepped at 12 frames a second
+}
+```
+
 ### Case solver (`src/case/solver.ts`, pure function)
 
 For every case it proves: each clue and statement can be reached; each answer link is a real contradiction in the data;
