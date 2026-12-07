@@ -1,0 +1,5 @@
+# The folded sheets part along the straight ridge. roofSkin.obj is the
+# world-space skin of the shipped pump-house GLB (metres, Z up).
+_skin = load("roofSkin.obj")
+westSheet = _skin | bisect(normal=(1,0,0),offset=0,clear_inner=false)
+eastSheet = _skin | bisect(normal=(-1,0,0),offset=0,clear_inner=false)
