@@ -18,11 +18,18 @@ const moves: Record<GameStateId, readonly GameStateId[]> = {
   credits: [],
 };
 
-type StateHooks = { enter?(args?: unknown): void; exit?(): void };
+type StateHooks = {
+  enter?(args?: unknown): void;
+  exit?(): void;
+  pause?(): void;
+  resume?(): void;
+};
+type Move = { from: GameStateId; to: GameStateId; args?: unknown };
 
 export class StateMachine {
   private current: GameStateId = 'boot';
   private resumeState?: GameStateId;
+  private readonly pending: Move[] = [];
 
   constructor(
     private readonly bus: EventBus,
@@ -34,15 +41,30 @@ export class StateMachine {
   get state() { return this.current; }
 
   goto(to: GameStateId, args?: unknown): boolean {
-    const from = this.current;
-    const allowed = from === 'pause' ? to === this.resumeState : moves[from].includes(to);
+    // A hook can request another move while the current one is still notifying listeners.
+    const last = this.pending.at(-1);
+    const from = last?.to ?? this.current;
+    const allowed = from === 'pause' ? to === (last?.from ?? this.resumeState) : moves[from].includes(to);
     if (!allowed) return false;
 
-    this.hooks[from]?.exit?.();
+    this.pending.push({ from, to, args });
+    if (!last) {
+      try {
+        for (const move of this.pending) this.apply(move);
+      } finally {
+        this.pending.length = 0;
+      }
+    }
+    return true;
+  }
+
+  private apply({ from, to, args }: Move) {
+    if (to === 'pause') this.hooks[from]?.pause?.();
+    else this.hooks[from]?.exit?.();
     this.resumeState = to === 'pause' ? from : undefined;
     this.current = to;
-    this.hooks[to]?.enter?.(args);
+    if (from === 'pause') this.hooks[to]?.resume?.();
+    else this.hooks[to]?.enter?.(args);
     this.bus.emit({ type: 'state:change', payload: { from, to } });
-    return true;
   }
 }

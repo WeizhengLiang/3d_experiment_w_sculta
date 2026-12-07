@@ -40,3 +40,6 @@ export function saveSettings(settings: Settings, storage?: Pick<Storage, 'setIte
     return false;
   }
 }
+
+export const settingsStore = { load: loadSettings, save: saveSettings };
+export type SettingsStore = typeof settingsStore;

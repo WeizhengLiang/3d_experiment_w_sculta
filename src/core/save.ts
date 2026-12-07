@@ -41,3 +41,6 @@ export function loadSave(storage?: Pick<Storage, 'getItem' | 'setItem'>): { save
     return { save, message: 'Saved progress was reset because it was damaged or used a different version.' };
   }
 }
+
+export const saveStore = { load: loadSave, save: saveGame };
+export type SaveStore = typeof saveStore;

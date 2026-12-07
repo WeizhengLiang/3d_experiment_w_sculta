@@ -9,9 +9,10 @@ interface HookContext {
   clock: Clock;
   machine: StateMachine;
   bus: EventBus;
+  renderFrame(alpha: number): void;
 }
 
-export function createTestHook({ buildId, tier, clock, machine, bus }: HookContext) {
+export function createTestHook({ buildId, tier, clock, machine, bus, renderFrame }: HookContext) {
   let ready = false;
   const events: GameEvent[] = [];
   bus.onAny(event => {
@@ -24,7 +25,11 @@ export function createTestHook({ buildId, tier, clock, machine, bus }: HookConte
     state: () => machine.state,
     goto: (state: GameStateId, args?: unknown) => machine.goto(state, args),
     pauseClock: () => clock.pause(),
-    step: (frames: number) => clock.step(frames),
+    gameTime: () => clock.elapsedSeconds,
+    step(frames: number) {
+      clock.step(frames);
+      renderFrame(clock.alpha);
+    },
     ready: () => ready,
   };
   return { hook, frameDrawn: () => { ready = true; } };

@@ -1,6 +1,16 @@
 import { expect, it, vi } from 'vitest';
 import { Clock } from '../../../src/core/clock';
 
+it('drops whole catch-up steps beyond five and retains the interpolation fraction', () => {
+  const tick = vi.fn();
+  const clock = new Clock(tick);
+  clock.advance(1 / 120);
+  expect(clock.advance(5)).toBeCloseTo(0.5);
+  expect(tick).toHaveBeenCalledTimes(5);
+  expect(clock.advance(1 / 120)).toBeCloseTo(0);
+  expect(tick).toHaveBeenCalledTimes(6);
+});
+
 it('accumulates wall seconds and returns the fraction left for interpolation', () => {
   const tick = vi.fn();
   const clock = new Clock(tick);
