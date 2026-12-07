@@ -8,24 +8,28 @@ it('discovers only available evidence, emits once, and restores a notebook from 
   const { ctx, runtime, investigate } = game(storage);
   saveGame({ ...freshSave(), cluesFound: { beacon: ['rope'] } }, storage);
   const clickables = vi.spyOn(ctx.services.get('picking'), 'setClickable');
+  // The scene registers the manifest's clickable models when it loads.
+  const models = ['porch', 'door', 'keeper', 'bucket'];
+  ctx.services.get('picking').setClickable(models);
   const found = vi.fn();
   const heard = vi.fn();
   ctx.events.on('clue:found', found);
   ctx.events.on('statement:heard', heard);
   const pick = (objectId: string) => ctx.events.emit({ type: 'pick:select', payload: { objectId } });
   await investigate();
-  expect(clickables).toHaveBeenLastCalledWith(['porch', 'keeper']);
+  expect(clickables).toHaveBeenLastCalledWith(models);
   pick('door');
+  pick('bucket');
   pick('unknown');
   runtime.findClue('missing');
   runtime.hear('locked');
   expect(found).not.toHaveBeenCalled();
   expect(heard).not.toHaveBeenCalled();
   pick('porch');
-  expect(clickables).toHaveBeenLastCalledWith(['door', 'keeper']);
   runtime.hear('locked');
   runtime.hear('locked');
   pick('door');
+  expect(clickables).toHaveBeenLastCalledWith(models);
   pick('door');
   expect(found.mock.calls.flat()).toEqual([
     { caseId: 'pump-house', clueId: 'salt' }, { caseId: 'pump-house', clueId: 'latch' },

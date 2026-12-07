@@ -1,22 +1,90 @@
-import { expect, it, vi } from 'vitest';
+import { expect, it, onTestFinished, vi } from 'vitest';
+import * as weather from '../../../src/vfx/cases';
+import effects from '../../../src/vfx/system';
+import world from '../../../src/world/system';
 import { game } from './game';
 
-it('settles the scene and audio when the storm is skipped before the collapse', async () => {
-  const { ctx, runtime, data } = game();
-  const skip = vi.spyOn(ctx.services.get('collapse'), 'skip');
+function stormGame() {
+  const gameState = game(undefined, effects);
+  const { ctx, data } = gameState;
+  const lookup = vi.spyOn(weather, 'caseWeather').mockImplementation(id => id === data.id ? data : undefined);
+  world.init(ctx);
+  effects.init(ctx);
+  onTestFinished(() => {
+    effects.dispose();
+    lookup.mockRestore();
+  });
+  return gameState;
+}
+
+it('plays before skipping a pre-peak collapse and leaves investigation at dusk', async () => {
+  const { ctx, runtime, data } = stormGame();
+  const collapse = ctx.services.get('collapse');
+  const play = vi.spyOn(collapse, 'play');
+  const skip = vi.spyOn(collapse, 'skip');
+  const light = vi.spyOn(ctx.services.get('look'), 'setLight');
   const phases: string[] = [];
   ctx.events.on('storm:phase', ({ phase }) => phases.push(phase));
   const intensity = vi.spyOn(ctx.services.get('audio'), 'setStormIntensity');
   await runtime.start(data.id);
   ctx.clock.step(60);
+  expect(play).not.toHaveBeenCalled();
   ctx.state.goto('investigate');
+  expect(play).toHaveBeenCalledOnce();
+  expect(play).toHaveBeenCalledBefore(skip);
   expect(skip).toHaveBeenCalledOnce();
   expect(phases).toEqual(['calm', 'build', 'after']);
   expect(intensity).toHaveBeenLastCalledWith(0);
+  expect(light).toHaveBeenLastCalledWith('dusk');
+});
+
+it.each(['playing', 'finished'])('keeps the same %s track when skipping after peak', async status => {
+  const { ctx, runtime, data } = stormGame();
+  const collapse = ctx.services.get('collapse');
+  let finishTrack = () => {};
+  const track = new Promise<void>(resolve => { finishTrack = resolve; });
+  const play = vi.spyOn(collapse, 'play').mockReturnValue(track);
+  const skip = vi.spyOn(collapse, 'skip').mockImplementation(finishTrack);
+  await runtime.start(data.id);
+  ctx.clock.step(108);
+  expect(play).toHaveBeenCalledOnce();
+  if (status === 'finished') {
+    finishTrack();
+    await track;
+  }
+  ctx.state.goto('investigate');
+  expect(play).toHaveBeenCalledOnce();
+  expect(skip).toHaveBeenCalledTimes(status === 'playing' ? 1 : 0);
+});
+
+it('can retry preparation from caseIntro using the authored track URL', async () => {
+  const { ctx, runtime, data } = game();
+  const prepare = vi.spyOn(ctx.services.get('collapse'), 'prepare').mockRejectedValueOnce(new Error('missing track'));
+  await expect(runtime.start(data.id)).rejects.toThrow('missing track');
+  expect(ctx.state.state).toBe('caseIntro');
+  expect(runtime.view().caseId).toBe('');
+  await runtime.start(data.id);
+  expect(prepare).toHaveBeenLastCalledWith(data.storm.trackUrl);
+  expect(ctx.state.state).toBe('storm');
+});
+
+it('completes a storm on the game clock when effects are absent', async () => {
+  const { ctx, runtime, data } = game();
+  const play = vi.spyOn(ctx.services.get('collapse'), 'play');
+  const phase = vi.fn();
+  ctx.events.on('storm:phase', phase);
+  await runtime.start(data.id);
+  ctx.clock.step(239);
+  expect(ctx.state.state).toBe('storm');
+  ctx.clock.step(1);
+  await Promise.resolve();
+  expect(ctx.state.state).toBe('investigate');
+  expect(play).toHaveBeenCalledOnce();
+  expect(phase).not.toHaveBeenCalled();
 });
 
 it('loads and prepares at intro, plays once at peak, investigates, deduces, then replays at result', async () => {
-  const { ctx, runtime, data } = game();
+  const { ctx, runtime, data } = stormGame();
   const calls: string[] = [];
   const states: string[] = [];
   const collapse = ctx.services.get('collapse');
@@ -69,9 +137,9 @@ it('loads and prepares at intro, plays once at peak, investigates, deduces, then
     'caseIntro', 'storm', 'pause', 'storm', 'investigate', 'deduce', 'investigate', 'deduce', 'caseResult', 'hub',
   ]);
   expect(calls).toEqual([
-    'load pump-house in caseIntro', 'light calm', 'focus 2,1,3', 'prepare pump-house in caseIntro',
-    'calm', 'volume 0', 'build', 'volume 0.5', 'light storm', 'peak', 'volume 1', 'play in storm',
-    'settle', 'volume 0.25', 'after', 'volume 0', 'light dusk', 'play in caseResult',
+    'load pump-house in caseIntro', 'light calm', 'focus 2,1,3', `prepare ${data.storm.trackUrl} in caseIntro`,
+    'calm', 'volume 0.08', 'light storm', 'build', 'volume 0.48', 'peak', 'volume 1', 'play in storm',
+    'settle', 'volume 0.28', 'light calm', 'after', 'volume 0', 'light dusk', 'play in caseResult',
   ]);
   expect(ctx.save.load().save.currentState).toBe('hub');
   expect(runtime.view().caseId).toBe('');

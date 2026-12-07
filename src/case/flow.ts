@@ -2,22 +2,20 @@ import type { GameEvents } from '../core/events';
 import type { GameContext } from '../core/system';
 import type { Case } from './schema';
 
-// Fractions of the authored storm duration and peak strength.
-const stormPhases = [
-  { at: 0, phase: 'calm', strength: 0 },
-  { at: 0.2, phase: 'build', strength: 0.5 },
-  { at: 0.5, phase: 'peak', strength: 1 },
-  { at: 0.8, phase: 'settle', strength: 0.25 },
-] as const;
-
 export class CaseFlow {
   private ticks = 0;
-  private nextPhase = 0;
-  private durationReached = false;
-  private playback?: symbol;
+  private storm: 'waiting' | 'active' | 'ended' = 'waiting';
+  private playback: 'ready' | symbol | 'finished' = 'ready';
   private disposed = false;
+  private readonly unsubscribe: (() => void)[];
 
-  constructor(private readonly ctx: GameContext, readonly data: Case) {}
+  constructor(private readonly ctx: GameContext, readonly data: Case) {
+    // Subscribe per case, after the effects system has installed its storm exit lighting.
+    this.unsubscribe = [
+      ctx.events.on('storm:phase', phase => this.stormPhase(phase)),
+      ctx.events.on('state:change', change => this.stateChanged(change)),
+    ];
+  }
 
   async start() {
     const { events, services, state } = this.ctx;
@@ -30,43 +28,36 @@ export class CaseFlow {
     const look = services.get('look');
     look.setLight('calm');
     look.setFocus(scene.camera.target);
-    await services.get('collapse').prepare(this.data.dioramaId);
+    await services.get('collapse').prepare(this.data.storm.trackUrl);
     if (!this.disposed) state.goto('storm');
   }
 
-  stateChanged({ from, to }: GameEvents['state:change']) {
-    if (to === 'storm' && from !== 'pause') this.advancePhases(0);
+  private stateChanged({ from, to }: GameEvents['state:change']) {
     if (to === 'storm' && from === 'pause') this.finishStorm();
     if (from === 'storm' && to === 'investigate') {
-      if (!this.durationReached || this.playback) {
-        this.skipCollapse();
-        this.setPhase('after', 0);
-      }
+      if (this.playback === 'ready') void this.playCollapse();
+      if (typeof this.playback === 'symbol') this.skipCollapse();
+      if (this.storm !== 'ended') this.ctx.services.get('audio').setStormIntensity(0);
       this.ctx.services.get('look').setLight('dusk');
     }
     if (to === 'caseResult') void this.playCollapse();
   }
 
   fixedUpdate(stepS: number) {
-    if (this.ctx.state.state !== 'storm') return;
-    const elapsedS = ++this.ticks * stepS;
-    this.advancePhases(elapsedS / this.data.storm.durationS);
-    this.durationReached = elapsedS >= this.data.storm.durationS;
-    this.finishStorm();
-  }
-
-  private advancePhases(fraction: number) {
-    while (this.nextPhase < stormPhases.length && stormPhases[this.nextPhase].at <= fraction) {
-      const { phase, strength } = stormPhases[this.nextPhase++];
-      this.setPhase(phase, strength * this.data.storm.strength);
-      if (phase === 'build') this.ctx.services.get('look').setLight('storm');
-      if (phase === 'peak') void this.playCollapse();
+    // A no-op effects system never emits phases. Keep that case playable on the game clock.
+    if (this.ctx.state.state !== 'storm' || this.storm !== 'waiting') return;
+    if (++this.ticks * stepS >= this.data.storm.durationS) {
+      this.storm = 'ended';
+      this.finishStorm();
     }
   }
 
-  private setPhase(phase: GameEvents['storm:phase']['phase'], intensity: number) {
-    this.ctx.events.emit({ type: 'storm:phase', payload: { caseId: this.data.id, phase, intensity } });
+  private stormPhase({ caseId, phase, intensity }: GameEvents['storm:phase']) {
+    if (caseId !== this.data.id || this.ctx.state.state !== 'storm') return;
+    this.storm = phase === 'after' ? 'ended' : 'active';
     this.ctx.services.get('audio').setStormIntensity(intensity);
+    if (phase === 'peak' && this.playback === 'ready') void this.playCollapse();
+    if (phase === 'after') this.finishStorm();
   }
 
   private async playCollapse() {
@@ -80,26 +71,26 @@ export class CaseFlow {
       if (this.playback === playback) collapse.skip();
     } finally {
       if (this.playback === playback) {
-        this.playback = undefined;
+        this.playback = 'finished';
         this.finishStorm();
       }
     }
   }
 
   private finishStorm() {
-    if (!this.disposed && this.durationReached && !this.playback && this.ctx.state.state === 'storm') {
-      this.setPhase('after', 0);
-      this.ctx.state.goto('investigate');
-    }
+    if (this.disposed || this.storm !== 'ended' || this.ctx.state.state !== 'storm') return;
+    if (this.playback === 'ready') void this.playCollapse();
+    else if (this.playback === 'finished') this.ctx.state.goto('investigate');
   }
 
   private skipCollapse() {
-    this.playback = undefined;
+    this.playback = 'finished';
     this.ctx.services.get('collapse').skip();
   }
 
   dispose() {
     this.disposed = true;
-    if (this.playback) this.skipCollapse();
+    for (const off of this.unsubscribe) off();
+    if (typeof this.playback === 'symbol') this.skipCollapse();
   }
 }

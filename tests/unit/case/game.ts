@@ -1,14 +1,15 @@
+import { Scene } from 'three/webgpu';
 import { createCaseSystem } from '../../../src/case/system';
 import { GameClock } from '../../../src/core/clock';
 import { EventBus } from '../../../src/core/events';
 import { loadSave, saveGame } from '../../../src/core/save';
 import { settingsStore } from '../../../src/core/settings';
 import { StateMachine } from '../../../src/core/state';
-import { ServiceRegistry, type GameContext } from '../../../src/core/system';
+import { ServiceRegistry, type GameContext, type GameSystem } from '../../../src/core/system';
 import { memoryStorage } from '../core/storage';
 import { fairCase } from './fixtures';
 
-export function game(storage = memoryStorage()) {
+export function game(storage = memoryStorage(), effects?: GameSystem) {
   const data = fairCase();
   data.storm.durationS = 4;
   const system = createCaseSystem(async id => {
@@ -16,13 +17,16 @@ export function game(storage = memoryStorage()) {
     return data;
   });
   const events = new EventBus();
-  const clock = new GameClock(step => system.fixedUpdate(ctx, step));
+  const clock = new GameClock(step => {
+    system.fixedUpdate(ctx, step);
+    effects?.fixedUpdate?.(ctx, step);
+  });
   const ctx: GameContext = {
     events, clock, state: new StateMachine(events), services: new ServiceRegistry(), tier: 'webgl2',
     save: { load: () => loadSave(storage), save: progress => saveGame(progress, storage) },
     settings: settingsStore,
     get renderer(): never { throw new Error('No renderer in this test'); },
-    get scene(): never { throw new Error('No scene in this test'); },
+    scene: new Scene(),
     get camera(): never { throw new Error('No camera in this test'); },
     get uiRoot(): never { throw new Error('No UI in this test'); },
   };

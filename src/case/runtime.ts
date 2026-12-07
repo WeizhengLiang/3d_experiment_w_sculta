@@ -59,8 +59,6 @@ export class CaseRuntime implements RuntimeService {
     if (!this.flow) return;
     this.progress.currentState = change.to;
     this.saveProgress();
-    this.flow.stateChanged(change);
-    if (change.from === 'investigate' || change.to === 'investigate') this.updatePicking();
     if (change.to === 'hub') {
       this.flow.dispose();
       this.flow = undefined;
@@ -76,15 +74,6 @@ export class CaseRuntime implements RuntimeService {
     const found = this.discoveries(this.progress.cluesFound);
     return this.flow?.data.clues.filter(clue => !found.includes(clue.id)
       && (clue.requires ?? []).every(id => found.includes(id))) ?? [];
-  }
-
-  private updatePicking() {
-    const ids = new Set<string>();
-    if (this.ctx.state.state === 'investigate') {
-      for (const clue of this.availableClues()) ids.add(clue.objectId);
-      for (const character of this.flow?.data.characters ?? []) ids.add(character.id);
-    }
-    this.ctx.services.get('picking').setClickable([...ids]);
   }
 
   view(): CaseView {
@@ -107,7 +96,6 @@ export class CaseRuntime implements RuntimeService {
     if (!data || this.ctx.state.state !== 'investigate' || !this.availableClues().some(c => c.id === clueId)) return;
     this.progress.cluesFound[data.id] = [...this.discoveries(this.progress.cluesFound), clueId];
     this.saveProgress();
-    this.updatePicking();
     this.ctx.events.emit({ type: 'clue:found', payload: { caseId: data.id, clueId } });
   }
 
