@@ -1,0 +1,1738 @@
+{
+ "title": "Toolchain for After the Salt Storm (scored mode)",
+ "template": [
+  {
+   "id": "renderer",
+   "question": "Engine: Renderer and scene"
+  },
+  {
+   "id": "physics",
+   "question": "Engine: Rigid-body physics"
+  },
+  {
+   "id": "fracture",
+   "question": "Art: Pre-fracture of breakable meshes (build time)"
+  },
+  {
+   "id": "models",
+   "question": "Art: Hard-surface models (buildings, carts, tower)"
+  },
+  {
+   "id": "dialogue",
+   "question": "Design and content: Dialogue and statements"
+  },
+  {
+   "id": "validation",
+   "question": "Design and content: Case data validation"
+  },
+  {
+   "id": "ui",
+   "question": "UI and UX: HTML overlay (menus, notebook, board)"
+  },
+  {
+   "id": "sfx",
+   "question": "Audio: Sound effects"
+  },
+  {
+   "id": "music",
+   "question": "Audio: Music"
+  },
+  {
+   "id": "build",
+   "question": "Asset and build pipeline: Bundler and dev server"
+  },
+  {
+   "id": "optimize",
+   "question": "Asset and build pipeline: glTF optimization"
+  },
+  {
+   "id": "unit",
+   "question": "Quality: Unit and logic tests"
+  },
+  {
+   "id": "e2e",
+   "question": "Quality: Browser tests and screenshots"
+  },
+  {
+   "id": "a11y",
+   "question": "Quality: Accessibility checks"
+  },
+  {
+   "id": "perf",
+   "question": "Quality: Frame-time monitor"
+  },
+  {
+   "id": "errors",
+   "question": "Release and operations: Crash and error reports"
+  },
+  {
+   "id": "analytics",
+   "question": "Release and operations: Play analytics"
+  },
+  {
+   "id": "capture",
+   "question": "Release and operations: Screenshots and trailer capture"
+  },
+  {
+   "id": "licences",
+   "question": "Legal and business: Dependency licence report and credits"
+  },
+  {
+   "id": "tuning",
+   "question": "Engine: Developer tuning panel"
+  }
+ ],
+ "check": "Write 'We use X for Y because Z' for every line.",
+ "steps": [
+  {
+   "id": "renderer",
+   "mode": "scored",
+   "fills": {
+    "renderer": 1
+   },
+   "criteria": {
+    "licence": {
+     "weight": 1,
+     "gate": true
+    },
+    "browser": {
+     "weight": 1,
+     "gate": true
+    },
+    "text_io": {
+     "weight": 3
+    },
+    "verify": {
+     "weight": 3
+    },
+    "job_fit": {
+     "weight": 3
+    },
+    "maintained": {
+     "weight": 2
+    },
+    "agent_knowledge": {
+     "weight": 2
+    },
+    "runtime_cost": {
+     "weight": 1
+    }
+   },
+   "options": [
+    {
+     "name": "three.js",
+     "scores": {
+      "licence": 1,
+      "browser": 1,
+      "text_io": 3,
+      "verify": 3,
+      "job_fit": 3,
+      "maintained": 3,
+      "agent_knowledge": 3,
+      "runtime_cost": 2
+     },
+     "evidence": "MIT; 0.187.0 (2026-10-30); WebGPURenderer, TSL compute, WebGL2 fallback"
+    },
+    {
+     "name": "Babylon.js",
+     "scores": {
+      "licence": 1,
+      "browser": 1,
+      "text_io": 3,
+      "verify": 3,
+      "job_fit": 3,
+      "maintained": 3,
+      "agent_knowledge": 2,
+      "runtime_cost": 1
+     },
+     "evidence": "Apache-2.0; 9.38.1 (2026-12-01); WebGPU; larger runtime"
+    },
+    {
+     "name": "PlayCanvas engine",
+     "scores": {
+      "licence": 1,
+      "browser": 1,
+      "text_io": 2,
+      "verify": 3,
+      "job_fit": 3,
+      "maintained": 3,
+      "agent_knowledge": 2,
+      "runtime_cost": 2
+     },
+     "evidence": "MIT; 2.24.3 (2026-12-07); docs lean on the editor"
+    },
+    {
+     "name": "Godot web export",
+     "scores": {
+      "licence": 1,
+      "browser": 1,
+      "text_io": 2,
+      "verify": 2,
+      "job_fit": 1,
+      "maintained": 3,
+      "agent_knowledge": 2,
+      "runtime_cost": 0
+     },
+     "evidence": "MIT; web export is WebGL2 only; large WASM runtime"
+    }
+   ]
+  },
+  {
+   "id": "physics",
+   "mode": "scored",
+   "fills": {
+    "physics": 1
+   },
+   "criteria": {
+    "licence": {
+     "weight": 1,
+     "gate": true
+    },
+    "browser": {
+     "weight": 1,
+     "gate": true
+    },
+    "text_io": {
+     "weight": 3
+    },
+    "verify": {
+     "weight": 3
+    },
+    "job_fit": {
+     "weight": 3
+    },
+    "maintained": {
+     "weight": 2
+    },
+    "agent_knowledge": {
+     "weight": 2
+    },
+    "runtime_cost": {
+     "weight": 1
+    }
+   },
+   "options": [
+    {
+     "name": "Rapier (deterministic build)",
+     "scores": {
+      "licence": 1,
+      "browser": 1,
+      "text_io": 3,
+      "verify": 3,
+      "job_fit": 3,
+      "maintained": 3,
+      "agent_knowledge": 3,
+      "runtime_cost": 2
+     },
+     "evidence": "Apache-2.0; 0.21.0 (2026-09-25); same result on every run"
+    },
+    {
+     "name": "Jolt (jolt-physics)",
+     "scores": {
+      "licence": 1,
+      "browser": 1,
+      "text_io": 3,
+      "verify": 3,
+      "job_fit": 3,
+      "maintained": 3,
+      "agent_knowledge": 2,
+      "runtime_cost": 1
+     },
+     "evidence": "MIT; 1.1.2 (2026-11-21); package 47 MB unpacked"
+    },
+    {
+     "name": "cannon-es",
+     "scores": {
+      "licence": 1,
+      "browser": 1,
+      "text_io": 3,
+      "verify": 2,
+      "job_fit": 1,
+      "maintained": 0,
+      "agent_knowledge": 2,
+      "runtime_cost": 3
+     },
+     "evidence": "MIT; last release 2022-08; no determinism"
+    }
+   ]
+  },
+  {
+   "id": "fracture",
+   "mode": "scored",
+   "fills": {
+    "fracture": 1
+   },
+   "criteria": {
+    "licence": {
+     "weight": 1,
+     "gate": true
+    },
+    "browser": {
+     "weight": 1,
+     "gate": true
+    },
+    "text_io": {
+     "weight": 3
+    },
+    "verify": {
+     "weight": 3
+    },
+    "job_fit": {
+     "weight": 3
+    },
+    "maintained": {
+     "weight": 2
+    },
+    "agent_knowledge": {
+     "weight": 2
+    },
+    "runtime_cost": {
+     "weight": 1
+    }
+   },
+   "options": [
+    {
+     "name": "Blender Cell Fracture (headless bpy)",
+     "scores": {
+      "licence": 1,
+      "browser": 1,
+      "text_io": 2,
+      "verify": 2,
+      "job_fit": 3,
+      "maintained": 3,
+      "agent_knowledge": 3,
+      "runtime_cost": 3
+     },
+     "evidence": "GPL tool, output is ours; Voronoi cells and inner faces"
+    },
+    {
+     "name": "Sculta boolean cuts",
+     "scores": {
+      "licence": 1,
+      "browser": 1,
+      "text_io": 3,
+      "verify": 3,
+      "job_fit": 2,
+      "maintained": 3,
+      "agent_knowledge": 1,
+      "runtime_cost": 3
+     },
+     "evidence": "GPL tool; exact plane cuts; jagged breaks need many cuts; issue #190"
+    },
+    {
+     "name": "three-pinata",
+     "scores": {
+      "licence": 1,
+      "browser": 1,
+      "text_io": 3,
+      "verify": 2,
+      "job_fit": 3,
+      "maintained": 1,
+      "agent_knowledge": 1,
+      "runtime_cost": 3
+     },
+     "evidence": "MIT on npm, no licence file on GitHub; 2.0.1 (2025-11)"
+    },
+    {
+     "name": "three.js ConvexObjectBreaker",
+     "scores": {
+      "licence": 1,
+      "browser": 1,
+      "text_io": 3,
+      "verify": 2,
+      "job_fit": 1,
+      "maintained": 2,
+      "agent_knowledge": 2,
+      "runtime_cost": 3
+     },
+     "evidence": "MIT addon; convex shapes only"
+    }
+   ]
+  },
+  {
+   "id": "models",
+   "mode": "scored",
+   "fills": {
+    "models": 1
+   },
+   "criteria": {
+    "licence": {
+     "weight": 1,
+     "gate": true
+    },
+    "browser": {
+     "weight": 1,
+     "gate": true
+    },
+    "text_io": {
+     "weight": 3
+    },
+    "verify": {
+     "weight": 3
+    },
+    "job_fit": {
+     "weight": 3
+    },
+    "maintained": {
+     "weight": 2
+    },
+    "agent_knowledge": {
+     "weight": 2
+    },
+    "runtime_cost": {
+     "weight": 1
+    }
+   },
+   "options": [
+    {
+     "name": "Sculta CLI",
+     "scores": {
+      "licence": 1,
+      "browser": 1,
+      "text_io": 3,
+      "verify": 3,
+      "job_fit": 3,
+      "maintained": 3,
+      "agent_knowledge": 1,
+      "runtime_cost": 3
+     },
+     "evidence": "GPL tool; tested this session: exact sizes, closed meshes, 14-33 ms a prop"
+    },
+    {
+     "name": "Blender (headless bpy)",
+     "scores": {
+      "licence": 1,
+      "browser": 1,
+      "text_io": 2,
+      "verify": 2,
+      "job_fit": 3,
+      "maintained": 3,
+      "agent_knowledge": 3,
+      "runtime_cost": 3
+     },
+     "evidence": "GPL tool; full modeling, UVs, rigs; 953 MB install"
+    },
+    {
+     "name": "three.js code + three-bvh-csg",
+     "scores": {
+      "licence": 1,
+      "browser": 1,
+      "text_io": 3,
+      "verify": 2,
+      "job_fit": 2,
+      "maintained": 3,
+      "agent_knowledge": 3,
+      "runtime_cost": 2
+     },
+     "evidence": "MIT; 0.0.19 (2026-11-24); pre-1.0 booleans"
+    }
+   ]
+  },
+  {
+   "id": "dialogue",
+   "mode": "scored",
+   "fills": {
+    "dialogue": 1
+   },
+   "criteria": {
+    "licence": {
+     "weight": 1,
+     "gate": true
+    },
+    "browser": {
+     "weight": 1,
+     "gate": true
+    },
+    "text_io": {
+     "weight": 3
+    },
+    "verify": {
+     "weight": 3
+    },
+    "job_fit": {
+     "weight": 3
+    },
+    "maintained": {
+     "weight": 2
+    },
+    "agent_knowledge": {
+     "weight": 2
+    },
+    "runtime_cost": {
+     "weight": 1
+    }
+   },
+   "options": [
+    {
+     "name": "Typed JSON data (our schema)",
+     "scores": {
+      "licence": 1,
+      "browser": 1,
+      "text_io": 3,
+      "verify": 3,
+      "job_fit": 3,
+      "maintained": 2,
+      "agent_knowledge": 3,
+      "runtime_cost": 3
+     },
+     "evidence": "statements are data the board and the solver read directly"
+    },
+    {
+     "name": "ink + inkjs",
+     "scores": {
+      "licence": 1,
+      "browser": 1,
+      "text_io": 3,
+      "verify": 3,
+      "job_fit": 2,
+      "maintained": 2,
+      "agent_knowledge": 2,
+      "runtime_cost": 2
+     },
+     "evidence": "MIT; inkjs 2.4.0 (2026-02-17); statements hidden in script flow"
+    },
+    {
+     "name": "yarn-bound",
+     "scores": {
+      "licence": 1,
+      "browser": 1,
+      "text_io": 3,
+      "verify": 2,
+      "job_fit": 3,
+      "maintained": 0,
+      "agent_knowledge": 1,
+      "runtime_cost": 3
+     },
+     "evidence": "ISC; 0.5.5 (2024-11-29)"
+    }
+   ]
+  },
+  {
+   "id": "validation",
+   "mode": "scored",
+   "fills": {
+    "validation": 1
+   },
+   "criteria": {
+    "licence": {
+     "weight": 1,
+     "gate": true
+    },
+    "browser": {
+     "weight": 1,
+     "gate": true
+    },
+    "text_io": {
+     "weight": 3
+    },
+    "verify": {
+     "weight": 3
+    },
+    "job_fit": {
+     "weight": 3
+    },
+    "maintained": {
+     "weight": 2
+    },
+    "agent_knowledge": {
+     "weight": 2
+    },
+    "runtime_cost": {
+     "weight": 1
+    }
+   },
+   "options": [
+    {
+     "name": "zod",
+     "scores": {
+      "licence": 1,
+      "browser": 1,
+      "text_io": 3,
+      "verify": 3,
+      "job_fit": 3,
+      "maintained": 3,
+      "agent_knowledge": 3,
+      "runtime_cost": 2
+     },
+     "evidence": "MIT; 4.6.7 (2026-10-12); one schema gives types and runtime checks"
+    },
+    {
+     "name": "ajv",
+     "scores": {
+      "licence": 1,
+      "browser": 1,
+      "text_io": 3,
+      "verify": 3,
+      "job_fit": 2,
+      "maintained": 2,
+      "agent_knowledge": 2,
+      "runtime_cost": 2
+     },
+     "evidence": "MIT; 8.20.0 (2026-04-24); types need a second tool"
+    },
+    {
+     "name": "hand-written checks",
+     "scores": {
+      "licence": 1,
+      "browser": 1,
+      "text_io": 3,
+      "verify": 2,
+      "job_fit": 1,
+      "maintained": 3,
+      "agent_knowledge": 3,
+      "runtime_cost": 3
+     },
+     "evidence": "no tool"
+    }
+   ]
+  },
+  {
+   "id": "ui",
+   "mode": "scored",
+   "fills": {
+    "ui": 1
+   },
+   "criteria": {
+    "licence": {
+     "weight": 1,
+     "gate": true
+    },
+    "browser": {
+     "weight": 1,
+     "gate": true
+    },
+    "text_io": {
+     "weight": 3
+    },
+    "verify": {
+     "weight": 3
+    },
+    "job_fit": {
+     "weight": 3
+    },
+    "maintained": {
+     "weight": 2
+    },
+    "agent_knowledge": {
+     "weight": 2
+    },
+    "runtime_cost": {
+     "weight": 1
+    }
+   },
+   "options": [
+    {
+     "name": "Preact",
+     "scores": {
+      "licence": 1,
+      "browser": 1,
+      "text_io": 3,
+      "verify": 3,
+      "job_fit": 3,
+      "maintained": 3,
+      "agent_knowledge": 3,
+      "runtime_cost": 3
+     },
+     "evidence": "MIT; 11.3.0 (2026-12-05); about 4 KB gzip"
+    },
+    {
+     "name": "Svelte",
+     "scores": {
+      "licence": 1,
+      "browser": 1,
+      "text_io": 3,
+      "verify": 3,
+      "job_fit": 3,
+      "maintained": 3,
+      "agent_knowledge": 2,
+      "runtime_cost": 3
+     },
+     "evidence": "MIT; 5.60.2 (2026-12-04); compiler plugin"
+    },
+    {
+     "name": "lit",
+     "scores": {
+      "licence": 1,
+      "browser": 1,
+      "text_io": 3,
+      "verify": 3,
+      "job_fit": 2,
+      "maintained": 2,
+      "agent_knowledge": 2,
+      "runtime_cost": 3
+     },
+     "evidence": "BSD-3-Clause; 3.3.3 (2026-05-14)"
+    },
+    {
+     "name": "vanilla DOM",
+     "scores": {
+      "licence": 1,
+      "browser": 1,
+      "text_io": 3,
+      "verify": 3,
+      "job_fit": 2,
+      "maintained": 3,
+      "agent_knowledge": 3,
+      "runtime_cost": 3
+     },
+     "evidence": "no tool; state sync by hand"
+    }
+   ]
+  },
+  {
+   "id": "sfx",
+   "mode": "scored",
+   "fills": {
+    "sfx": 1
+   },
+   "criteria": {
+    "licence": {
+     "weight": 1,
+     "gate": true
+    },
+    "browser": {
+     "weight": 1,
+     "gate": true
+    },
+    "text_io": {
+     "weight": 3
+    },
+    "verify": {
+     "weight": 3
+    },
+    "job_fit": {
+     "weight": 3
+    },
+    "maintained": {
+     "weight": 2
+    },
+    "agent_knowledge": {
+     "weight": 2
+    },
+    "runtime_cost": {
+     "weight": 1
+    }
+   },
+   "options": [
+    {
+     "name": "Procedural Web Audio + ZzFX",
+     "scores": {
+      "licence": 1,
+      "browser": 1,
+      "text_io": 3,
+      "verify": 2,
+      "job_fit": 2,
+      "maintained": 3,
+      "agent_knowledge": 3,
+      "runtime_cost": 3
+     },
+     "evidence": "MIT; zzfx 1.4.0 (2026-10-01); sounds are numbers in code"
+    },
+    {
+     "name": "CC0 recordings + ffmpeg",
+     "scores": {
+      "licence": 1,
+      "browser": 1,
+      "text_io": 1,
+      "verify": 2,
+      "job_fit": 3,
+      "maintained": 3,
+      "agent_knowledge": 2,
+      "runtime_cost": 2
+     },
+     "evidence": "CC0 per file; real clay, wood and wind; needs ears to choose"
+    },
+    {
+     "name": "jsfxr",
+     "scores": {
+      "licence": 0,
+      "browser": 1,
+      "text_io": 3,
+      "verify": 2,
+      "job_fit": 2,
+      "maintained": 3,
+      "agent_knowledge": 2,
+      "runtime_cost": 3
+     },
+     "evidence": "no licence in npm metadata"
+    }
+   ]
+  },
+  {
+   "id": "music",
+   "mode": "scored",
+   "fills": {
+    "music": 1
+   },
+   "criteria": {
+    "licence": {
+     "weight": 1,
+     "gate": true
+    },
+    "browser": {
+     "weight": 1,
+     "gate": true
+    },
+    "text_io": {
+     "weight": 3
+    },
+    "verify": {
+     "weight": 3
+    },
+    "job_fit": {
+     "weight": 3
+    },
+    "maintained": {
+     "weight": 2
+    },
+    "agent_knowledge": {
+     "weight": 2
+    },
+    "runtime_cost": {
+     "weight": 1
+    }
+   },
+   "options": [
+    {
+     "name": "Tone.js generative score",
+     "scores": {
+      "licence": 1,
+      "browser": 1,
+      "text_io": 3,
+      "verify": 2,
+      "job_fit": 3,
+      "maintained": 3,
+      "agent_knowledge": 3,
+      "runtime_cost": 2
+     },
+     "evidence": "MIT; 15.1.22 (2026-12-05); follows the storm; offline render"
+    },
+    {
+     "name": "Strudel, rendered offline",
+     "scores": {
+      "licence": 1,
+      "browser": 1,
+      "text_io": 3,
+      "verify": 2,
+      "job_fit": 2,
+      "maintained": 3,
+      "agent_knowledge": 2,
+      "runtime_cost": 2
+     },
+     "evidence": "AGPL tool, output files are ours"
+    },
+    {
+     "name": "Strudel in the game",
+     "scores": {
+      "licence": 0,
+      "browser": 1,
+      "text_io": 3,
+      "verify": 2,
+      "job_fit": 3,
+      "maintained": 3,
+      "agent_knowledge": 2,
+      "runtime_cost": 2
+     },
+     "evidence": "AGPL-3.0: shipping it makes the game AGPL"
+    },
+    {
+     "name": "MusicGen",
+     "scores": {
+      "licence": 0,
+      "browser": 1,
+      "text_io": 3,
+      "verify": 1,
+      "job_fit": 2,
+      "maintained": 2,
+      "agent_knowledge": 2,
+      "runtime_cost": 2
+     },
+     "evidence": "weights CC-BY-NC 4.0: no commercial use (not rechecked today)"
+    }
+   ]
+  },
+  {
+   "id": "build",
+   "mode": "scored",
+   "fills": {
+    "build": 1
+   },
+   "criteria": {
+    "licence": {
+     "weight": 1,
+     "gate": true
+    },
+    "browser": {
+     "weight": 1,
+     "gate": true
+    },
+    "text_io": {
+     "weight": 3
+    },
+    "verify": {
+     "weight": 3
+    },
+    "job_fit": {
+     "weight": 3
+    },
+    "maintained": {
+     "weight": 2
+    },
+    "agent_knowledge": {
+     "weight": 2
+    },
+    "runtime_cost": {
+     "weight": 1
+    }
+   },
+   "options": [
+    {
+     "name": "Vite",
+     "scores": {
+      "licence": 1,
+      "browser": 1,
+      "text_io": 3,
+      "verify": 3,
+      "job_fit": 3,
+      "maintained": 3,
+      "agent_knowledge": 3,
+      "runtime_cost": 3
+     },
+     "evidence": "MIT; 8.4.1 (2026-12-02); hashed builds"
+    },
+    {
+     "name": "Parcel",
+     "scores": {
+      "licence": 1,
+      "browser": 1,
+      "text_io": 3,
+      "verify": 3,
+      "job_fit": 3,
+      "maintained": 3,
+      "agent_knowledge": 2,
+      "runtime_cost": 3
+     },
+     "evidence": "MIT; 2.16.4 (2026-11-29)"
+    },
+    {
+     "name": "esbuild alone",
+     "scores": {
+      "licence": 1,
+      "browser": 1,
+      "text_io": 3,
+      "verify": 3,
+      "job_fit": 2,
+      "maintained": 3,
+      "agent_knowledge": 3,
+      "runtime_cost": 3
+     },
+     "evidence": "MIT; 0.28.2 (2026-08-08); no dev server features"
+    },
+    {
+     "name": "webpack",
+     "scores": {
+      "licence": 1,
+      "browser": 1,
+      "text_io": 2,
+      "verify": 3,
+      "job_fit": 3,
+      "maintained": 3,
+      "agent_knowledge": 3,
+      "runtime_cost": 3
+     },
+     "evidence": "MIT; 5.113.0 (2026-11-19); heavy config"
+    }
+   ]
+  },
+  {
+   "id": "optimize",
+   "mode": "scored",
+   "fills": {
+    "optimize": 1
+   },
+   "criteria": {
+    "licence": {
+     "weight": 1,
+     "gate": true
+    },
+    "browser": {
+     "weight": 1,
+     "gate": true
+    },
+    "text_io": {
+     "weight": 3
+    },
+    "verify": {
+     "weight": 3
+    },
+    "job_fit": {
+     "weight": 3
+    },
+    "maintained": {
+     "weight": 2
+    },
+    "agent_knowledge": {
+     "weight": 2
+    },
+    "runtime_cost": {
+     "weight": 1
+    }
+   },
+   "options": [
+    {
+     "name": "glTF-Transform CLI",
+     "scores": {
+      "licence": 1,
+      "browser": 1,
+      "text_io": 3,
+      "verify": 3,
+      "job_fit": 3,
+      "maintained": 3,
+      "agent_knowledge": 3,
+      "runtime_cost": 3
+     },
+     "evidence": "MIT; 4.5.1 (2026-09-28); meshopt, dedup, inspect"
+    },
+    {
+     "name": "gltfpack",
+     "scores": {
+      "licence": 1,
+      "browser": 1,
+      "text_io": 3,
+      "verify": 3,
+      "job_fit": 2,
+      "maintained": 3,
+      "agent_knowledge": 2,
+      "runtime_cost": 3
+     },
+     "evidence": "MIT; meshoptimizer pushed 2026-12-04"
+    },
+    {
+     "name": "no optimization",
+     "scores": {
+      "licence": 1,
+      "browser": 1,
+      "text_io": 3,
+      "verify": 1,
+      "job_fit": 0,
+      "maintained": 3,
+      "agent_knowledge": 3,
+      "runtime_cost": 1
+     },
+     "evidence": ""
+    }
+   ]
+  },
+  {
+   "id": "unit",
+   "mode": "scored",
+   "fills": {
+    "unit": 1
+   },
+   "criteria": {
+    "licence": {
+     "weight": 1,
+     "gate": true
+    },
+    "browser": {
+     "weight": 1,
+     "gate": true
+    },
+    "text_io": {
+     "weight": 3
+    },
+    "verify": {
+     "weight": 3
+    },
+    "job_fit": {
+     "weight": 3
+    },
+    "maintained": {
+     "weight": 2
+    },
+    "agent_knowledge": {
+     "weight": 2
+    },
+    "runtime_cost": {
+     "weight": 1
+    }
+   },
+   "options": [
+    {
+     "name": "Vitest",
+     "scores": {
+      "licence": 1,
+      "browser": 1,
+      "text_io": 3,
+      "verify": 3,
+      "job_fit": 3,
+      "maintained": 3,
+      "agent_knowledge": 3,
+      "runtime_cost": 3
+     },
+     "evidence": "MIT; 5.1.2 (2026-11-30); shares the Vite config"
+    },
+    {
+     "name": "Jest",
+     "scores": {
+      "licence": 1,
+      "browser": 1,
+      "text_io": 3,
+      "verify": 3,
+      "job_fit": 2,
+      "maintained": 3,
+      "agent_knowledge": 3,
+      "runtime_cost": 3
+     },
+     "evidence": "MIT; 30.5.2 (2026-09-18); extra ESM setup"
+    },
+    {
+     "name": "node:test",
+     "scores": {
+      "licence": 1,
+      "browser": 1,
+      "text_io": 3,
+      "verify": 3,
+      "job_fit": 2,
+      "maintained": 3,
+      "agent_knowledge": 2,
+      "runtime_cost": 3
+     },
+     "evidence": "built in"
+    }
+   ]
+  },
+  {
+   "id": "e2e",
+   "mode": "scored",
+   "fills": {
+    "e2e": 1
+   },
+   "criteria": {
+    "licence": {
+     "weight": 1,
+     "gate": true
+    },
+    "browser": {
+     "weight": 1,
+     "gate": true
+    },
+    "text_io": {
+     "weight": 3
+    },
+    "verify": {
+     "weight": 3
+    },
+    "job_fit": {
+     "weight": 3
+    },
+    "maintained": {
+     "weight": 2
+    },
+    "agent_knowledge": {
+     "weight": 2
+    },
+    "runtime_cost": {
+     "weight": 1
+    }
+   },
+   "options": [
+    {
+     "name": "Playwright",
+     "scores": {
+      "licence": 1,
+      "browser": 1,
+      "text_io": 3,
+      "verify": 3,
+      "job_fit": 3,
+      "maintained": 3,
+      "agent_knowledge": 3,
+      "runtime_cost": 3
+     },
+     "evidence": "Apache-2.0; 1.65.2 (2026-12-07); real input, traces"
+    },
+    {
+     "name": "Puppeteer",
+     "scores": {
+      "licence": 1,
+      "browser": 1,
+      "text_io": 3,
+      "verify": 3,
+      "job_fit": 2,
+      "maintained": 3,
+      "agent_knowledge": 3,
+      "runtime_cost": 3
+     },
+     "evidence": "Apache-2.0; 26.0.0 (2026-12-02); no test runner"
+    },
+    {
+     "name": "Cypress",
+     "scores": {
+      "licence": 1,
+      "browser": 1,
+      "text_io": 3,
+      "verify": 2,
+      "job_fit": 2,
+      "maintained": 3,
+      "agent_knowledge": 2,
+      "runtime_cost": 3
+     },
+     "evidence": "MIT; 16.5.0 (2026-12-01)"
+    }
+   ]
+  },
+  {
+   "id": "a11y",
+   "mode": "scored",
+   "fills": {
+    "a11y": 1
+   },
+   "criteria": {
+    "licence": {
+     "weight": 1,
+     "gate": true
+    },
+    "browser": {
+     "weight": 1,
+     "gate": true
+    },
+    "text_io": {
+     "weight": 3
+    },
+    "verify": {
+     "weight": 3
+    },
+    "job_fit": {
+     "weight": 3
+    },
+    "maintained": {
+     "weight": 2
+    },
+    "agent_knowledge": {
+     "weight": 2
+    },
+    "runtime_cost": {
+     "weight": 1
+    }
+   },
+   "options": [
+    {
+     "name": "axe-core via @axe-core/playwright",
+     "scores": {
+      "licence": 1,
+      "browser": 1,
+      "text_io": 3,
+      "verify": 3,
+      "job_fit": 3,
+      "maintained": 3,
+      "agent_knowledge": 3,
+      "runtime_cost": 3
+     },
+     "evidence": "MPL-2.0, test only; 4.14.1 (2026-11-24)"
+    },
+    {
+     "name": "pa11y",
+     "scores": {
+      "licence": 1,
+      "browser": 1,
+      "text_io": 3,
+      "verify": 3,
+      "job_fit": 2,
+      "maintained": 3,
+      "agent_knowledge": 2,
+      "runtime_cost": 3
+     },
+     "evidence": "LGPL-3.0 tool; 10.0.0 (2026-11-26)"
+    },
+    {
+     "name": "manual review only",
+     "scores": {
+      "licence": 1,
+      "browser": 1,
+      "text_io": 1,
+      "verify": 1,
+      "job_fit": 2,
+      "maintained": 3,
+      "agent_knowledge": 3,
+      "runtime_cost": 3
+     },
+     "evidence": ""
+    }
+   ]
+  },
+  {
+   "id": "perf",
+   "mode": "scored",
+   "fills": {
+    "perf": 1
+   },
+   "criteria": {
+    "licence": {
+     "weight": 1,
+     "gate": true
+    },
+    "browser": {
+     "weight": 1,
+     "gate": true
+    },
+    "text_io": {
+     "weight": 3
+    },
+    "verify": {
+     "weight": 3
+    },
+    "job_fit": {
+     "weight": 3
+    },
+    "maintained": {
+     "weight": 2
+    },
+    "agent_knowledge": {
+     "weight": 2
+    },
+    "runtime_cost": {
+     "weight": 1
+    }
+   },
+   "options": [
+    {
+     "name": "stats-gl",
+     "scores": {
+      "licence": 1,
+      "browser": 1,
+      "text_io": 3,
+      "verify": 3,
+      "job_fit": 3,
+      "maintained": 3,
+      "agent_knowledge": 2,
+      "runtime_cost": 3
+     },
+     "evidence": "MIT; 4.2.3 (2026-07-10); CPU and GPU time, WebGPU"
+    },
+    {
+     "name": "renderer.info + own timers",
+     "scores": {
+      "licence": 1,
+      "browser": 1,
+      "text_io": 3,
+      "verify": 3,
+      "job_fit": 2,
+      "maintained": 3,
+      "agent_knowledge": 3,
+      "runtime_cost": 3
+     },
+     "evidence": "no tool"
+    },
+    {
+     "name": "Spector.js",
+     "scores": {
+      "licence": 1,
+      "browser": 1,
+      "text_io": 1,
+      "verify": 2,
+      "job_fit": 2,
+      "maintained": 3,
+      "agent_knowledge": 2,
+      "runtime_cost": 3
+     },
+     "evidence": "MIT; GUI capture tool"
+    }
+   ]
+  },
+  {
+   "id": "errors",
+   "mode": "scored",
+   "fills": {
+    "errors": 1
+   },
+   "criteria": {
+    "licence": {
+     "weight": 1,
+     "gate": true
+    },
+    "browser": {
+     "weight": 1,
+     "gate": true
+    },
+    "text_io": {
+     "weight": 3
+    },
+    "verify": {
+     "weight": 3
+    },
+    "job_fit": {
+     "weight": 3
+    },
+    "maintained": {
+     "weight": 2
+    },
+    "agent_knowledge": {
+     "weight": 2
+    },
+    "runtime_cost": {
+     "weight": 1
+    }
+   },
+   "options": [
+    {
+     "name": "Sentry SDK + self-hosted GlitchTip",
+     "scores": {
+      "licence": 1,
+      "browser": 1,
+      "text_io": 3,
+      "verify": 2,
+      "job_fit": 3,
+      "maintained": 3,
+      "agent_knowledge": 3,
+      "runtime_cost": 2
+     },
+     "evidence": "SDK MIT 11.24.0 (2026-12-07); GlitchTip MIT (not rechecked today)"
+    },
+    {
+     "name": "own small reporter",
+     "scores": {
+      "licence": 1,
+      "browser": 1,
+      "text_io": 3,
+      "verify": 3,
+      "job_fit": 2,
+      "maintained": 2,
+      "agent_knowledge": 3,
+      "runtime_cost": 3
+     },
+     "evidence": "our code; no grouping or alerts"
+    },
+    {
+     "name": "Sentry SaaS",
+     "scores": {
+      "licence": 0,
+      "browser": 1,
+      "text_io": 3,
+      "verify": 2,
+      "job_fit": 3,
+      "maintained": 3,
+      "agent_knowledge": 3,
+      "runtime_cost": 2
+     },
+     "evidence": "service is not open source"
+    }
+   ]
+  },
+  {
+   "id": "analytics",
+   "mode": "scored",
+   "fills": {
+    "analytics": 1
+   },
+   "criteria": {
+    "licence": {
+     "weight": 1,
+     "gate": true
+    },
+    "browser": {
+     "weight": 1,
+     "gate": true
+    },
+    "text_io": {
+     "weight": 3
+    },
+    "verify": {
+     "weight": 3
+    },
+    "job_fit": {
+     "weight": 3
+    },
+    "maintained": {
+     "weight": 2
+    },
+    "agent_knowledge": {
+     "weight": 2
+    },
+    "runtime_cost": {
+     "weight": 1
+    }
+   },
+   "options": [
+    {
+     "name": "Umami (self-hosted)",
+     "scores": {
+      "licence": 1,
+      "browser": 1,
+      "text_io": 3,
+      "verify": 2,
+      "job_fit": 3,
+      "maintained": 3,
+      "agent_knowledge": 2,
+      "runtime_cost": 3
+     },
+     "evidence": "MIT; pushed 2026-12-07; no cookies; custom events"
+    },
+    {
+     "name": "Plausible CE",
+     "scores": {
+      "licence": 1,
+      "browser": 1,
+      "text_io": 3,
+      "verify": 2,
+      "job_fit": 2,
+      "maintained": 3,
+      "agent_knowledge": 2,
+      "runtime_cost": 3
+     },
+     "evidence": "AGPL server, not shipped"
+    },
+    {
+     "name": "none at launch",
+     "scores": {
+      "licence": 1,
+      "browser": 1,
+      "text_io": 3,
+      "verify": 1,
+      "job_fit": 1,
+      "maintained": 3,
+      "agent_knowledge": 3,
+      "runtime_cost": 3
+     },
+     "evidence": "no data"
+    }
+   ]
+  },
+  {
+   "id": "capture",
+   "mode": "scored",
+   "fills": {
+    "capture": 1
+   },
+   "criteria": {
+    "licence": {
+     "weight": 1,
+     "gate": true
+    },
+    "browser": {
+     "weight": 1,
+     "gate": true
+    },
+    "text_io": {
+     "weight": 3
+    },
+    "verify": {
+     "weight": 3
+    },
+    "job_fit": {
+     "weight": 3
+    },
+    "maintained": {
+     "weight": 2
+    },
+    "agent_knowledge": {
+     "weight": 2
+    },
+    "runtime_cost": {
+     "weight": 1
+    }
+   },
+   "options": [
+    {
+     "name": "Playwright + stepped game clock + ffmpeg",
+     "scores": {
+      "licence": 1,
+      "browser": 1,
+      "text_io": 3,
+      "verify": 3,
+      "job_fit": 3,
+      "maintained": 3,
+      "agent_knowledge": 3,
+      "runtime_cost": 3
+     },
+     "evidence": "repeatable takes"
+    },
+    {
+     "name": "in-game MediaRecorder",
+     "scores": {
+      "licence": 1,
+      "browser": 1,
+      "text_io": 3,
+      "verify": 2,
+      "job_fit": 2,
+      "maintained": 3,
+      "agent_knowledge": 2,
+      "runtime_cost": 3
+     },
+     "evidence": "real-time only"
+    },
+    {
+     "name": "OBS Studio",
+     "scores": {
+      "licence": 1,
+      "browser": 1,
+      "text_io": 0,
+      "verify": 1,
+      "job_fit": 2,
+      "maintained": 3,
+      "agent_knowledge": 3,
+      "runtime_cost": 3
+     },
+     "evidence": "GPL; GUI only"
+    }
+   ]
+  },
+  {
+   "id": "licences",
+   "mode": "scored",
+   "fills": {
+    "licences": 1
+   },
+   "criteria": {
+    "licence": {
+     "weight": 1,
+     "gate": true
+    },
+    "browser": {
+     "weight": 1,
+     "gate": true
+    },
+    "text_io": {
+     "weight": 3
+    },
+    "verify": {
+     "weight": 3
+    },
+    "job_fit": {
+     "weight": 3
+    },
+    "maintained": {
+     "weight": 2
+    },
+    "agent_knowledge": {
+     "weight": 2
+    },
+    "runtime_cost": {
+     "weight": 1
+    }
+   },
+   "options": [
+    {
+     "name": "license-checker-rseidelsohn",
+     "scores": {
+      "licence": 1,
+      "browser": 1,
+      "text_io": 3,
+      "verify": 3,
+      "job_fit": 3,
+      "maintained": 3,
+      "agent_knowledge": 2,
+      "runtime_cost": 3
+     },
+     "evidence": "BSD-3-Clause; 5.0.1 (2026-07-15); JSON output"
+    },
+    {
+     "name": "own npm-query script",
+     "scores": {
+      "licence": 1,
+      "browser": 1,
+      "text_io": 3,
+      "verify": 3,
+      "job_fit": 2,
+      "maintained": 2,
+      "agent_knowledge": 3,
+      "runtime_cost": 3
+     },
+     "evidence": "our code"
+    },
+    {
+     "name": "manual list",
+     "scores": {
+      "licence": 1,
+      "browser": 1,
+      "text_io": 2,
+      "verify": 1,
+      "job_fit": 2,
+      "maintained": 3,
+      "agent_knowledge": 3,
+      "runtime_cost": 3
+     },
+     "evidence": ""
+    }
+   ]
+  },
+  {
+   "id": "tuning",
+   "mode": "scored",
+   "fills": {
+    "tuning": 1
+   },
+   "criteria": {
+    "licence": {
+     "weight": 1,
+     "gate": true
+    },
+    "browser": {
+     "weight": 1,
+     "gate": true
+    },
+    "text_io": {
+     "weight": 3
+    },
+    "verify": {
+     "weight": 3
+    },
+    "job_fit": {
+     "weight": 3
+    },
+    "maintained": {
+     "weight": 2
+    },
+    "agent_knowledge": {
+     "weight": 2
+    },
+    "runtime_cost": {
+     "weight": 1
+    }
+   },
+   "options": [
+    {
+     "name": "lil-gui",
+     "scores": {
+      "licence": 1,
+      "browser": 1,
+      "text_io": 3,
+      "verify": 2,
+      "job_fit": 3,
+      "maintained": 1,
+      "agent_knowledge": 3,
+      "runtime_cost": 3
+     },
+     "evidence": "MIT; 0.21.0 (2025-10-12)"
+    },
+    {
+     "name": "URL flags + console",
+     "scores": {
+      "licence": 1,
+      "browser": 1,
+      "text_io": 3,
+      "verify": 2,
+      "job_fit": 1,
+      "maintained": 3,
+      "agent_knowledge": 3,
+      "runtime_cost": 3
+     },
+     "evidence": "no tool"
+    },
+    {
+     "name": "tweakpane",
+     "scores": {
+      "licence": 1,
+      "browser": 1,
+      "text_io": 3,
+      "verify": 2,
+      "job_fit": 3,
+      "maintained": 0,
+      "agent_knowledge": 2,
+      "runtime_cost": 3
+     },
+     "evidence": "MIT; 4.0.5 (2024-11-03)"
+    }
+   ]
+  }
+ ]
+}
