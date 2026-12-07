@@ -10,6 +10,21 @@ const manifestUrls = import.meta.glob<string>('../../content/dioramas/*.json', {
 });
 
 function install(ctx: GameContext) {
+  // A headless context has no asset host or rendered scene. Keep the foundation's empty diorama contract.
+  if (import.meta.env.SSR && typeof document === 'undefined') {
+    ctx.services.provide('diorama', {
+      async load(id) {
+        return {
+          id, sizeM: [0, 0], models: [], light: 'calm',
+          camera: { target: [0, 0, 0], distance: 1, pitchDeg: 0, yawDeg: 0, orbitLimitDeg: 0, zoom: [1, 1] },
+        };
+      },
+      current: () => null,
+      object: () => undefined,
+    });
+    return;
+  }
+
   let active: { manifest: Diorama; models: Awaited<ReturnType<typeof loadModels>> } | null = null;
   let generation = 0;
   const rig = rigFor(ctx.camera);

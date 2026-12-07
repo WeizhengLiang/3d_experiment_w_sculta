@@ -65,6 +65,14 @@ test('service focus uses the game clock and camera controls honor reduced motion
   expect(await distance()).toBeCloseTo(before);
 });
 
+test('a missing manifest reports its HTTP error and preserves the loaded dimensions', async ({ page }) => {
+  await page.route('**/content/dioramas/missing.json', route => route.fulfill({ status: 404 }));
+  await expect(page.evaluate(() => window.sceneFixture.services.get('diorama').load('missing')))
+    .rejects.toThrow(/missing.*404/);
+  expect(await page.evaluate(() => window.sceneFixture.services.get('diorama').current()?.sizeM))
+    .toEqual(fixture.sizeM);
+});
+
 test('failed and superseded loads preserve the newest complete scene and its clickables', async ({ page }) => {
   await page.route('**/content/dioramas/broken.json', route => route.fulfill({
     json: { ...fixture, id: 'broken', models: [fixture.models[1], { ...fixture.models[0], url: '/missing.glb' }] },
