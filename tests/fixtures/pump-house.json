@@ -8,7 +8,7 @@
     { "id": "latch", "objectId": "door", "titleId": "clue.latch", "textId": "clue.latch.text", "kind": "break" }
   ],
   "characters": [
-    { "id": "keeper", "nameId": "character.keeper", "figure": { "coat": "ochre" } }
+    { "id": "keeper", "nameId": "character.keeper", "figure": { "modelUrl": "./assets/keeper.glb", "color": "#ba7744", "voice": { "pitch": 1, "timbre": "round" }, "idle": "sway" } }
   ],
   "statements": [
     { "id": "locked", "characterId": "keeper", "textId": "statement.locked", "unlockedBy": ["latch"] }
