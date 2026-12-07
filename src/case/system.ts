@@ -1,14 +1,17 @@
 import type { GameSystem } from '../core/system';
+import { CaseRuntime, type CaseLoader } from './runtime';
 
-export default {
-  id: 'case', order: 20,
-  init({ services }) {
-    services.provide('caseRuntime', {
-      async start() {},
-      view: () => ({ caseId: '', clues: [], statements: [], causes: [], solved: false }),
-      findClue() {},
-      hear() {},
-      submit: () => ({ correct: false, feedbackId: '', wrongLinks: [] }),
-    });
-  },
-} satisfies GameSystem;
+export function createCaseSystem(load: CaseLoader = async id => (await import('./lib/catalog')).loadCase(id)) {
+  let runtime: CaseRuntime | undefined;
+  return {
+    id: 'case', order: 20,
+    init(ctx) {
+      runtime = new CaseRuntime(ctx, load);
+      ctx.services.provide('caseRuntime', runtime);
+    },
+    fixedUpdate(_ctx, stepS) { runtime?.fixedUpdate(stepS); },
+    dispose() { runtime?.dispose(); },
+  } satisfies GameSystem;
+}
+
+export default createCaseSystem();
