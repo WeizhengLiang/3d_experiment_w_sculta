@@ -1,0 +1,7 @@
+# Four trestle feet keep a 3.6 m length of planking out of the brine.
+def timber(x,y,z) = box(x,y,z) | bevel(all,0.018) | mat("salt-grey timber",color=(0.59,0.49,0.38),roughness=0.96)
+feet = timber(0.19,0.19,0.29) | array(2,(2.79,0,0)) | array(2,(0,0.86,0)) | move(-1.395,-0.43,0) | align_z0(0)
+stringers = timber(3.58,0.15,0.18) | array(2,(0,0.86,0)) | move(0,-0.43,0.36)
+# Two separate rows interleave boards with different widths and cut ends.
+paleBoards = timber(0.29,1.23,0.085) | array(6,(0.60,0,0)) | move(-1.66,0,0.486)
+warmBoards = timber(0.27,1.18,0.086) | array(6,(0.60,0,0)) | move(-1.36,0.018,0.486) | color(0.66,0.53,0.39)
