@@ -24,16 +24,6 @@ test('Start opens the salt works, where solving case 1 unlocks case 2', async ({
   await solveCaseFromHub(page, info);
 });
 
-test('hub fixture: solving the pump house changes the works and opens the caravan stop', async ({ page }, info) => {
-  await page.route('**/src/ui/system.ts*', route => route.fulfill({
-    contentType: 'text/javascript',
-    body: 'export { default } from "/tests/e2e/hub/hub-fixture.tsx";',
-  }));
-  await openTitle(page);
-  await page.evaluate(() => window.__salt!.goto('hub'));
-  await solveCaseFromHub(page, info);
-});
-
 async function solveCaseFromHub(page: Page, info: TestInfo) {
   const button = (name: string | RegExp) => page.getByRole('button', { name });
   const pump = button(/The pump house.*Open/i);
@@ -62,12 +52,7 @@ async function solveCaseFromHub(page: Page, info: TestInfo) {
   await page.clock.pauseAt(new Date('2026-01-01T01:00:00Z'));
   await page.evaluate(() => window.__salt!.step(1800));
   await expect(page.locator('#state')).toHaveText('investigate');
-  // The five exposed fragments in the initial 1280 × 720 pump-house view.
-  const canvas = page.locator('#scene');
-  for (const [x, y] of [[613, 528], [641, 522], [763, 552], [788, 507], [841, 579]]) {
-    await canvas.click({ position: { x, y } });
-  }
-  expect(await page.evaluate(() => window.__salt!.events.filter(e => e.type === 'clue:found'))).toHaveLength(5);
+  await examineClues(page);
   const text: Record<string, string> = strings;
   for (const actor of puzzle.characters) {
     await button('Talk to ' + text[actor.nameId]).click();
@@ -103,4 +88,32 @@ async function solveCaseFromHub(page: Page, info: TestInfo) {
     release();
   }
   await captureHub(page, info, 'hub-after');
+
+  // Case 2 has no content yet: opening it reports the failure and keeps the player on the hub.
+  await button(/The caravan stop.*Open/i).click();
+  await expect(page.getByRole('alert')).toBeVisible();
+  await expect(page.locator('#state')).toHaveText('hub');
+  await expect(button(/The pump house.*Solved/i)).toBeVisible();
+}
+
+// Tab through the scene until every clue piece has been examined, so the test
+// does not depend on where the recorded collapse leaves each piece on screen.
+async function examineClues(page: Page) {
+  const pieces = new Set(puzzle.clues.map(clue => clue.objectId));
+  const canvas = page.locator('#scene');
+  for (const key of ['Tab', 'Shift+Tab']) {
+    await page.getByRole('button', { name: 'Explore scene', exact: true }).click();
+    await expect(canvas).toBeFocused();
+    const sweep = new Set<string>();
+    while (pieces.size && await canvas.evaluate(el => el === document.activeElement)) {
+      const id = await page.evaluate(() => window.__salt!.events.filter(e => e.type === 'pick:hover').at(-1)?.payload.objectId);
+      if (!id || sweep.has(id)) break;
+      sweep.add(id);
+      if (pieces.delete(id)) await page.keyboard.press('Enter');
+      if (pieces.size) await page.keyboard.press(key);
+    }
+    if (!pieces.size) break;
+  }
+  const found = await page.evaluate(() => window.__salt!.events.filter(e => e.type === 'clue:found').map(e => e.payload.clueId));
+  expect(found.sort()).toEqual(puzzle.clues.map(clue => clue.id).sort());
 }

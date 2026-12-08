@@ -166,21 +166,25 @@ export function Overlay({ ctx }: { ctx: GameContext }) {
     if (ctx.state.state === 'title') ctx.state.goto('hub');
   }
 
-  async function start(continueFrom?: GameStateId, caseId = caseOne) {
-    if (opening) return;
+  // From the hub, a failed load stays on the hub and the hub reports it.
+  async function start(continueFrom?: GameStateId, caseId = caseOne, fromHub = false): Promise<boolean> {
+    if (opening) return false;
     setFailure(null);
     setOpening(true);
     savedDestination.current = continueFrom;
     try {
       if (ctx.state.state === 'title') ctx.state.goto('hub');
-      if (continueFrom === 'hub') return;
+      if (continueFrom === 'hub') return true;
       await runtime.start(caseId);
       // A runtime may accept the case while leaving its intro transition to the caller.
       if (ctx.state.state === 'hub') ctx.state.goto('caseIntro', { caseId });
-      if (!runtime.view().caseId) setFailure({ resume: continueFrom, caseId });
+      if (runtime.view().caseId) return true;
+      if (!fromHub) setFailure({ resume: continueFrom, caseId });
+      return false;
     } catch {
       savedDestination.current = undefined;
-      setFailure({ resume: continueFrom, caseId });
+      if (!fromHub) setFailure({ resume: continueFrom, caseId });
+      return false;
     } finally {
       setOpening(false);
     }
@@ -230,7 +234,9 @@ export function Overlay({ ctx }: { ctx: GameContext }) {
     case 'hub':
       if (screen === 'hub' && !failure) {
         return <div ref={root} style={{ display: 'contents' }}>
-          <Hub ctx={ctx} startCase={id => start(undefined, id)} />
+          <Hub ctx={ctx} startCase={async id => {
+            if (!await start(undefined, id, true)) throw new Error(`Case ${id} did not open.`);
+          }} />
         </div>;
       }
       heading = screen === 'hub' ? ui.hub : failure ? ui.caseOne : ui.loading;
