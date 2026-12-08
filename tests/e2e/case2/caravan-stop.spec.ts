@@ -127,11 +127,13 @@ test('the stall pieces move in view between storm frames 394 and 480 (issue #24)
   await openCaravan(page);
   await step(page, 393);
   const pieces = ['stall-canopy', 'stall-lintel-west'];
-  // One frame per call: a single long evaluate holds CI's software renderer busy
-  // long enough to stall the next test's navigation.
+  // Sample every tenth frame. Each step call draws once and each height sample draws once,
+  // so one sample per frame exceeds the test limit on CI's software renderer.
   const frames: Record<string, number>[] = [];
-  for (let frame = 394; frame <= 480; frame++) {
-    await step(page, 1);
+  let at = 393;
+  for (const frame of [394, 404, 414, 424, 434, 444, 454, 464, 474, 480]) {
+    await step(page, frame - at);
+    at = frame;
     frames.push(await page.evaluate(ids => window.drawnHeights(ids), pieces));
   }
 
