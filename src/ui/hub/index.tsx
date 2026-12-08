@@ -7,7 +7,11 @@ import './hub.css';
 
 const text: Record<string, string> = strings;
 
-export function Hub({ ctx, startCase }: { ctx: GameContext; startCase: (caseId: string) => Promise<void> }) {
+export function Hub({ ctx, startCase, warmCase }: {
+  ctx: GameContext;
+  startCase: (caseId: string) => Promise<void>;
+  warmCase: (id: string | undefined) => void;
+}) {
   const [progress] = useState(() => ctx.save.load().save);
   const markers = useMemo(() => hubCases(progress), [progress]);
   const [attempt, setAttempt] = useState(0);
@@ -17,6 +21,9 @@ export function Hub({ ctx, startCase }: { ctx: GameContext; startCase: (caseId: 
   const [textSize] = useState(() => Math.min(2, Math.max(1, ctx.settings.load().textSize)));
   const pending = useRef(false);
   const heading = useRef<HTMLHeadingElement>(null);
+  useLayoutEffect(() => {
+    warmCase(markers.find(marker => marker.state === 'open')?.caseId);
+  }, [markers, warmCase]);
 
   useLayoutEffect(() => {
     const canvas = ctx.renderer.domElement;

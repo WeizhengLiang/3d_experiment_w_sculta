@@ -8,6 +8,7 @@ import { Board, blankBoard } from './board';
 import { caseText } from './catalog';
 import { Dialogue, Notebook } from './evidence';
 import { Hub } from './hub';
+import type { installLoading } from './loading';
 import { SettingsPanel } from './settings';
 import ui from './strings.en.json';
 
@@ -15,7 +16,7 @@ type Layer = { kind: 'settings' | 'credits' | 'notebook' } | { kind: 'dialogue';
 const caseOne = 'pump-house';
 const focusable = 'button:enabled, input:enabled, select:enabled';
 
-export function Overlay({ ctx }: { ctx: GameContext }) {
+export function Overlay({ ctx, loading }: { ctx: GameContext; loading: ReturnType<typeof installLoading> }) {
   const runtime = ctx.services.get('caseRuntime');
   const audio = ctx.services.get('audio');
   const [settings, setSettings] = useState(() => ctx.settings.load());
@@ -180,9 +181,11 @@ export function Overlay({ ctx }: { ctx: GameContext }) {
       if (ctx.state.state === 'hub') ctx.state.goto('caseIntro', { caseId });
       if (runtime.view().caseId) return true;
       // The hub reports a failure only while it is still on screen.
+      loading.dismiss();
       if (!fromHub || ctx.state.state !== 'hub') setFailure({ resume: continueFrom, caseId });
       return false;
     } catch {
+      loading.dismiss();
       savedDestination.current = undefined;
       if (!fromHub || ctx.state.state !== 'hub') setFailure({ resume: continueFrom, caseId });
       return false;
@@ -235,7 +238,7 @@ export function Overlay({ ctx }: { ctx: GameContext }) {
     case 'hub':
       if (screen === 'hub' && !failure) {
         return <div ref={root} style={{ display: 'contents' }}>
-          <Hub ctx={ctx} startCase={async id => {
+          <Hub ctx={ctx} warmCase={loading.warm} startCase={async id => {
             if (!await start(undefined, id, true)) throw new Error(`Case ${id} did not open.`);
           }} />
         </div>;

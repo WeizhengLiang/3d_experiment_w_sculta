@@ -12,7 +12,8 @@ import { settingsStore } from './core/settings';
 import { StateMachine, type GameStateId } from './core/state';
 import { ServiceRegistry, SystemRunner, type GameContext, type GameSystem } from './core/system';
 import { requestedTier, resolveTier } from './core/tier';
-import titlePoster from './core/title-poster.webp';
+import { loadingScreen } from './ui/system';
+import titlePoster from './ui/loading/title-poster.avif';
 
 let currentState: GameStateId = 'boot';
 const report = installErrorReporter(__BUILD_ID__, () => currentState, import.meta.env.VITE_ERROR_DSN);
@@ -56,16 +57,7 @@ async function boot() {
     Object.keys(save.cluesFound).length > 0 || Object.keys(save.statementsHeard).length > 0;
   const previousCrash = takeCrashNote();
   const notices = message ? [message] : [];
-  const machine = new StateMachine(bus, {
-    caseIntro: {
-      enter() {
-        // Warm the case dependencies after the player leaves the title and hub.
-        void Promise.all([import('@dimforge/rapier3d-deterministic-compat'), import('tone')]).catch(() => {
-          showNotice('Case resources could not be loaded.');
-        });
-      },
-    },
-  });
+  const machine = new StateMachine(bus);
   function drawHud() {
     render(h('div', null,
       previousCrash && machine.state === 'title' && h('p', { role: 'alert' },
@@ -163,6 +155,7 @@ async function boot() {
     if (showingTitleDiorama() && !titleLoaded) return;
     systems.frame(alpha);
     renderer.render(scene, camera);
+    loadingScreen?.frameDrawn();
     frameDrawn?.();
   }
   if (import.meta.env.VITE_TEST_HOOKS === '1') {
@@ -179,6 +172,7 @@ async function boot() {
       if (machine.state === 'title') canvas.setAttribute('aria-label', 'Pump-house diorama at dusk');
     } catch {
       if (machine.state === 'title') {
+        loadingScreen?.dismiss();
         showNotice('The pump-house diorama could not be loaded.');
         frameDrawn?.(); // The title remains usable on its still.
       }
