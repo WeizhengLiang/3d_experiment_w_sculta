@@ -1,3 +1,22 @@
+import { h, render } from 'preact';
 import type { GameSystem } from '../core/system';
+import { Overlay } from './overlay';
+import './overlay.css';
 
-export default { id: 'ui', order: 100, init() {} } satisfies GameSystem;
+let root: HTMLElement | undefined;
+
+export default {
+  id: 'ui', order: 100,
+  init(ctx) {
+    if (typeof document === 'undefined') return;
+    root = ctx.uiRoot;
+    // Input uses document order to distinguish entering the scene forwards from Shift+Tab.
+    const canvas = ctx.renderer.domElement;
+    if (root.parentElement === canvas.parentElement) canvas.before(root);
+    render(h(Overlay, { ctx }), root);
+  },
+  dispose() {
+    if (root) render(null, root);
+    root = undefined;
+  },
+} satisfies GameSystem;
