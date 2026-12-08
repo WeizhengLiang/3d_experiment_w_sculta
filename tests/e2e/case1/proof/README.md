@@ -20,7 +20,7 @@ The original case-content screenshots cover three stages of the investigation.
 
 ## Clue picking
 
-The sweep covers the 1280 × 720 viewport at frame 1,800 from the default investigation camera. Starting at (0, 0), it dispatches a pointer move every 4 CSS pixels on both axes wherever the canvas receives input. Each hover counts for 16 px². Both columns use the same Chromium sweep and collapse recording. The baseline is an unmodified build of local main (`3c5a51e`). The “After” column uses this fix on `b7bce95`. A zero means the grid missed every targetable position for that object.
+The sweep covers the 1280 × 720 viewport at frame 1,800 from the default investigation camera. Starting at (0, 0), it dispatches a pointer move every 4 CSS pixels on both axes wherever the canvas receives input. Each hover counts for 16 px². Both columns use the same Chromium sweep on macOS and the same collapse recording. The baseline build uses local main at `93b653e`. The “After” build uses the issue branch at `a081e16`. A zero means the grid missed every targetable position for that object.
 
 | Clickable | Before (px²) | After (px²) | Live-region text after the fix |
 | --- | ---: | ---: | --- |
@@ -32,9 +32,11 @@ The sweep covers the 1280 × 720 viewport at frame 1,800 from the default invest
 | `pump-keeper` | 3,824 | 4,592 | Ivo |
 | `neighbour` | 4,576 | 5,776 | Nell |
 
+The supplied Linux CI run at `a081e16` measured 5,568 px² for Ivo. Its other six rows matched the macOS run, including all five clues.
+
 The original review at `a06ee29` reported 12 px² for the first plate, 52 px² for the bolt and 248 px² for the second plate. That build predates the collider and track rebake at `cb25612`. Each of those reported areas falls between multiples of 16 px², so the original figures and this grid use different counting or sampling conventions.
 
-Before the first break, Tab announces only Ivo and Nell. At frame 820 it also reaches the plate and bolt fragments. The beam becomes available at frame 843. The pieces GLB produces one network request, including across diorama reloads on the same page.
+Before the first break, Tab announces only Ivo and Nell. At frame 820 it also reaches the plate and bolt fragments. The beam becomes available at frame 843. The case test waits for the hub to finish downloading the pieces GLB before opening the pump house. Playwright counted three requests for that URL on main and one on the issue branch. The scene test also checks that reloading the diorama on the same page reuses the file.
 
 At frame 820 the two plate shards and three keeper-bolt shards still meet at the joint. The left crop shows the break as drawn. The right crop hides the impact dust at the same paused frame so the bolt head and plate are visible. The browser test checks that every shard retains its member’s frame-819 exterior material and shares its darker inner material with its siblings.
 
@@ -50,8 +52,8 @@ The case title and introduction resolve in the English catalog. The current intr
 
 ## Project checks
 
-On macOS with Chromium and SwiftShader, `CI=1 npm run check` passed typechecking and 162 tests in the unit suite, with the optional Blender rebake skipped. The stream and smoke suites had 68 passes, including all nine case 1 tests and all 19 scene tests. The remaining suites ran separately after the check stopped at the loading suite.
+On macOS with Chromium and SwiftShader, `CI=1 npm run check` passed typechecking and 184 unit tests, with two skipped. Across the stream and smoke suites, 68 browser tests passed, including all nine case 1 tests and all 19 scene tests. Suites after the loading suite ran separately.
 
-Two release-loading tests fail at the same assertion. They require a new fetch timing entry for every file when the case opens. The scene uses the pieces GLB already downloaded in the hub, so its row has zero transferred bytes and no second fetch. [Release-loading assertion](../../loading/release.spec.ts#L33)
+Two release-loading tests fail at the same assertion. They require a new fetch timing entry for every file when the case opens. The scene uses the pieces GLB already downloaded in the hub, so its row has zero transferred bytes and no second fetch. The case 1 test verifies reuse by counting browser requests across the hub and storm and focusing the actual shards after their release. [Release-loading assertion](../../loading/release.spec.ts#L33)
 
 `node --test assets/dioramas.test.mjs tools/assets/*.test.mjs tools/budgets/*.test.mjs` passed all 14 checks. Both cold byte budgets passed. The project defines no lint script.

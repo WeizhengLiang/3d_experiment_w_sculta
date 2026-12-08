@@ -1,5 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs';
-import { expect, test, type Page, type TestInfo } from '@playwright/test';
+import { expect, test, type Page, type Request, type TestInfo } from '@playwright/test';
 import { z } from 'zod';
 import rawCase from '../../../content/cases/case1.json' with { type: 'json' };
 import rawScene from '../../../content/dioramas/pump-house.json' with { type: 'json' };
@@ -58,14 +58,17 @@ async function capture(page: Page, info: TestInfo, name: string) {
   await info.attach(name, { path, contentType: 'image/png' });
 }
 
-async function openStorm(page: Page, action: 'Start' | 'Continue') {
+async function openStorm(page: Page, action: 'Start' | 'Continue', hubPreload?: Promise<Request>) {
   await observeView(page);
   await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
   await page.goto('/?tier=webgl2');
   await page.waitForFunction(() => window.__salt?.ready() && window.__salt.state() === 'title');
   await page.evaluate(() => window.__salt!.pauseClock());
   await button(page, action).click();
-  if (action === 'Start') await page.getByRole('button', { name: /^The pump house/ }).click();
+  if (action === 'Start') {
+    await hubPreload;
+    await page.getByRole('button', { name: /^The pump house/ }).click();
+  }
   // A cold start fetches the diorama, decodes its meshes and prepares Rapier and the track.
   const storm = page.locator('#state').filter({ hasText: /^storm$/ });
   const outcome = storm.or(page.getByRole('alert')).first();
@@ -193,11 +196,14 @@ test('a returning player with all five clues can hear both witnesses, retry and 
 });
 
 test('the storm exposes only drawn objects to Tab and loads the fracture GLB once', async ({ page }) => {
+  const isPiecesGLB = (request: Request) => new URL(request.url()).pathname.endsWith('/assets/pieces/pump-house.glb');
   const requests: string[] = [];
   page.on('request', request => {
-    if (new URL(request.url()).pathname.endsWith('/assets/pieces/pump-house.glb')) requests.push(request.url());
+    if (isPiecesGLB(request)) requests.push(request.url());
   });
-  await openStorm(page, 'Start');
+  // Finish the hub download before opening the case to exercise reuse across both screens.
+  const hubPreload = page.waitForEvent('requestfinished', isPiecesGLB);
+  await openStorm(page, 'Start', hubPreload);
   const canvas = page.locator('#scene');
   const live = page.locator('#scene + [aria-live]');
   async function tabNames() {
