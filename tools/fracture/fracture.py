@@ -66,7 +66,7 @@ def inner_material(kind, exterior):
     name = kind + '.inner'
     if name in bpy.data.materials:
         return bpy.data.materials[name]
-    if kind == 'metal':
+    if kind == 'metal' and 'blackened iron' in bpy.data.materials:
         exterior = bpy.data.materials['blackened iron']  # Fresh iron under the rust and patina.
     color = exterior.node_tree.nodes.get('Principled BSDF').inputs['Base Color'].default_value
     material = bpy.data.materials.new(name)
@@ -195,6 +195,13 @@ def center_piece(obj, piece_id, tilt, geometry):
                 pose=[x, z, -y, rot.x, rot.z, -rot.y, rot.w])
 
 
+def write_scene(path, scene):
+    # Keep each point cloud on one line so individual hull changes can be reviewed.
+    encoded = json.dumps(scene, indent=2, allow_nan=False)
+    encoded = re.sub(r'\[\s+(-?[0-9][0-9eE+.,\s-]*)\]', lambda m: '[' + ' '.join(m[1].split()) + ']', encoded)
+    path.write_text(encoded + '\n')
+
+
 def pump_house_case():
     # The checked-in case fixture supplies preview weather until content lands.
     for path in sorted((ROOT / 'content/cases').glob('*.json')):
@@ -259,10 +266,7 @@ def build(temp, pieces_path, scene_path):
               for name, hulls in geometry['solids'].items()]
     scene = dict(solids=solids + geometry['scenery'], frameCount=round(storm['durationS'] * 60), wind=wind, breaks=groups)
     bake = temp / 'case1.json'
-    # Keep each point cloud on one line so individual hull changes can be reviewed.
-    encoded = json.dumps(scene, indent=2, allow_nan=False)
-    encoded = re.sub(r'\[\s+(-?[0-9][0-9eE+.,\s-]*)\]', lambda m: '[' + ' '.join(m[1].split()) + ']', encoded)
-    bake.write_text(encoded + '\n')
+    write_scene(bake, scene)
     glb = temp / 'pump-house.glb'
     bpy.ops.export_scene.gltf(filepath=str(glb), export_format='GLB', use_selection=True, export_extras=True)
     glb.replace(pieces_path)

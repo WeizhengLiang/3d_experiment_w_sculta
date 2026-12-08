@@ -12,6 +12,7 @@ export async function contacts(track: CollapseTrack, input: unknown, frames: num
   try {
     const fixed = scene.solids.map(s => ({ id: s.id,
       shape: place(s.hulls.map(h => polytope(world, h)), [0, 0, 0, 0, 0, 0, 1]) }));
+    const arrivals = new Map(scene.breaks.filter(g => g.arrives).flatMap(g => g.pieces.map(p => [p.id, g.breakFrame] as const)));
     const inputs = new Map(scene.breaks.flatMap(g => g.pieces).map(p => [p.id, p]));
     const bodies = track.breaks.flatMap(group => group.pieces.map(piece => ({
       id: piece.id, piece, release: group.breakFrame, hulls: inputs.get(piece.id)!.hulls.map(h => polytope(world, h)),
@@ -22,10 +23,12 @@ export async function contacts(track: CollapseTrack, input: unknown, frames: num
       const rows = moving.map(p => ({ id: p.id, ground: 0, piece: 0, neighbour: '', solid: 0, obstacle: '' }));
       let maxDepth = 0, pair = '', pairs = 0;
       for (const [i, a] of moving.entries()) {
+        if (frame < (arrivals.get(a.id) ?? 0)) continue;
         rows[i].ground = Math.max(0, -a.shape.bounds.min.y);
         pairs++;
         if (rows[i].ground > maxDepth) { maxDepth = rows[i].ground; pair = a.id + ' / ground'; }
         for (const b of [...fixed, ...moving.slice(i + 1)]) {
+          if (frame < (arrivals.get(b.id) ?? 0)) continue;
           pairs++;
           const d = depth(a.shape, b.shape);
           if (d > maxDepth) { maxDepth = d; pair = a.id + ' / ' + b.id; }

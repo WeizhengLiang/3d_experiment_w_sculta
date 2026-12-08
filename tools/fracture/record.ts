@@ -11,6 +11,15 @@ import { impactRecorder, type Trace } from './impacts';
 const dt = 1 / 60;
 const density = { metal: 7.8, clay: 1.8, wood: 0.6, cloth: 1, salt: 2.2 };
 
+type Break = ReturnType<typeof sceneSchema.parse>['breaks'][number];
+
+function bodyDamping(material: Break['material'], shape: Break['pieces'][number]['shape']) {
+  if (material === 'metal' && (shape === 'spoked-wheel' || shape === 'axle')) return [1, 5] as const;
+  if (material === 'wood' && shape === 'open-frame') return [0.3, 1] as const;
+  if (material === 'cloth' && shape === 'rope') return [0.05, 10] as const;
+  return [0.05, 0.5] as const;
+}
+
 export async function record(input: unknown, trace?: Trace): Promise<CollapseTrack> {
   const scene = sceneSchema.parse(input);
   await rapier.init();
@@ -22,7 +31,7 @@ export async function record(input: unknown, trace?: Trace): Promise<CollapseTra
     world.lengthUnit = 5;
     world.integrationParameters.normalizedAllowedLinearError = 0.002;
     world.integrationParameters.normalizedPredictionDistance = 0.1;
-    world.integrationParameters.contact_natural_frequency = 600;
+    world.integrationParameters.contact_natural_frequency = scene.contactFrequencyHz;
     world.integrationParameters.maxCcdSubsteps = 4;
     world.numSolverIterations = 10;
     world.numInternalPgsIterations = 2;
@@ -48,29 +57,49 @@ export async function record(input: unknown, trace?: Trace): Promise<CollapseTra
       id: p.id, halfExtents: p.halfExtents, innerFaces: p.innerFaces, frames: [p.pose],
     })) }));
     const track: CollapseTrack = { version: 1, fps: 60, frameCount: scene.frameCount, breaks, impacts: [] };
-    const bodies = scene.breaks.flatMap((group, g) => group.pieces.map((piece, i) => {
+    const createBodies = (g: number) => scene.breaks[g].pieces.map((piece, i) => {
+      const group = scene.breaks[g];
       const [x, y, z, qx, qy, qz, w] = piece.pose;
       const [thin, middle] = [...piece.halfExtents].sort((a, b) => a - b);
       // The broad folded metal panels enclose air. Compact fittings use solid iron density.
       const fill = group.material === 'metal' ? Math.min(1, (2 * thin / middle) ** 2) : 1;
+      const [linear, angular] = bodyDamping(group.material, piece.shape);
       const body = world.createRigidBody(rapier.RigidBodyDesc.fixed().setTranslation(x * cm, y * cm, z * cm)
         .setRotation({ x: qx, y: qy, z: qz, w }).setCcdEnabled(true)
-        .setAngularDamping(0.5).setLinearDamping(0.05));
+        .setAngularDamping(angular).setLinearDamping(linear));
       const handles = colliders(piece).map(desc => world.createCollider(desc.setDensity(0.001 * density[group.material] * fill)
-        .setFriction(0.24).setActiveEvents(rapier.ActiveEvents.COLLISION_EVENTS), body).handle);
+        .setFriction(group.material === 'salt' ? 0.9 : 0.24)
+        .setFrictionCombineRule(group.material === 'salt' ? rapier.CoefficientCombineRule.Max : rapier.CoefficientCombineRule.Average)
+        .setActiveEvents(rapier.ActiveEvents.COLLISION_EVENTS), body).handle);
       const drag = group.material === 'clay' ? 3.6 : group.material === 'wood' ? 0.85 : 0.65;
-      return { body, handles, quiet: 0, release: group.breakFrame,
+      return { body, handles, quiet: 0, release: group.breakFrame, anchored: piece.anchored,
         piece: breaks[g].pieces[i], drag, material: group.material };
-    }));
+    });
+    const arrivals = new Map<number, number[]>();
+    const bodies = scene.breaks.flatMap((g, i) => {
+      if (!g.arrives) return createBodies(i);
+      arrivals.set(g.breakFrame, [...(arrivals.get(g.breakFrame) ?? []), i]);
+      return [];
+    });
+    const pulls = scene.pulls.map(pull => {
+      const entry = bodies.find(b => b.piece.id === pull.piece);
+      if (!entry || pull.startFrame < entry.release || pull.endFrame <= pull.startFrame) {
+        throw new Error('Invalid tension interval on ' + pull.piece);
+      }
+      const local = new Vector3().fromArray(pull.at).multiplyScalar(cm).sub(entry.body.translation())
+        .applyQuaternion(new Quaternion().copy(entry.body.rotation()).invert());
+      return { ...pull, body: entry.body, local, anchor: new Vector3().fromArray(pull.anchor).multiplyScalar(cm) };
+    });
     const byHandle = new Map(bodies.flatMap(b => b.handles.map(h => [h, b] as const)));
     const impacts = impactRecorder(world, track, bodies, byHandle, fixed, trace);
     const releases = scene.breaks.map(g => g.breakFrame);
     const first = Math.min(...releases), last = Math.max(...releases);
+    const lastFracture = Math.max(first, ...scene.breaks.filter(g => !g.arrives).map(g => g.breakFrame));
     for (let frame = first; frame < track.frameCount; frame++) {
       if (frame > first) {
         const tick = frame - 1;
         const active = tick >= scene.wind.startFrame && tick < scene.wind.endFrame && scene.wind.intensity > 0;
-        const substeps = frame <= last + 1 ? 12 : 8;
+        const substeps = frame <= lastFracture + 1 ? 12 : 8;
         const step = dt / substeps;
         world.timestep = step;
         // Match the authored 60 Hz wind clock and 18-frame ramp. The load
@@ -100,6 +129,14 @@ export async function record(input: unknown, trace?: Trace): Promise<CollapseTra
               body.applyImpulseAtPoint(relative.multiplyScalar(scale), point, false);
             }
           }
+          for (const pull of pulls) {
+            if (tick < pull.startFrame || tick >= pull.endFrame) continue;
+            const t = (tick - pull.startFrame + sub / substeps) / (pull.endFrame - pull.startFrame);
+            const point = pull.local.clone().applyQuaternion(pull.body.rotation()).add(pull.body.translation());
+            const impulse = pull.anchor.clone().sub(point).normalize()
+              .multiplyScalar(pull.newtons * Math.sin(Math.PI * t) * cm * step);
+            pull.body.applyImpulseAtPoint(impulse, point, true);
+          }
           impacts.beforeStep();
           world.step(events);
           events.drainCollisionEvents(impacts.contact);
@@ -107,10 +144,23 @@ export async function record(input: unknown, trace?: Trace): Promise<CollapseTra
         }
         impacts.flush(frame);
       }
+      // Grains aloft during the storm have no bearing surface in the tent or cart.
+      for (const index of arrivals.get(frame) ?? []) {
+        for (const entry of createBodies(index)) {
+          bodies.push(entry);
+          for (const handle of entry.handles) byHandle.set(handle, entry);
+        }
+      }
       for (const entry of bodies) {
         const { body, release, piece } = entry;
-        if (frame === release) body.setBodyType(rapier.RigidBodyType.Dynamic, true);
+        if (frame === release && !entry.anchored) {
+          body.setBodyType(rapier.RigidBodyType.Dynamic, true);
+        }
         if (frame <= release) continue;
+        if (entry.anchored) {
+          piece.frames.push(piece.frames[0]);
+          continue;
+        }
         if (trace) {
           const w = body.angvel();
           const spin = Math.hypot(w.x, w.y, w.z);
@@ -126,7 +176,7 @@ export async function record(input: unknown, trace?: Trace): Promise<CollapseTra
       }
       // Deactivate touching pieces together so an awake neighbour can carry
       // a contact impulse through the pile on the following substep.
-      if (frame > last && bodies.some(e => e.quiet >= 30 && !e.body.isSleeping())) {
+      if (frame > lastFracture && bodies.some(e => e.quiet >= 30 && !e.body.isSleeping())) {
         const pending = new Set(bodies.filter(e => e.body.isDynamic()));
         while (pending.size) {
           const first = pending.values().next().value!;
@@ -145,8 +195,8 @@ export async function record(input: unknown, trace?: Trace): Promise<CollapseTra
       }
       // Once all releases and external loads are over, a sleeping world has
       // no further inputs. Playback still needs a pose at every remaining tick.
-      if (frame >= last && (scene.wind.intensity === 0 || frame >= scene.wind.endFrame) &&
-          bodies.every(({ body }) => body.isSleeping())) {
+      if (frame >= last && pulls.every(p => frame >= p.endFrame) && (scene.wind.intensity === 0 || frame >= scene.wind.endFrame) &&
+          bodies.every(({ body, anchored }) => anchored || body.isSleeping())) {
         for (const { piece } of bodies) {
           const lastPose = piece.frames.at(-1)!;
           for (let tick = frame + 1; tick < track.frameCount; tick++) piece.frames.push(lastPose);

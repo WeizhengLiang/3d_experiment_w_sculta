@@ -52,7 +52,7 @@ it('samples the registered game wind at the current pose before every loaded sub
   }
 });
 
-it('drops 2.84 m in still air with the same low damping on every body', async () => {
+it('drops 2.84 m in still air and keeps the same low damping when sand arrives', async () => {
   const step = rapier.World.prototype.step;
   const steps = vi.spyOn(rapier.World.prototype, 'step');
   const damping = new Set<string>();
@@ -65,9 +65,10 @@ it('drops 2.84 m in still air with the same low damping on every body', async ()
   const stub = falling('block', 4);
   stub.pieces[0].halfExtents = [0.1, 0.1, 0.1];
   stub.pieces[0].hulls = [box.map((v, i) => Math.sign(v) * stub.pieces[0].halfExtents[i % 3])];
+  const sand = { ...falling('windrow', 8), material: 'salt', arrives: true, breakFrame: 75 };
   const track = await record({ frameCount: 90, solids: [], wind: {
     seed: 'calm', direction: [1, 0, 0], intensity: 0, startFrame: 0, endFrame: 0,
-  }, breaks: [plate, { ...stub, material: 'wood' }] });
+  }, breaks: [plate, { ...stub, material: 'wood' }, sand] });
   const impact = track.impacts.find(i => i.objectId === 'drop-01')!;
   expect.soft(Math.abs(impact.frame / track.fps / Math.sqrt(2 * 2.84 / 9.81) - 1)).toBeLessThanOrEqual(0.05);
   expect.soft(Math.abs(impact.speed / Math.sqrt(2 * 2.84 * 9.81) - 1)).toBeLessThanOrEqual(0.05);

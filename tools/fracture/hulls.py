@@ -58,8 +58,8 @@ def combine(solids):
     return mf.Manifold.batch_boolean(solids, mf.OpType.Add)
 
 
-def fitted_hulls(name, body):
-    hulls = list(convex_parts(body.simplify(0.00008)))
+def fitted_hulls(name, body, simplify=True, subdivisions=0):
+    hulls = list(convex_parts(body.simplify(0.00008) if simplify else body))
     cells = [mf.Manifold.hull_points(np.array(h)) for h in hulls]
     # Certify the whole solid, including thin lips between sampled vertices.
     # Half a millimetre on each coordinate bounds the mesh-to-collider
@@ -67,7 +67,17 @@ def fitted_hulls(name, body):
     pad = mf.Manifold.cube((0.001, 0.001, 0.001), True)
     cover = combine([cell.minkowski_sum(pad) for cell in cells])
     if (body - cover).volume() > 1e-12:
-        raise ValueError(f'{name} extends outside its fitted hulls')
+        if simplify:
+            return fitted_hulls(name, body, simplify=False, subdivisions=subdivisions)
+        if subdivisions < 6:
+            # A long member can end in millimetre-scale splinters. Shorten the
+            # working cell before fitting so BSP slivers retain those tips.
+            box = np.asarray(body.bounding_box()).reshape(2, 3)
+            axis = np.argmax(box[1] - box[0])
+            children = body.split_by_plane(np.eye(3)[axis], box.mean(axis=0)[axis])
+            return [h for child in children if child.volume() > 1e-12
+                    for h in fitted_hulls(name, child, subdivisions=subdivisions + 1)]
+        raise ValueError(f'{name} extends outside its fitted hulls by {(body - cover).volume():.3g} m³')
     if (body ^ combine(cells)).volume() < 0.90 * body.volume():
         raise ValueError(f'{name} lost more than ten percent of its volume')
     return hulls
