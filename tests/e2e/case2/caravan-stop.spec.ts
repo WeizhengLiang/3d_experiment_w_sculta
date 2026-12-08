@@ -48,8 +48,8 @@ async function openCaravan(page: Page) {
     });
   }, save);
   await page.clock.install({ time: startTime });
-  await page.goto('/?tier=webgl2');
-  await page.waitForFunction(() => window.__salt?.ready() && window.__salt.state() === 'title');
+  await page.goto('/?tier=webgl2', { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => window.__salt?.ready() && window.__salt.state() === 'title', null, { timeout: 120_000 });
   await page.evaluate(() => window.__salt!.pauseClock());
   await button(page, 'Continue').click();
   await expect(page.getByRole('heading', { name: 'The salt works' })).toBeVisible();
@@ -127,10 +127,13 @@ test('the stall pieces move in view between storm frames 394 and 480 (issue #24)
   await openCaravan(page);
   await step(page, 393);
   const pieces = ['stall-canopy', 'stall-lintel-west'];
-  const frames = await page.evaluate(ids => Array.from({ length: 480 - 394 + 1 }, () => {
-    window.__salt!.step(1);
-    return window.drawnHeights(ids);
-  }), pieces);
+  // One frame per call: a single long evaluate holds CI's software renderer busy
+  // long enough to stall the next test's navigation.
+  const frames: Record<string, number>[] = [];
+  for (let frame = 394; frame <= 480; frame++) {
+    await step(page, 1);
+    frames.push(await page.evaluate(ids => window.drawnHeights(ids), pieces));
+  }
 
   for (const id of pieces) {
     const heights = frames.map(frame => frame[id]).filter(Number.isFinite);
