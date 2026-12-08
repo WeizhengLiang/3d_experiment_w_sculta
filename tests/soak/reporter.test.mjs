@@ -134,3 +134,34 @@ test('a delayed case load is quiet and a subsequent gameplay frame gap is report
   await t.waitFor(() => assert.equal(hangs.length, 1), { timeout: browserTimeout });
   assert.match(hangs[0], /storm hang .*No game frame for \d+ ms/);
 });
+
+test('a slow hub scene load is quiet and a later hub frame gap is reported', async t => {
+  const preview = await startPreview();
+  t.after(() => preview.close());
+  const browser = await chromium.launch(launchOptions);
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  const hangs = [];
+  page.on('console', msg => {
+    if (msg.type() === 'error' && msg.text().includes('[game-error]')) hangs.push(msg.text());
+  });
+  await page.clock.install();
+  const model = Promise.withResolvers();
+  t.after(() => model.resolve());
+  await page.route('**/assets/models/family-house.glb', async route => {
+    await model.promise;
+    await route.continue();
+  });
+  await page.goto(preview.url + '?tier=webgl2');
+  await landmarks.title(page).waitFor();
+  await page.getByRole('button', { name: 'Start', exact: true }).click();
+  await landmarks.hub(page).waitFor();
+  await page.clock.fastForward(12_000);
+  assert.deepEqual(hangs, []);
+  model.resolve();
+  await page.getByText('Opening the salt works…').waitFor({ state: 'hidden', timeout: browserTimeout });
+  await page.clock.runFor(500);
+  await page.clock.fastForward(12_000);
+  await t.waitFor(() => assert.equal(hangs.length, 1), { timeout: browserTimeout });
+  assert.match(hangs[0], /hub hang .*No game frame for \d+ ms/);
+});

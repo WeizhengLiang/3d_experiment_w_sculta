@@ -5,7 +5,7 @@ import {
 } from 'three/webgpu';
 import { GameClock } from './core/clock';
 import { createTestHook } from './core/debug';
-import { FrameWatchdog, installErrorReporter, takeCrashNote } from './core/errors';
+import { clearCrashNote, FrameWatchdog, installErrorReporter, takeCrashNote } from './core/errors';
 import { EventBus } from './core/events';
 import { saveStore } from './core/save';
 import { settingsStore } from './core/settings';
@@ -77,13 +77,21 @@ async function boot() {
     drawHud();
   }
   const watchdog = new FrameWatchdog(gap => report('hang', new Error(`No game frame for ${Math.round(gap)} ms`)));
+  // Loading covers boot, the case intro, any visible loading screen, every scene load
+  // and the first frames after one, when the new diorama's shaders compile. The
+  // watchdog stands down while loading and re-arms on the next ordinary frame.
+  let sceneLoads = 0;
+  let settleFrames = 0;
+  const loadingNow = () => currentState === 'boot' || currentState === 'caseIntro' ||
+    sceneLoads > 0 || settleFrames > 0 || !!loadingScreen?.visible();
   function watchVisiblePlay() {
-    const loading = currentState === 'boot' || currentState === 'caseIntro';
-    watchdog.reset(loading || document.hidden ? undefined : performance.now());
+    watchdog.reset();
   }
-  bus.on('state:change', ({ from, to }) => {
+  bus.on('state:change', ({ to }) => {
     currentState = to;
-    if (from === 'boot' || from === 'caseIntro' || to === 'caseIntro') watchVisiblePlay();
+    watchVisiblePlay();
+    // The game moved on after any earlier error, so it did not crash.
+    clearCrashNote();
     drawHud();
   });
   drawHud();
@@ -148,6 +156,17 @@ async function boot() {
     showNotice(`System ${id} failed to initialize: ${error instanceof Error ? error.message : String(error)}`);
   });
   console.info(`Systems: ${ids.join(', ')}`);
+  const diorama = ctx.services.get('diorama');
+  const loadScene = diorama.load.bind(diorama);
+  diorama.load = async id => {
+    sceneLoads++;
+    try {
+      return await loadScene(id);
+    } finally {
+      sceneLoads--;
+      settleFrames = 2;
+    }
+  };
 
   let frameDrawn: (() => void) | undefined;
   let titleLoaded = false;
@@ -193,10 +212,14 @@ async function boot() {
   });
   window.setInterval(() => watchdog.check(performance.now()), 1000);
   await renderer.setAnimationLoop(now => {
-    watchdog.frame(performance.now());
+    const time = performance.now();
+    if (document.hidden || loadingNow()) watchdog.reset();
+    else if (!watchdog.watching()) watchdog.reset(time);
+    else watchdog.frame(time);
     const alpha = clock.advance(previous === undefined ? 0 : Math.max(0, now - previous) / 1000);
     previous = now;
     renderFrame(alpha);
+    if (settleFrames > 0) settleFrames--;
   });
 }
 

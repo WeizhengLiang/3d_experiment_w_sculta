@@ -13,6 +13,11 @@ export function takeCrashNote(): boolean {
   }
 }
 
+/** The session kept running after an error, so the next load needs no crash note. */
+export function clearCrashNote() {
+  try { localStorage.removeItem(crashKey); } catch { /* Storage can be disabled. */ }
+}
+
 async function openReporter(dsn: string) {
   const { BrowserClient, defaultStackParser, makeFetchTransport } = await import('@sentry/browser');
   const client = new BrowserClient({
