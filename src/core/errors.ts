@@ -65,6 +65,8 @@ export class FrameWatchdog {
 
   constructor(onHang: (gapMs: number) => void) { this.onHang = onHang; }
 
+  watching() { return this.lastFrame !== undefined; }
+
   reset(now?: number) {
     this.lastFrame = now;
     this.reported = false;

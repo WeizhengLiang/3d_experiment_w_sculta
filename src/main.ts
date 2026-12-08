@@ -160,6 +160,12 @@ async function boot() {
   }
   if (import.meta.env.VITE_TEST_HOOKS === '1') {
     const debug = createTestHook({ buildId: __BUILD_ID__, tier, clock, bus, machine, renderFrame });
+    // A hook step runs many fixed ticks in one call; that time is the test's, not a hang.
+    const step = debug.hook.step;
+    debug.hook.step = frames => {
+      step(frames);
+      if (watchdog.watching()) watchdog.reset(performance.now());
+    };
     window.__salt = debug.hook;
     frameDrawn = debug.frameDrawn;
   }

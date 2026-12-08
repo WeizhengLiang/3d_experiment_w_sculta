@@ -28,3 +28,17 @@ test('loading and background time do not count toward the next frame deadline', 
   guard.frame(60_016);
   assert.deepEqual(hangs, []);
 });
+
+test('a restart while watching moves the deadline, and an unwatched guard stays unwatched', () => {
+  const hangs = [];
+  const guard = new FrameWatchdog(ms => hangs.push(ms));
+  assert.equal(guard.watching(), false);
+  guard.reset(0);
+  assert.equal(guard.watching(), true);
+  // A test-hook step that took 12 s restarts the deadline instead of reporting a hang.
+  guard.reset(12_000);
+  guard.check(15_000);
+  assert.deepEqual(hangs, []);
+  guard.reset();
+  assert.equal(guard.watching(), false);
+});
