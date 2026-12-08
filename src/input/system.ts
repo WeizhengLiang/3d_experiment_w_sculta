@@ -3,8 +3,19 @@ import type { GameContext, GameSystem } from '../core/system';
 import { rigFor } from '../scene/camera-rig';
 import { Picking } from './picking';
 
-function listen(ctx: GameContext, picking: Picking) {
+function listen(ctx: GameContext) {
   const canvas = ctx.renderer.domElement;
+  const originalTabIndex = canvas.getAttribute('tabindex');
+  const status = document.createElement('span');
+  status.setAttribute('aria-live', 'polite');
+  status.setAttribute('aria-atomic', 'true');
+  status.style.cssText = 'position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap';
+  canvas.after(status);
+  const picking = new Picking(ctx, id => {
+    const name = id?.replace(/[-_]+/g, ' ') ?? '';
+    if (status.textContent !== name) status.textContent = name;
+  }, enabled => { canvas.tabIndex = enabled ? 0 : -1; });
+  ctx.services.provide('picking', picking);
   const rig = rigFor(ctx.camera);
   const listeners = new AbortController();
   const options = { signal: listeners.signal };
@@ -13,6 +24,7 @@ function listen(ctx: GameContext, picking: Picking) {
   let pointerActive = false;
   let press: { id: number; x: number; y: number } | undefined;
   let dragged = false;
+  let previousUI: HTMLElement | null = null;
 
   function point(event: MouseEvent) {
     const rect = canvas.getBoundingClientRect();
@@ -65,14 +77,42 @@ function listen(ctx: GameContext, picking: Picking) {
     event.preventDefault();
     rig.zoom(event.deltaY > 0 ? 1.1 : 1 / 1.1);
   }, { ...options, passive: false });
+  canvas.addEventListener('focus', event => {
+    const from = event.relatedTarget;
+    previousUI = from instanceof HTMLElement && ctx.uiRoot.contains(from) ? from : null;
+    if (!rig.configured || panelOpen || press) return;
+    leave();
+    const backwards = from instanceof Node && Boolean(canvas.compareDocumentPosition(from) & Node.DOCUMENT_POSITION_FOLLOWING);
+    picking.cycle(backwards);
+  }, options);
+  canvas.addEventListener('blur', leave, options);
+
+  function focusUI() {
+    previousUI?.focus();
+    if (document.activeElement !== canvas) return;
+    const candidates = ctx.uiRoot.querySelectorAll<HTMLElement>('button, a[href], input, select, textarea, [tabindex]');
+    for (const candidate of candidates) {
+      if (candidate.tabIndex < 0) continue;
+      candidate.focus();
+      if (document.activeElement === candidate) return;
+    }
+    if (!ctx.uiRoot.hasAttribute('tabindex')) ctx.uiRoot.tabIndex = -1;
+    ctx.uiRoot.focus();
+  }
+
   window.addEventListener('keydown', event => {
     if (panelOpen || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
     if (event.target !== canvas && event.target !== document.body && event.target !== document.documentElement) return;
     if (!rig.configured) return;
     switch (event.key.toLowerCase()) {
       case 'tab':
+        if (document.activeElement !== canvas) return;
         pointerActive = false;
-        if (!picking.cycle(event.shiftKey, canvas.clientHeight)) return;
+        if (!picking.cycle(event.shiftKey)) return;
+        break;
+      case 'escape':
+        if (document.activeElement !== canvas) return;
+        focusUI();
         break;
       case 'enter': if (!picking.select()) return; break;
       case 'arrowleft': case 'a': rig.orbit(-5, 0); break;
@@ -87,8 +127,18 @@ function listen(ctx: GameContext, picking: Picking) {
   }, options);
 
   return {
-    frame() { if (pointerActive) picking.pointAt(ndc); },
-    dispose() { listeners.abort(); offPanel(); picking.setClickable([]); },
+    frame() {
+      if (pointerActive) picking.pointAt(ndc);
+      picking.updateOutline();
+    },
+    dispose() {
+      listeners.abort();
+      offPanel();
+      picking.setClickable([]);
+      status.remove();
+      if (originalTabIndex === null) canvas.removeAttribute('tabindex');
+      else canvas.setAttribute('tabindex', originalTabIndex);
+    },
   };
 }
 
@@ -96,9 +146,8 @@ let controls: ReturnType<typeof listen> | undefined;
 export default {
   id: 'input', order: 10,
   init(ctx) {
-    const picking = new Picking(ctx);
-    ctx.services.provide('picking', picking);
-    if (typeof document !== 'undefined') controls = listen(ctx, picking);
+    if (typeof document === 'undefined') ctx.services.provide('picking', new Picking(ctx));
+    else controls = listen(ctx);
   },
   frame() { controls?.frame(); },
   dispose() { controls?.dispose(); controls = undefined; },

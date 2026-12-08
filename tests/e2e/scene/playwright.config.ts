@@ -8,7 +8,7 @@ export default defineConfig({
   use: { launchOptions, reuseContext: restrictedMac, viewport: { width: 960, height: 540 } },
   webServer: {
     cwd: '.',
-    command: 'npm run dev -- --host 127.0.0.1 --port 0',
+    command: 'npm run dev -- --host 127.0.0.1 --port 0 --bypass-lock',
     wait: { stdout: /Local:\s+(?<playwright_test_base_url>http:\/\/127\.0\.0\.1:\d+)\// },
   },
 });

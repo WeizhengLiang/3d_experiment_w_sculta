@@ -11,9 +11,10 @@ export default defineConfig({
     viewport: { width: 960, height: 600 },
     reuseContext: restrictedMac,
     launchOptions: {
-      args: restrictedMac
-        ? [...launchOptions.args, '--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader']
-        : launchOptions.args,
+      args: [
+        ...launchOptions.args, '--enable-webgl-developer-extensions',
+        ...(restrictedMac ? ['--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader'] : []),
+      ],
     },
   },
   webServer: {

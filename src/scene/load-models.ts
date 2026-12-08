@@ -3,9 +3,9 @@ import {
 } from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import type { Diorama, LookService } from '../core/system';
+import type { Diorama, MaterialKind } from '../core/system';
 
-export async function loadModels(manifest: Diorama, look: LookService) {
+export async function loadModels(manifest: Diorama, materialFor: (kind: MaterialKind) => Material) {
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   const root = new Group();
   root.name = manifest.id;
@@ -30,7 +30,7 @@ export async function loadModels(manifest: Diorama, look: LookService) {
       geometry.add(node.geometry);
       for (const material of [node.material].flat()) originalMaterials.add(material);
     });
-    const material = look.material(model.material);
+    const material = materialFor(model.material);
     scene.traverse(node => {
       if (!(node instanceof Mesh)) return;
       node.material = material;
@@ -43,7 +43,7 @@ export async function loadModels(manifest: Diorama, look: LookService) {
     return scene;
   }));
 
-  // The look service owns the replacement materials. Only release the GLB's own resources.
+  // Imported materials are unused once the diorama's replacements are installed.
   for (const material of originalMaterials) {
     for (const value of Object.values(material)) if (value instanceof Texture) textures.add(value);
     material.dispose();
