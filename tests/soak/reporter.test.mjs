@@ -130,6 +130,9 @@ test('a delayed case load is quiet and a subsequent gameplay frame gap is report
   track.resolve();
   await landmarks.storm(page).waitFor();
   assert.deepEqual(hangs, []);
+  // The watchdog re-arms once the loading screen closes and the first storm frames are drawn.
+  await page.locator('.salt-loading').waitFor({ state: 'hidden', timeout: browserTimeout });
+  await page.clock.runFor(500);
   await page.clock.fastForward(12_000);
   await t.waitFor(() => assert.equal(hangs.length, 1), { timeout: browserTimeout });
   assert.match(hangs[0], /storm hang .*No game frame for \d+ ms/);
