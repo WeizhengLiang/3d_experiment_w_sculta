@@ -52,7 +52,10 @@ for (const tier of qualityTiers) {
     test.skip(tier !== 'webgl2' && actualTier === 'webgl2', 'WebGPU adapter unavailable');
     expect(actualTier).toBe(tier);
     await expect(page.getByRole('alert')).toHaveCount(0);
-    await page.locator('#hud').evaluate(hud => { hud.setAttribute('hidden', ''); });
+    // Measure the 3D scene only: the HUD and the UI overlay draw sharp text over the canvas.
+    for (const layer of ['#hud', '#ui']) {
+      await page.locator(layer).evaluate(el => { el.setAttribute('hidden', ''); });
+    }
     const colors = [];
     let focusedContrast = 0;
     for (const preset of ['calm', 'storm', 'dusk'] as const) {
