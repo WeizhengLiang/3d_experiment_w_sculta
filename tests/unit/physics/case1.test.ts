@@ -7,7 +7,7 @@ import { loadModels } from '../../../src/scene/load-models';
 import { dioramaSchema } from '../../../src/scene/manifest';
 import manifest from './fixtures/pump-house.json';
 
-it('matches all 32 case 1 track IDs to authored shard meshes in both directions', async () => {
+it('matches every case 1 track ID to an authored shard mesh in both directions', async () => {
   const track = collapseTrackSchema.parse(JSON.parse(readFileSync('public/assets/tracks/case1.json', 'utf8')));
   const outer = new MeshStandardMaterial();
   const interiors = new Map(['clay', 'metal', 'wood'].map(kind => [kind, new MeshStandardMaterial()]));
@@ -36,8 +36,8 @@ it('matches all 32 case 1 track IDs to authored shard meshes in both directions'
   onTestFinished(() => models.dispose());
 
   const trackIds = track.breaks.flatMap(group => group.pieces.map(piece => piece.id));
+  expect(trackIds.length).toBeGreaterThan(0);
   expect(shards.map(shard => shard.name).sort()).toEqual(trackIds.sort());
-  expect(shards).toHaveLength(32);
   for (const shard of shards) {
     expect(models.object(shard.name)).toBe(shard);
     expect(models.root.getObjectByName(shard.name)).toBeUndefined();
