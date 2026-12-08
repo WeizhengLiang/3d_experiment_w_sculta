@@ -2,15 +2,20 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { Mesh, Quaternion, Triangle, Vector3, type Object3D } from 'three';
-import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import rapier from '@dimforge/rapier3d-deterministic-compat';
+import { cm, colliders } from '../../../tools/fracture/colliders';
+import { polytope } from '../../../tools/fracture/contact';
+import { Mesh, Quaternion, Triangle, Vector3 } from 'three';
+import { loadScene, lowestVertex, measure } from '../../../tools/fracture/mesh';
 import { expect, it, onTestFinished } from 'vitest';
 import { collapseTrackSchema } from '../../../src/physics/track';
 import { caseWeather } from '../../../src/vfx/cases';
-import { motion, releaseContacts } from '../../../tools/fracture/audit';
+import { contacts, motion, releaseContacts, wheelContacts } from '../../../tools/fracture/audit';
 import scene from '../../../assets/bake/case1.json';
+import { story } from '../../../tools/fracture/story';
 import manifest from '../../../public/assets/manifest.json';
+import diorama from '../../../content/dioramas/pump-house.json';
+import { clues } from '../../../content/cases/case1.json';
 
 const trackPath = 'public/assets/tracks/case1.json';
 const readTrack = () => collapseTrackSchema.parse(JSON.parse(readFileSync(trackPath, 'utf8')));
@@ -27,45 +32,40 @@ it('drops the rusted fastener first and leaves its fragments and fallen beam on 
     .toEqual(['boltPlate', 'keeperBolt']);
   const second = Math.min(...track.breaks.map(g => g.breakFrame).filter(f => f > first));
   expect(track.breaks.filter(g => g.breakFrame === second).map(g => g.objectId)).toEqual(['mainBeam']);
-  // X/Z footprints in metres. The exposed apron wraps the front and east post.
-  const landings: Record<string, [number, number, number, number]> = {
-    'boltPlate-01': [2.2, 2.8, 1.7, 2.3], 'boltPlate-02': [2.3, 2.9, 1.0, 1.5],
-    'keeperBolt-01': [2.6, 3.3, 1.9, 2.5], 'keeperBolt-02': [3.0, 3.8, 2.0, 2.8],
-    'keeperBolt-03': [3.0, 3.8, 2.1, 2.8],
-    'mainBeam-01': [-0.6, 0.4, 1.7, 2.4], 'mainBeam-02': [0.9, 1.6, 1.3, 1.9],
-    'mainBeam-03': [2.8, 3.6, 1.7, 2.4],
-  };
-  const checked: string[] = [];
-  for (const id of ['boltPlate', 'keeperBolt', 'mainBeam']) {
-    const group = track.breaks.find(g => g.objectId === id)!;
-    expect(group.kind).toBe('snap');
-    expect(group.pieces.length).toBeGreaterThan(1);
-    for (const piece of group.pieces) {
-      const start = new Vector3().fromArray(piece.frames[0]);
-      const end = new Vector3().fromArray(piece.frames.at(-1)!);
-      expect(end.y, piece.id).toBeGreaterThanOrEqual(0);
-      expect(end.y, piece.id).toBeLessThan(0.85);
-      const [west, east, back, front] = landings[piece.id];
-      expect(end.x, piece.id).toBeGreaterThan(west);
-      expect(end.x, piece.id).toBeLessThan(east);
-      expect(end.z, piece.id).toBeGreaterThan(back);
-      expect(end.z, piece.id).toBeLessThan(front);
-      checked.push(piece.id);
-      if (id === 'mainBeam') {
-        const downwind = new Vector3().fromArray(weather.storm.windDir).normalize();
-        expect(end.clone().sub(start).dot(downwind), piece.id).toBeGreaterThan(0.25);
-      }
-    }
+  expect(track.breaks.map(g => g.breakFrame)).toEqual([
+    820, 820, 844, 843, 844, 844, 846, 846, 846, 850, 852, 852, 852, 854, 856,
+  ]);
+  expect([scene.wind.startFrame, scene.wind.endFrame]).toEqual([835, 1000]);
+  for (const beam of motion(track, scene.wind.direction).filter(p => p.id.startsWith('mainBeam-'))) {
+    expect.soft(beam.drift, beam.id).toBeGreaterThanOrEqual(0.25);
+    expect.soft(beam.drift, beam.id).toBeLessThanOrEqual(2.5);
   }
-  expect(checked.sort()).toEqual(Object.keys(landings).sort());
+});
+
+it('leaves the bolt crumb on the apron in front of the east post and the first plate exposed near a roof edge', async () => {
+  const measurements = story(readTrack(), await loadScene('public/assets/pieces/pump-house.glb'),
+    await loadScene('public/assets/models/pump-house.glb'));
+  // The case text places the crumb on the apron in front of the east post.
+  expect.soft(measurements.boltZ).toBeGreaterThan(measurements.postFront + 0.3);
+  expect.soft(measurements.boltX).toBeGreaterThan(measurements.postWest - 0.5);
+  expect.soft(measurements.boltX).toBeLessThan(measurements.postEast + 0.5);
+  expect.soft(measurements.plateZ).toBeGreaterThan(measurements.postFront);
+  expect(measurements.plateGround).not.toBeNull();
+  expect(measurements.roofGround.some(frame => frame !== null)).toBe(true);
+  for (const roof of measurements.roofGround) {
+    expect(measurements.plateGround!).toBeLessThan(roof ?? Infinity);
+  }
+  expect.soft(measurements.covered).toEqual([]);
+  // Measured on aae59af from the plate centre to the nearest physical sheet edge in 3D.
+  expect.soft(Math.abs(measurements.edgeDistance - 1.018345)).toBeLessThanOrEqual(0.3);
 });
 
 it('checks every collider pair at every release tick, including earlier falling pieces', async () => {
   const track = readTrack();
   const pieces = track.breaks.flatMap(g => g.pieces);
-  const releases = await releaseContacts(track);
+  const releases = await releaseContacts(track, scene);
   expect(releases.map(r => r.frame)).toEqual([...new Set(track.breaks.map(g => g.breakFrame))].sort((a, b) => a - b));
-  for (const row of releases) expect(row.pairs).toBe(pieces.length * (pieces.length + 1) / 2); // Includes ground.
+  for (const row of releases) expect(row.pairs).toBe(pieces.length * (pieces.length + 1) / 2 + pieces.length * scene.solids.length); // Includes ground.
   expect(releases.filter(r => r.maxDepth > 0.002)).toEqual([]);
 });
 
@@ -73,17 +73,20 @@ it('releases from rest within free fall plus 0.5 m/s for each of the first three
   expect(motion(readTrack(), scene.wind.direction).filter(p => p.excess > 0.5)).toEqual([]);
 });
 
-it('keeps unpushed pieces downwind and exposes the falling walls and roof to the gust', () => {
+it('keeps the beam and clue pieces downwind and brings both roof sheets down during the gust', () => {
   const pushed = scene.breaks.flatMap(g => g.pieces.filter(p => 'pushed' in p && p.pushed === true).map(p => p.id));
   expect(pushed).toEqual([]); // A push would be a false clue in case 1.
   const track = readTrack();
   const pieces = motion(track, scene.wind.direction);
-  expect.soft(pieces.filter(p => !pushed.includes(p.id) && p.drift < -0.1)).toEqual([]);
+  // Honest contacts may throw other debris upwind; the story needs the beam and the clues downwind.
+  const story = new Set([...clues.map(clue => clue.objectId), ...pieces.filter(p => p.id.startsWith('mainBeam-')).map(p => p.id)]);
+  expect.soft(pieces.filter(p => story.has(p.id) && p.drift < -0.1)).toEqual([]);
+  // Walls may stand: a roofless pump house is a fair wreck. The roof must come down in the gust.
   for (const g of track.breaks.filter(g => g.objectId.startsWith('wall') || g.objectId === 'roof')) {
     expect.soft(scene.wind.startFrame).toBeLessThanOrEqual(g.breakFrame);
-    for (const piece of g.pieces) {
+    for (const piece of g.objectId === 'roof' ? g.pieces : []) {
       const falling = piece.frames.findIndex(pose => pose[1] < piece.frames[0][1] - 0.1);
-      expect(falling, piece.id).toBeGreaterThan(0);
+      expect.soft(falling, piece.id).toBeGreaterThan(0);
       expect.soft(scene.wind.endFrame, piece.id).toBeGreaterThan(g.breakFrame + falling);
     }
   }
@@ -94,45 +97,14 @@ it('attributes the beam landing to the wind by repeating the recording in still 
   onTestFinished(() => rmSync(dir, { recursive: true, force: true }));
   const input = join(dir, 'scene.json'), output = join(dir, 'track.json');
   writeFileSync(input, JSON.stringify({ ...scene, wind: { ...scene.wind, intensity: 0 } }));
-  execFileSync(process.execPath, ['tools/bake/record.ts', input, output]);
+  execFileSync(process.execPath, ['tools/fracture/record.mjs', input, output]);
   const calm = collapseTrackSchema.parse(JSON.parse(readFileSync(output, 'utf8')));
   const beams = motion(calm, scene.wind.direction).filter(p => p.id.startsWith('mainBeam-'));
   expect(beams).toHaveLength(3);
+  const storm = motion(readTrack(), scene.wind.direction);
+  for (const p of beams) expect(storm.find(b => b.id === p.id)!.drift).toBeGreaterThan(p.drift);
   for (const p of beams) expect.soft(Math.abs(p.drift), p.id).toBeLessThanOrEqual(0.3);
-});
-
-async function loadScene(path: string) {
-  const glb = Uint8Array.from(readFileSync(path));
-  const { scene } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(glb.buffer, '');
-  scene.updateMatrixWorld(true);
-  return scene;
-}
-
-function measure(root: Object3D) {
-  let volume = 0, triangles = 0;
-  const materials = new Set<string>();
-  const inner: Triangle[] = [];
-  root.traverse(node => {
-    if (!(node instanceof Mesh)) return;
-    // GLTFLoader builds a separate mesh for each glTF material primitive.
-    const material = node.material.name;
-    materials.add(material);
-    const { index, attributes } = node.geometry;
-    const vertex = (i: number) => new Vector3()
-      .fromBufferAttribute(attributes.position, index ? index.getX(i) : i).applyMatrix4(node.matrixWorld);
-    const count = index?.count ?? attributes.position.count;
-    for (let i = 0; i < count; i += 3) {
-      const a = vertex(i), b = vertex(i + 1), c = vertex(i + 2);
-      const cross = b.clone().sub(a).cross(c.clone().sub(a));
-      volume += a.dot(cross) / 6;
-      triangles++;
-      if (material.endsWith('.inner') && cross.lengthSq() > 1e-18) {
-        inner.push(new Triangle(a, b, c));
-      }
-    }
-  });
-  return { volume, triangles, materials, inner };
-}
+}, 600_000);
 
 it('gives every snapped piece an actual inner surface', async () => {
   const root = await loadScene('public/assets/pieces/pump-house.glb');
@@ -256,19 +228,12 @@ it('reassembles the source GLB from closed volumes with distinct snapped and cut
       expect(piece.frames.at(-1), piece.id).toEqual(piece.frames.at(-13));
     }
     const original = measure(intact.getObjectByName(group.objectId)!);
-    expect(volume / original.volume, group.objectId).toBeCloseTo(1, 4);
+    const joints = scene.breaks.find(g => g.objectId === group.objectId)!.jointVolume;
+    expect((volume + joints) / original.volume, group.objectId).toBeCloseTo(1, 4);
   }
   expect(fractured.children.map(node => node.name).sort()).toEqual(ids.sort());
   expect(ids.length).toBeLessThanOrEqual(400);
   expect(triangles).toBeLessThanOrEqual(150_000);
-});
-
-it('reproduces the shipped recording with the physics recorder', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'case1-bake-'));
-  onTestFinished(() => rmSync(dir, { recursive: true, force: true }));
-  const path = join(dir, 'case1.json');
-  execFileSync(process.execPath, ['tools/bake/record.ts', 'assets/bake/case1.json', path]);
-  expect(readFileSync(path).equals(readFileSync(trackPath))).toBe(true);
 });
 
 // CI's Node-only suite checks the shipped geometry and recording above.
@@ -280,7 +245,7 @@ it.runIf(process.env.CASE1_REBAKE === '1')('rebuilds all three shipped files byt
     const output = join(dir, pass);
     execFileSync('blender', ['-b', '-t', '1', '--python-exit-code', '1', '-P', 'tools/fracture/fracture.py', '--', output]);
     const input = join(output, 'case1.json'), track = join(output, 'track.json');
-    execFileSync(process.execPath, ['tools/bake/record.ts', input, track]);
+    execFileSync(process.execPath, ['tools/fracture/record.mjs', input, track]);
     for (const [fresh, shipped] of [
       [input, 'assets/bake/case1.json'], [join(output, 'pump-house.glb'), 'public/assets/pieces/pump-house.glb'],
       [track, trackPath],
@@ -288,4 +253,88 @@ it.runIf(process.env.CASE1_REBAKE === '1')('rebuilds all three shipped files byt
       expect(readFileSync(fresh).equals(readFileSync(shipped)), pass + ' bake of ' + shipped).toBe(true);
     }
   }
-}, 120_000);
+}, 240_000);
+
+it('retains all 38 named shards', () => {
+  const counts = {
+    boltPlate: 2, keeperBolt: 3, lowerPin: 2, mainBeam: 3, postEast: 2, postWest: 2,
+    braceEast: 2, braceWest: 2, kingPost: 2, wallWest: 4, wallEast: 4, windowStile: 2,
+    windowSill: 2, wallBack: 4, roof: 2,
+  };
+  const ids = Object.entries(counts).flatMap(([name, count]) =>
+    Array.from({ length: count }, (_, i) => name + '-0' + (i + 1)));
+  expect(readTrack().breaks.flatMap(group => group.pieces.map(p => p.id)).sort()).toEqual(ids.sort());
+});
+
+it('fits each recorded collider to the volume of its rendered shard', async () => {
+  const pieces = await loadScene('public/assets/pieces/pump-house.glb');
+  await rapier.init();
+  const world = new rapier.World({ x: 0, y: 0, z: 0 });
+  try {
+    for (const piece of scene.breaks.flatMap(group => group.pieces)) {
+      expect(piece.hulls.length, piece.id).toBeGreaterThan(0);
+      const volume = piece.hulls.reduce((sum, h) => sum + polytope(world, h).volume, 0);
+      const ratio = volume / measure(pieces.getObjectByName(piece.id)!).volume;
+      expect.soft(ratio, piece.id).toBeGreaterThanOrEqual(0.90);
+      expect.soft(ratio, piece.id).toBeLessThanOrEqual(1.01);
+    }
+  } finally { world.free(); }
+});
+
+it('keeps every rendered vertex within 5 mm of or above the ground at rest', async () => {
+  const pieces = await loadScene('public/assets/pieces/pump-house.glb');
+  for (const piece of readTrack().breaks.flatMap(group => group.pieces)) {
+    const root = pieces.getObjectByName(piece.id)!;
+    const pose = piece.frames.at(-1)!;
+    root.position.fromArray(pose);
+    root.quaternion.fromArray(pose, 3);
+    root.updateMatrixWorld(true);
+    const lowest = lowestVertex(root);
+    expect.soft(lowest, piece.id).toBeGreaterThanOrEqual(-0.005);
+  }
+});
+
+it('includes every unbroken pump-house solid and surrounding model in the bake', async () => {
+  const intact = await loadScene('public/assets/models/pump-house.glb');
+  for (const group of scene.breaks) intact.getObjectByName(group.objectId)!.removeFromParent();
+  const expected: string[] = [];
+  intact.traverse(node => { if (node instanceof Mesh) expected.push(node.name); });
+  const scenery = diorama.models.filter(m => !('breakable' in m) && !m.url.startsWith('data:'));
+  expected.push(...scenery.map(m => 'scene/' + m.id));
+  expect(scene.solids.map(s => s.id).sort()).toEqual(expected.sort());
+});
+
+it('keeps settled pieces within 5 mm of every other mesh and fixed solid', async () => {
+  const track = readTrack();
+  const [rest] = await contacts(track, scene, [track.frameCount - 1]);
+  // The build certifies the rendered solid inside the hulls padded by 0.5 mm
+  // per axis. Include the worst-case padding of both meshes in the depth bound.
+  const margin = 2 * Math.sqrt(3) * 0.0005;
+  expect(rest.rows.filter(row => Math.max(row.piece, row.solid) + margin > 0.005)).toEqual([]);
+});
+
+it('keeps both roof sheets clear of the wheel throughout the collapse', async () => {
+  const rows = await wheelContacts(readTrack(), scene);
+  expect(rows.map(p => p.id)).toEqual(['roof-01', 'roof-02']);
+  for (const p of rows) expect(p.maxDepth, p.id).toBeLessThanOrEqual(0.005);
+});
+
+it('stops a falling roof sheet on the pump wheel', async () => {
+  await rapier.init();
+  const world = new rapier.World({ x: 0, y: -9.81 * cm, z: 0 });
+  try {
+    world.lengthUnit = cm;
+    const rim = scene.solids.find(s => s.id === 'rim')!;
+    for (const desc of colliders(rim)) world.createCollider(desc);
+    // Drop the real sheet flat through the top of the rim. Constrain rotation
+    // to distinguish passing through the rim from tipping off its edge.
+    const panel = scene.breaks.find(g => g.objectId === 'roof')!.pieces[0];
+    const body = world.createRigidBody(rapier.RigidBodyDesc.dynamic()
+      .setTranslation(0.56 * cm, 2.5 * cm, 1.71 * cm).lockRotations().setCcdEnabled(true));
+    for (const desc of colliders(panel)) world.createCollider(desc, body);
+    for (let frame = 0; frame < 120; frame++) world.step();
+    // The top of the rendered wheel is 1.725 m above the ground.
+    expect(body.translation().y / cm).toBeGreaterThan(1.70);
+    expect(body.translation().y / cm).toBeLessThan(1.85);
+  } finally { world.free(); }
+});

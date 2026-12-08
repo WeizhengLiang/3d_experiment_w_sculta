@@ -1,36 +1,47 @@
-import { Quaternion, Vector3 } from 'three';
+import { Vector3 } from 'three';
 import rapier from '@dimforge/rapier3d-deterministic-compat';
+import { sceneSchema } from './scene';
+import { polytope, place, depth } from './contact';
 import type { CollapseTrack } from '../../src/physics/track.ts';
 
-/** Match the recorder: pieces awaiting release are fixed at sample zero. */
-export async function releaseContacts(track: CollapseTrack) {
+/** Query the same compound hulls as the bake at the player's absolute sample. */
+export async function contacts(track: CollapseTrack, input: unknown, frames: number[]) {
   await rapier.init();
-  const pieces = track.breaks.flatMap(group => group.pieces.map(piece => ({
-    ...piece, release: group.breakFrame, shape: new rapier.Cuboid(...piece.halfExtents),
-  })));
-  const ground = { id: 'ground', shape: new rapier.HalfSpace(new Vector3(0, 1, 0)),
-    position: new Vector3(), rotation: new Quaternion() };
-  const releases = Array.from(new Set(pieces.map(p => p.release))).sort((a, b) => a - b);
-  return releases.map(frame => {
-    const boxes = pieces.map(piece => {
-      const pose = piece.frames[Math.max(0, frame - piece.release)];
-      return { id: piece.id, shape: piece.shape, position: new Vector3().fromArray(pose),
-        rotation: new Quaternion().fromArray(pose, 3).normalize() };
-    });
-    const colliders = [ground, ...boxes];
-    let maxDepth = 0, pair = '', pairs = 0;
-    for (const [i, a] of colliders.entries()) {
-      for (const b of colliders.slice(i + 1)) {
+  const scene = sceneSchema.parse(input);
+  const world = new rapier.World({ x: 0, y: 0, z: 0 });
+  try {
+    const fixed = scene.solids.map(s => ({ id: s.id,
+      shape: place(s.hulls.map(h => polytope(world, h)), [0, 0, 0, 0, 0, 0, 1]) }));
+    const inputs = new Map(scene.breaks.flatMap(g => g.pieces).map(p => [p.id, p]));
+    const bodies = track.breaks.flatMap(group => group.pieces.map(piece => ({
+      id: piece.id, piece, release: group.breakFrame, hulls: inputs.get(piece.id)!.hulls.map(h => polytope(world, h)),
+    })));
+    return frames.map(frame => {
+      const moving = bodies.map((body, index) => ({ id: body.id, index,
+        shape: place(body.hulls, body.piece.frames[Math.max(0, frame - body.release)]) }));
+      const rows = moving.map(p => ({ id: p.id, ground: 0, piece: 0, neighbour: '', solid: 0, obstacle: '' }));
+      let maxDepth = 0, pair = '', pairs = 0;
+      for (const [i, a] of moving.entries()) {
+        rows[i].ground = Math.max(0, -a.shape.bounds.min.y);
         pairs++;
-        const hit = a.shape.contactShape(a.position, a.rotation, b.shape, b.position, b.rotation, 0);
-        if (hit && -hit.distance > maxDepth) {
-          maxDepth = -hit.distance;
-          pair = a.id + ' / ' + b.id;
+        if (rows[i].ground > maxDepth) { maxDepth = rows[i].ground; pair = a.id + ' / ground'; }
+        for (const b of [...fixed, ...moving.slice(i + 1)]) {
+          pairs++;
+          const d = depth(a.shape, b.shape);
+          if (d > maxDepth) { maxDepth = d; pair = a.id + ' / ' + b.id; }
+          if ('index' in b && typeof b.index === 'number') {
+            if (d > rows[i].piece) { rows[i].piece = d; rows[i].neighbour = b.id; }
+            if (d > rows[b.index].piece) { rows[b.index].piece = d; rows[b.index].neighbour = a.id; }
+          } else if (d > rows[i].solid) { rows[i].solid = d; rows[i].obstacle = b.id; }
         }
       }
-    }
-    return { frame, pairs, maxDepth, pair };
-  });
+      return { frame, pairs, maxDepth, pair, rows };
+    });
+  } finally { world.free(); }
+}
+
+export function releaseContacts(track: CollapseTrack, input: unknown) {
+  return contacts(track, input, [...new Set(track.breaks.map(g => g.breakFrame))].sort((a, b) => a - b));
 }
 
 export function motion(track: CollapseTrack, direction: number[]) {
@@ -43,4 +54,28 @@ export function motion(track: CollapseTrack, direction: number[]) {
       position.distanceTo(positions[i]) * track.fps - 9.81 * (i + 0.5) / track.fps);
     return { id: piece.id, drift: end.sub(positions[0]).dot(wind), excess: Math.max(...excess) };
   }));
+}
+
+/** Include the rim, spokes, hub and handle. The plate can pass through the open sectors. */
+export async function wheelContacts(track: CollapseTrack, input: unknown) {
+  const scene = sceneSchema.parse(input);
+  await rapier.init();
+  const world = new rapier.World({ x: 0, y: 0, z: 0 });
+  try {
+    const wheel = scene.solids.filter(s => ['rim', 'spokeA', 'spokeB', 'spokeC', 'hub', 'grip'].includes(s.id))
+      .map(s => place(s.hulls.map(h => polytope(world, h)), [0, 0, 0, 0, 0, 0, 1]));
+    const roof = scene.breaks.find(g => g.objectId === 'roof')!;
+    const group = track.breaks.find(g => g.objectId === 'roof')!;
+    return roof.pieces.map(piece => {
+      const hulls = piece.hulls.map(h => polytope(world, h));
+      const samples = group.pieces.find(p => p.id === piece.id)!.frames;
+      let maxDepth = 0;
+      for (const [i, pose] of samples.entries()) {
+        if (i && pose.every((v, j) => v === samples[i - 1][j])) continue;
+        const panel = place(hulls, pose);
+        for (const part of wheel) maxDepth = Math.max(maxDepth, depth(panel, part));
+      }
+      return { id: piece.id, maxDepth };
+    });
+  } finally { world.free(); }
 }
