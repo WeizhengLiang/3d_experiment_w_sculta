@@ -56,6 +56,7 @@ async function startCase(page: Page, action: 'Start' | 'Continue', pictures?: Te
   await page.waitForFunction(() => window.__salt?.ready() && window.__salt.state() === 'title');
   await page.evaluate(() => window.__salt!.pauseClock());
   await button(page, action).click();
+  if (action === 'Start') await page.getByRole('button', { name: /^The pump house/ }).click();
   // A cold start fetches the diorama, decodes its meshes and prepares Rapier and the track.
   const storm = page.locator('#state').filter({ hasText: /^storm$/ });
   const outcome = storm.or(page.getByRole('alert')).first();
