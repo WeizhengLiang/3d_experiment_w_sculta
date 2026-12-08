@@ -57,13 +57,11 @@ for (const [width, height] of [[1280, 720], [1920, 1080]]) {
     )).toBe(true);
     await expect(page.getByRole('alert')).toHaveCount(0);
     expect(errors).toEqual([]);
-    // Confirm the live WebGL frame can stand on its own.
-    await scene.evaluate(el => el.style.removeProperty('background'));
-    await expect(page).toHaveScreenshot(`title-${width}x${height}.png`, {
-      // The timestamp in a local build id changes with each build.
-      maxDiffPixelRatio: 0.001,
-    });
-    const visit = await page.evaluate(() => {
+    await page.waitForFunction(() => ['title-heading', 'title-still', 'diorama-frame']
+      .every(name => performance.getEntriesByName(name).length > 0));
+    const visit = await page.evaluate(async () => {
+      // Include any font request started before first paint in the completed transfer entries.
+      await document.fonts.ready;
       const [heading] = performance.getEntriesByName('title-heading');
       const [still] = performance.getEntriesByName('title-still');
       const [diorama] = performance.getEntriesByName('diorama-frame');
@@ -87,6 +85,13 @@ for (const [width, height] of [[1280, 720], [1920, 1080]]) {
     expect(visit.fractures).toBe(false);
     expect(visit.bytes).toBeLessThanOrEqual(megabytes * 1e6);
     expect(visit.ms).toBeLessThanOrEqual(seconds * 1000);
+
+    // Compare the live WebGL frame without the loading still behind it.
+    await scene.evaluate(el => el.style.removeProperty('background'));
+    await expect(page).toHaveScreenshot(`title-${width}x${height}.png`, {
+      // System-font menu labels and the changing build ID use fixed font sizes at both viewports.
+      maxDiffPixels: 2_000,
+    });
   });
 }
 

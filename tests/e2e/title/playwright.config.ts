@@ -12,6 +12,9 @@ export default defineConfig({
   outputDir: './captures',
   snapshotPathTemplate: '{testDir}/proof/{arg}{ext}',
   workers: 1,
+  // Software WebGL can take several seconds to composite each full-resolution capture.
+  timeout: 90_000,
+  expect: { timeout: 30_000 },
   use: { launchOptions, reuseContext: restrictedMac, deviceScaleFactor: 1, screenshot: 'on' },
   webServer: [
     {
