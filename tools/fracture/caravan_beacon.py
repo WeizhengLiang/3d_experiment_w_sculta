@@ -8,6 +8,7 @@ from collections import defaultdict
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+import bmesh
 import bpy
 import numpy as np
 from mathutils import Matrix, Vector
@@ -97,6 +98,9 @@ class Rig:
 
     def split(self, group, name, low, high, direction, fraction=0.5):
         (mesh,) = self.members(group, [name])
+        self.split_mesh(group, mesh, low, high, direction, fraction)
+
+    def split_mesh(self, group, mesh, low, high, direction, fraction):
         normal = Vector(direction).normalized()
         rotation = normal.to_track_quat("Z", "Y").to_matrix().to_4x4()
         mesh.transform(rotation.inverted())
@@ -249,7 +253,11 @@ def cart(temp):
     g = r.group("cart-frame", 121, "snap", "wood")
     r.split(g, "prop", "cart-prop", "cart-bed", (0.6, 0, 1), 0.84)
     r.attach(g, "cart-bed", "bed", "tailgate", "shaftL", "shaftR")
-    return r.finish()
+    groups, solids = r.finish()
+    bearings = next(group for group in groups if group["objectId"] == "cart-bearing")
+    for piece in bearings["pieces"]:
+        piece["shape"] = "axle" if piece["id"] == "cart-axle" else "spoked-wheel"
+    return groups, solids
 
 
 def stall(temp):
@@ -302,6 +310,27 @@ def southwest_cut(r, g, normal):
         r.parts[g, g + "-" + key].append(obj.data)
 
 
+def ladder(rig, group):
+    # The two rails share a source mesh, as do all fourteen rungs. Split each
+    # rail along the grain; the intact rungs stay with the section they span.
+    low, high = "ladder-foot", "ladder-head"
+    for member in ("ladderRails", "rungs"):
+        rails = member == "ladderRails"
+        for mesh in rig.members(group, [member]):
+            for sign in (-1, 1):
+                part = mesh.copy()
+                bm = bmesh.new()
+                bm.from_mesh(part)
+                remove = [v for v in bm.verts if sign * (v.co.x if rails else v.co.z - 2.3) < 0]
+                bmesh.ops.delete(bm, geom=remove, context="VERTS")
+                bm.to_mesh(part)
+                bm.free()
+                if rails:
+                    rig.split_mesh(group, part, low, high, (0.4, 0, 1), 0.48)
+                else:
+                    rig.parts[group, low if sign < 0 else high].append(part)
+
+
 def tower(temp):
     r = Rig("beacon-tower", (0, 0, 0), temp)
     for corner in CORNERS:
@@ -318,14 +347,21 @@ def tower(temp):
     g = r.group("tower-frame", 795, "snap", "wood")
     for corner in CORNERS:
         r.split(g, "leg" + corner, "tower-bent-" + corner, "tower-lantern", (0.65, 0, 1), 0.73)
-    for side in ("South", "West", "East", "North"):
-        brace = "tower-brace-" + side
-        heel = "tower-tie-" + side
-        r.split(g, "brace" + side + "A", heel, brace, (0, 0, 1), 0.60)
-        r.attach(g, heel, "tie" + side, "brace" + side + "B")
-    r.attach(g, "tower-tie-South", "ladderRails", "rungs")
+    # The crossbar and both upper diagonals stay lashed at the X joint.
+    # Each lower diagonal leaves with the post it meets at the footing.
+    for side, a, b in [("South", "SW", "SE"), ("West", "NW", "SW"),
+                       ("East", "SE", "NE"), ("North", "NE", "NW")]:
+        panel = "tower-tie-" + side
+        for diagonal, corner in [("A", a), ("B", b)]:
+            r.split(g, "brace" + side + diagonal, "tower-bent-" + corner, panel, (0, 0, 1), 0.40)
+        r.attach(g, panel, "tie" + side)
+    ladder(r, g)
     r.attach(g, "tower-lantern", "platform", "lampHousing")
-    return r.finish()
+    groups, solids = r.finish()
+    for group in groups:
+        for piece in group["pieces"]:
+            piece["shape"] = "rope" if group["material"] == "cloth" else "open-frame"
+    return groups, solids
 
 
 def build(number, temp):
@@ -343,9 +379,9 @@ def build(number, temp):
         "wind": {
             "seed": "caravan-stop" if number == 2 else "beacon-tower",
             "direction": [-0.97437, 0, 0.22495] if number == 2 else [1, 0, 0],
-            "intensity": 1 if number == 2 else 1.65,
+            "intensity": 1 if number == 2 else 1.8,
             "startFrame": 810 if number == 2 else 805,
-            "endFrame": 1060,
+            "endFrame": 1060 if number == 2 else 1040,
         },
         "solids": solids,
         "breaks": groups,
@@ -353,37 +389,27 @@ def build(number, temp):
     if number == 2:
         # A pre-storm takedown pulls the trestles and then the awning west.
         # Keep the planted stumps fixed. Gravity and contacts place the wreck.
+        scene["contactFrequencyHz"] = 150
         scene["pulls"] = []
         for group in groups:
             for piece in group["pieces"]:
                 canopy = piece["id"] == "stall-canopy"
                 if not canopy and not piece["id"].startswith("stall-tip-"):
                     continue
-                at = piece["pose"][:3]
+                x, y, z = piece["pose"][:3]
+                # Draw the posts above their centres and the awning towards the aisle.
+                at = [x, y if canopy else y + 0.4, z]
                 start = group["breakFrame"] + (6 if canopy else 0)
                 scene["pulls"].append(
                     {
                         "piece": piece["id"],
                         "at": at,
-                        "anchor": [at[0] - 4, 0.08, at[2] + 0.1],
+                        "anchor": [x - 4, 0.08, 2] if canopy else [x - 4, 1.6, z + 0.1],
                         "startFrame": start,
                         "endFrame": start + 70,
-                        "newtons": 450 if canopy else 260,
+                        "newtons": 900 if canopy else 650,
                     }
                 )
-        # The southwest post wedges in its scarf. A short draw on the raised
-        # line frees it before the sand arrives. The applied force works
-        # against the timber joint and its load before gravity drops the post.
-        scene["pulls"].append(
-            {
-                "piece": "stall-tip-SW",
-                "at": [0.67, 1.25, 0.78],
-                "anchor": [-5, 4, 1.05],
-                "startFrame": 360,
-                "endFrame": 380,
-                "newtons": 8000,
-            }
-        )
         scene["models"] = [
             {"id": "caravan-cart", "at": [-2.7, 0, 0], "yaw": 90},
             {"id": "market-stall", "at": [2, 0, 0], "yaw": 0},

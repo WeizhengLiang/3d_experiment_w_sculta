@@ -51,7 +51,7 @@ def support(obj, radii):
             dx = radii[0] * (scale * u - (1 - scale) * 0.26)
             dy = radii[1] * scale * v
             z = origin.z - (normal.x * dx + normal.y * dy) / normal.z
-            points.append((origin.x + dx, origin.y + dy, z + lift + thickness + 0.04))
+            points.append((origin.x + dx, origin.y + dy, z + lift + thickness + 0.012))
     n = len(ring)
     faces = [list(reversed(range(n))), list(range(3 * n, 4 * n))]
     for k in range(3):
@@ -91,7 +91,7 @@ def deposits(root, scene, temp, export):
     objects = []
     for model, target, size in [
         ("caravan-cart", "cart-bed", (0.65, 0.35)),
-        ("market-stall", "stall-canopy", (0.82, 0.42)),
+        ("market-stall", "stall-canopy", (0.65, 0.36)),
     ]:
         bpy.ops.import_scene.gltf(filepath=str(folder / (model + ".glb")))
         obj = bpy.data.objects[target]

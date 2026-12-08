@@ -52,7 +52,7 @@ def render(number):
                 after.append(obj)
     bpy.context.view_layer.update()
     points = corners(before + after)
-    view = Vector((-1, 8, 3.3)).normalized() if number == 3 else Vector((-1, 7, 6)).normalized()
+    view = Vector((-1, 8, 3.3)).normalized() if number == 3 else Vector((1, -6, 9)).normalized()
     camera.rotation_euler = (-view).to_track_quat("-Z", "Y").to_euler()
     rotation = camera.rotation_euler.to_quaternion()
     center, widths = Vector(), []

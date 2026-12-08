@@ -11,6 +11,15 @@ import { impactRecorder, type Trace } from './impacts';
 const dt = 1 / 60;
 const density = { metal: 7.8, clay: 1.8, wood: 0.6, cloth: 1, salt: 2.2 };
 
+type Break = ReturnType<typeof sceneSchema.parse>['breaks'][number];
+
+function bodyDamping(material: Break['material'], shape: Break['pieces'][number]['shape']) {
+  if (material === 'metal' && (shape === 'spoked-wheel' || shape === 'axle')) return [1, 5] as const;
+  if (material === 'wood' && shape === 'open-frame') return [0.3, 1] as const;
+  if (material === 'cloth' && shape === 'rope') return [0.05, 10] as const;
+  return [0.05, 0.5] as const;
+}
+
 export async function record(input: unknown, trace?: Trace): Promise<CollapseTrack> {
   const scene = sceneSchema.parse(input);
   await rapier.init();
@@ -22,7 +31,7 @@ export async function record(input: unknown, trace?: Trace): Promise<CollapseTra
     world.lengthUnit = 5;
     world.integrationParameters.normalizedAllowedLinearError = 0.002;
     world.integrationParameters.normalizedPredictionDistance = 0.1;
-    world.integrationParameters.contact_natural_frequency = 600;
+    world.integrationParameters.contact_natural_frequency = scene.contactFrequencyHz;
     world.integrationParameters.maxCcdSubsteps = 4;
     world.numSolverIterations = 10;
     world.numInternalPgsIterations = 2;
@@ -54,12 +63,13 @@ export async function record(input: unknown, trace?: Trace): Promise<CollapseTra
       const [thin, middle] = [...piece.halfExtents].sort((a, b) => a - b);
       // The broad folded metal panels enclose air. Compact fittings use solid iron density.
       const fill = group.material === 'metal' ? Math.min(1, (2 * thin / middle) ** 2) : 1;
+      const [linear, angular] = bodyDamping(group.material, piece.shape);
       const body = world.createRigidBody(rapier.RigidBodyDesc.fixed().setTranslation(x * cm, y * cm, z * cm)
         .setRotation({ x: qx, y: qy, z: qz, w }).setCcdEnabled(true)
-        .setAngularDamping(0.5).setLinearDamping(0.05));
+        .setAngularDamping(angular).setLinearDamping(linear));
       const handles = colliders(piece).map(desc => world.createCollider(desc.setDensity(0.001 * density[group.material] * fill)
-        .setFriction(group.arrives ? 0.9 : 0.24)
-        .setFrictionCombineRule(group.arrives ? rapier.CoefficientCombineRule.Max : rapier.CoefficientCombineRule.Average)
+        .setFriction(group.material === 'salt' ? 0.9 : 0.24)
+        .setFrictionCombineRule(group.material === 'salt' ? rapier.CoefficientCombineRule.Max : rapier.CoefficientCombineRule.Average)
         .setActiveEvents(rapier.ActiveEvents.COLLISION_EVENTS), body).handle);
       const drag = group.material === 'clay' ? 3.6 : group.material === 'wood' ? 0.85 : 0.65;
       return { body, handles, quiet: 0, release: group.breakFrame, anchored: piece.anchored,
@@ -136,21 +146,6 @@ export async function record(input: unknown, trace?: Trace): Promise<CollapseTra
       }
       // Grains aloft during the storm have no bearing surface in the tent or cart.
       for (const index of arrivals.get(frame) ?? []) {
-        if (scene.breaks[index].material === 'salt') {
-          // Settled sand resists sliding and rolling at the floor. Damp only
-          // grounded pieces, with a 0.1 s decay time for residual motion.
-          for (const { body, handles } of bodies) {
-            if (!body.isDynamic()) continue;
-            let grounded = false;
-            for (const handle of handles) world.narrowPhase.contactPairsWith(handle, other => {
-              if (other === ground.handle) grounded = true;
-            });
-            if (grounded) {
-              body.setAngularDamping(10);
-              body.setLinearDamping(10);
-            }
-          }
-        }
         for (const entry of createBodies(index)) {
           bodies.push(entry);
           for (const handle of entry.handles) byHandle.set(handle, entry);

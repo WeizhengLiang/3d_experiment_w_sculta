@@ -5,48 +5,59 @@ Both tracks contain 1,800 world-space samples at 60 Hz. The test starts the reco
 | Case | Before release | Final frame | Recorded pieces | Intact diorama triangles | Shard triangles | Combined |
 | --- | --- | --- | ---: | ---: | ---: | ---: |
 | 2 · Caravan stop | [Before](case2-before.webp) | [After](case2-after.webp) | 19 | 36,640 | 6,934 | 43,574 |
-| 3 · Beacon tower | [Before](case3-before.webp) | [After](case3-after.webp) | 21 | 32,296 | 8,708 | 41,004 |
+| 3 · Beacon tower | [Before](case3-before.webp) | [After](case3-after.webp) | 19 | 32,296 | 9,474 | 41,770 |
 
-The caravan has five cart pieces (3,688 triangles), twelve stall pieces (2,934) and two sand deposits (312). The stall count includes four planted post remnants. The intact totals include the standing scenery and villagers at the published placement counts. The limits are 400 recorded pieces and 150,000 triangles per diorama. [Scene inventory](../README.md#triangle-totals) · [Budgets](../../docs/bar.md#budgets)
+The caravan has five cart pieces (3,688 triangles), twelve stall pieces (2,934) and two sand deposits (312). The stall count includes four planted post remnants. The tower has eight guy-rope pieces, four braced posts, four cross-tie assemblies, two ladder sections, and the lantern and platform. The intact totals include the standing scenery and villagers at the published placement counts. The limits are 400 recorded pieces and 150,000 triangles per diorama. [Scene inventory](../README.md#triangle-totals) · [Budgets](../../docs/bar.md#budgets)
 
 ## Case 2 · Sand over the wreck
 
-The two axle journals separate at frame 120, the cart prop snaps at 121 and the stall framing releases at 135. The bake models the pre-storm takedown with tension on the stall supports and awning. A second pull frees the wedged southwest post at frames 360–380. Gravity and contact determine the landings. The empty bed settles by frame 394 and the canopy by 480, measured to within 2 mm and 0.005 radians of their pre-peak poses. The storm peaks at 810.
+The axle journals separate at frame 120 and the cart prop snaps at 121. The stall frame and lintel release at 135. Each takedown load rises and falls in a half sine. Frame intervals include the start and exclude the end.
 
-At frame 1,260 the windrows drop onto the exposed planks and canvas. Rays through the held sand measure the rendered surface of the wreck below it. All nineteen pieces hold their final pose from frame 1,343. Both deposits are visible from the same camera. [Layer render](case2-after.webp)
+| Attachment | Frames at 60 Hz | Peak force | Direction |
+| --- | ---: | ---: | --- |
+| Four stall posts, 0.40 m above each piece centre | 135–205 | 650 N each | Towards a point 4 m west, 0.10 m forward and 1.60 m above grade |
+| Canopy centre | 141–211 | 900 N | West towards the aisle at Y = 0.08 m, Z = 2 m |
+
+Gravity and contact place the cart bed and canopy. They settle within 2 mm and 0.005 radians of their pre-peak poses by frames 311 and 344 respectively. The storm peaks at frame 810. At frame 1,260 two windrows drop from 12 mm above the exposed surfaces. Final-frame rays find a visible sand layer on both structures. All nineteen pieces hold from frame 1,298. [Layer render](case2-after.webp)
 
 | Evidence | Final centre (X, Y, Z), metres |
 | --- | --- |
-| Empty cart bed, west side | −1.837, 0.429, 0.578 |
-| Sand on the bed | −2.527, 0.451, 0.133 |
-| Fallen canopy, stall side | 1.099, 0.595, −0.885 |
-| Sand on the canopy | 1.152, 0.338, −1.377 |
+| Empty cart bed, west side | −2.286, 0.440, −0.714 |
+| Sand on the bed | −2.992, 0.465, −0.190 |
+| Fallen canopy, stall side | 1.179, 0.890, 0.728 |
+| Sand on the canopy | 1.030, 0.662, 1.205 |
 
 ## Case 3 · Rope cut at the southwest stake
 
-At frame 760 the southwest guy separates on a single Sculta plane, 18% of the way from the stake to the tower. The timber frame begins to fail at 795. The surviving northeast guy loads the platform until the three remaining guys snap at 821. All 21 tower pieces hold their final poses from frame 1,379. The two cut faces are coplanar with opposite normals at release. Both cut faces are visible from the northwest in a ray test that includes every fallen shard and the footings. The close-up shows the southwest cut on the left and the southeast Blender snap on the right. [Rope faces](case3-rope-faces.webp)
+At frame 760 the southwest guy separates on a Sculta plane, 18% of the distance from stake to platform. At frame 795 the timber frame fractures. The two diagonals and crossbar stay lashed at each X joint, and both ladder rails snap between rungs. The surviving northeast guy pulls the platform towards its stake from frame 795 through 820 with a half-sine load peaking at 4,500 N. At 821 the three remaining guys snap and that tension ends. The eastward gust acts from frame 805 through 1,039. All nineteen pieces hold their final poses from frame 1,366.
+
+The two southwest cut faces start coplanar with opposite normals. Final-frame rays from the northwest reach both directly. The close-up shows the flat southwest cut on the left and the southeast Blender snap on the right. [Rope faces](case3-rope-faces.webp)
 
 | Evidence | Final centre (X, Y, Z), metres |
 | --- | --- |
-| Cut tail at southwest stake | −2.177, 0.030, 2.193 |
-| Long cut end in the southwest approach | −0.086, 0.057, 1.502 |
-| Lantern and platform east of the footings | 5.991, 1.190, −1.404 |
+| Cut tail at southwest stake | −2.200, 0.030, 2.191 |
+| Long cut end in the southwest approach | −0.109, 0.157, 1.619 |
+| Lantern and platform east of the footings | 6.932, 1.223, 0.139 |
 
 ## Contact checks and hashes
 
-The audit uses the cooked Rapier convex hulls at each release, including the sand arrival. Floor measurements use the rendered vertices at the final pose. Signed drift is the displacement projected onto the unit wind direction. The case 1 threshold treats travel up to 0.10 m upwind as contact movement.
+The audit measures the rendered vertices against the floor and every cooked hull against other pieces and fixed solids at each frame. Structural and planted pieces are present from frame zero. The salt deposits enter on frame 1,260. Linear and angular damping stay constant for each body. The iron wheels and axle use 1 and 5, open timber frames use 0.3 and 1, waxed rope uses 0.05 and 10, and other pieces use 0.05 and 0.5.
 
-| Measurement | Caravan stop | Beacon tower |
-| --- | ---: | ---: |
-| Convex cells on recorded pieces | 678 | 1,138 |
-| Deepest release contact (2 mm limit) | 0.476 mm | 0.235 mm |
-| Deepest final contact | 0.626 mm | 0.198 mm |
-| Lowest final vertex below floor | <0.001 mm | 0.198 mm |
-| Minimum signed drift | −0.072 m | +0.126 m |
+| Whole-film maximum | Caravan stop | Beacon tower | Limit |
+| --- | ---: | ---: | ---: |
+| Mesh below floor | 1.325 mm | 1.667 mm | 10 mm |
+| Hull overlap | 3.801 mm | 3.684 mm | 10 mm |
+| Consecutive frames over 5 mm, floor / hull | 0 / 0 | 0 / 0 | 3 / 3 |
+| Ground spin | 8.223 rad/s | 17.631 rad/s | 20 rad/s |
+| Spin anywhere | 9.424 rad/s | 19.896 rad/s | 30 rad/s |
+| Slide within 15° | 0.474 m | 0.450 m | 0.5 m |
+| Alternating poses / unsettled pieces | 0 / 0 | 0 / 0 | 0 / 0 |
+
+The lowest recorded impact speeds were 0.313 m/s for the caravan and 0.303 m/s for the tower, above the 0.3 m/s recording threshold. The deepest hull contacts at release measured 0.905 mm and 1.006 mm respectively. At rest they measured 0.905 mm and 0.062 mm.
 
 | Shipped track | SHA-256 of each bake |
 | --- | --- |
-| [case2.json](../../public/assets/tracks/case2.json) | `072ca19c403717ecfb84cfd64d883a6e873f4252905c70e0c460db9100a9dc94` |
-| [case3.json](../../public/assets/tracks/case3.json) | `c41a4e5f9bff58a1e663a7a39db84b8eeed32008a02b1d13e310c05780d86cb2` |
+| [case2.json](../../public/assets/tracks/case2.json) | `44753fbf016a1d87825674048a76133edc836123df66c0b36480704eda138120` |
+| [case3.json](../../public/assets/tracks/case3.json) | `f4b2779ab999afaabecc6eae8de986d047425823011b87af8dbc8ce6eea52cc2` |
 
-The renders show the authored breakables, their fixed supports and the recorded debris. Case 2 and 3 still need diorama manifests. Their bake inputs specify the rig placements and wind. The current case flow starts track playback at peak, so showing the early takedown and the first rope cut in motion requires playback from the storm’s opening frame. [Rebuild commands](../../tools/fracture/README.md#caravan-stop-and-beacon-tower) · [Case flow](../../src/case/flow.ts) · [Clue and geometry tests](../../tests/unit/fracture/caravan-beacon.test.ts)
+The settled tower meshes span X = −2.475 to 8.476 m and Z = −2.570 to 2.468 m. The beacon diorama manifest is pending in #25. The board-fit test reads its actual playable salt bounds as soon as the manifest is present. [Whole-film tests](../../tests/unit/fracture/film-caravan-beacon.test.ts) · [Clue and geometry tests](../../tests/unit/fracture/caravan-beacon.test.ts) · [Rebuild commands](../../tools/fracture/README.md#caravan-stop-and-beacon-tower)

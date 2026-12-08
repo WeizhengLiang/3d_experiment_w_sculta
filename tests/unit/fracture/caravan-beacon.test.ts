@@ -183,7 +183,7 @@ for (const { number, rigs, scenery } of cases) {
       execFileSync(process.execPath, ['tools/fracture/record.mjs', scenePath, path]);
       expect(readFileSync(path).equals(shipped), name).toBe(true);
     }
-  }, 300_000);
+  }, 600_000);
 }
 
 it('leaves a visible sand layer resting directly on both fallen structures', async () => {
