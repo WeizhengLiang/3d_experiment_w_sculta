@@ -23,6 +23,21 @@ function sheet(width, height) {
   };
 }
 
+if (process.argv[3] === 'faces') {
+  const faces = sheet(1180, 932);
+  faces.label(20, 46, 'Case 1   /   Break faces at release', 31, true);
+  faces.label(20, 98, 'Before', 23);
+  faces.label(610, 98, 'After', 23);
+  for (const [index, [kind, title]] of [['snap', 'Snapped timber   ·   mainBeam-01'], ['cut', 'Cut ridge   ·   roof-02']].entries()) {
+    const top = 144 + index * 400;
+    faces.label(20, top - 6, title, 18, true);
+    faces.tile('before-' + kind, 20, top);
+    faces.tile('after-' + kind, 610, top);
+  }
+  await faces.save('break-faces.webp');
+  process.exit(0);
+}
+
 const house = sheet(2028, 750);
 house.label(26, 52, 'Case 1   /   Pump house', 34, true);
 house.label(26, 106, 'Before the east bolt plate gives way', 23);
