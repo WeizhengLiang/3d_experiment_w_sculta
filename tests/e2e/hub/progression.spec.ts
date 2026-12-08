@@ -11,11 +11,17 @@ async function captureHub(page: Page, info: TestInfo, name: string) {
   await info.attach(name, { path, contentType: 'image/png' });
 }
 
-test('Start lets the player choose a case at the salt works', async ({ page }) => {
+async function openTitle(page: Page) {
+  await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
   await page.goto('/?tier=webgl2');
+  await page.waitForFunction(() => window.__salt?.ready() && window.__salt.state() === 'title');
+  await page.evaluate(() => window.__salt!.pauseClock());
+}
+
+test('Start opens the salt works, where solving case 1 unlocks case 2', async ({ page }, info) => {
+  await openTitle(page);
   await page.getByRole('button', { name: 'Start', exact: true }).click();
-  await expect(page.getByRole('button', { name: /The pump house.*Open/i })).toBeVisible();
-  await expect(page.locator('#state')).toHaveText('hub');
+  await solveCaseFromHub(page, info);
 });
 
 test('hub fixture: solving the pump house changes the works and opens the caravan stop', async ({ page }, info) => {
@@ -23,18 +29,18 @@ test('hub fixture: solving the pump house changes the works and opens the carava
     contentType: 'text/javascript',
     body: 'export { default } from "/tests/e2e/hub/hub-fixture.tsx";',
   }));
-  await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
-  await page.goto('/?tier=webgl2');
-  await page.waitForFunction(() => window.__salt?.ready() && window.__salt.state() === 'title');
-  await page.evaluate(() => {
-    window.__salt!.pauseClock();
-    window.__salt!.goto('hub');
-  });
+  await openTitle(page);
+  await page.evaluate(() => window.__salt!.goto('hub'));
+  await solveCaseFromHub(page, info);
+});
 
+async function solveCaseFromHub(page: Page, info: TestInfo) {
   const button = (name: string | RegExp) => page.getByRole('button', { name });
   const pump = button(/The pump house.*Open/i);
   const caravan = button(/The caravan stop.*Locked/i);
   const beacon = button(/The beacon tower.*Locked/i);
+  await expect(pump).toBeVisible();
+  await expect(page.locator('#state')).toHaveText('hub');
   await expect(pump).toBeEnabled();
   await page.keyboard.press('Tab');
   await expect(pump).toBeFocused();
@@ -49,6 +55,7 @@ test('hub fixture: solving the pump house changes the works and opens the carava
   await page.keyboard.press('Shift+Tab');
   await expect(pump).toBeFocused();
   await captureHub(page, info, 'hub-before');
+  expect(await page.evaluate(() => window.__salt!.events.filter(e => e.type === 'case:start'))).toHaveLength(0);
   await page.keyboard.press('Enter');
   await expect(page.locator('#state')).toHaveText('storm', { timeout: 90_000 });
 
@@ -96,4 +103,4 @@ test('hub fixture: solving the pump house changes the works and opens the carava
     release();
   }
   await captureHub(page, info, 'hub-after');
-});
+}
