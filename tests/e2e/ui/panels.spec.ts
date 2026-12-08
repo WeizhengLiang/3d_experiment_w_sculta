@@ -173,7 +173,8 @@ test('dialogue reveals text over time and reduced motion shows it immediately', 
   await startPumpHouse(page, false);
   await expect(button(page, 'Talk to Mara')).toBeVisible();
   await page.clock.install({ time: new Date('2026-01-01T12:00:00Z') });
-  await page.clock.pauseAt(new Date('2026-01-01T12:00:01Z'));
+  // A slow runner can pass more than a second between these calls; pause relative to the page's clock.
+  await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now()) + 1000));
   await button(page, 'Talk to Mara').click();
   await page.clock.runFor(240);
   const animated = page.locator('.salt-line [aria-hidden="true"]');
