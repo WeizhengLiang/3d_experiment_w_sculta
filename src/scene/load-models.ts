@@ -1,16 +1,39 @@
 import {
-  Group, MathUtils, Mesh, SkinnedMesh, Texture, type BufferGeometry, type Material, type Object3D, type Skeleton,
+  Color, Group, LoaderUtils, MathUtils, Mesh, SkinnedMesh, Texture, type BufferGeometry, type Material, type Object3D, type Skeleton,
 } from 'three/webgpu';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import type { Diorama, LookService } from '../core/system';
 import { materialKind } from './manifest';
+import { discardPieceFile, pieceFile } from './piece-file';
 
-export async function loadModels(manifest: Diorama, materialFor: LookService['material']) {
+type LoadGLB = (loader: GLTFLoader, url: string) => Promise<GLTF>;
+
+export const loadPieceGLB: LoadGLB = async (loader, path) => {
+  const url = new URL(path, document.baseURI).href;
+  const file = pieceFile(url, async () => {
+    const response = await fetch(url);
+    if (!response.ok) throw new Error(`Loading ${url} failed: HTTP ${response.status}`);
+    return response.blob();
+  });
+  try {
+    const bytes = await (await file).arrayBuffer();
+    return await loader.parseAsync(bytes, LoaderUtils.extractUrlBase(url));
+  } catch (error) {
+    discardPieceFile(url, file);
+    throw error;
+  }
+};
+
+export async function loadModels(
+  manifest: Diorama, materialFor: LookService['material'],
+  loadPieces: LoadGLB = (loader, url) => loader.loadAsync(url),
+) {
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   const root = new Group();
   root.name = manifest.id;
   const objects = new Map<string, Group>();
+  const modelIds = new Set(manifest.models.map(model => model.id));
   const shards = new Map<string, Object3D>();
   const geometry = new Set<BufferGeometry>();
   const skeletons = new Set<Skeleton>();
@@ -24,7 +47,7 @@ export async function loadModels(manifest: Diorama, materialFor: LookService['ma
   }
 
   async function load(url: string, model: Diorama['models'][number], pieces: boolean) {
-    const { scene } = await loader.loadAsync(url);
+    const { scene } = await (pieces ? loadPieces(loader, url) : loader.loadAsync(url));
     scene.traverse(node => {
       if (node instanceof SkinnedMesh) skeletons.add(node.skeleton);
       if (!(node instanceof Mesh)) return;
@@ -33,9 +56,11 @@ export async function loadModels(manifest: Diorama, materialFor: LookService['ma
     });
     const outer = materialFor(model.material);
     function replace(source: Material) {
-      return pieces && source.userData.inner === true
-        ? materialFor(materialKind.parse(source.userData.kind), { inner: true })
-        : outer;
+      if (!pieces || source.userData.inner !== true) return outer;
+      const kind = materialKind.parse(source.userData.kind);
+      return 'color' in source && source.color instanceof Color
+        ? materialFor(kind, { inner: 'baked', color: source.color })
+        : materialFor(kind, { inner: true });
     }
     scene.traverse(node => {
       if (!(node instanceof Mesh)) return;
@@ -43,7 +68,11 @@ export async function loadModels(manifest: Diorama, materialFor: LookService['ma
       node.castShadow = node.receiveShadow = true;
     });
     if (pieces) {
+      for (const id of Object.keys(model.breakable?.clickablePieces ?? {})) {
+        if (!scene.children.some(shard => shard.name === id)) throw new Error(`Missing clickable piece ${id} in ${url}`);
+      }
       for (const shard of scene.children) {
+        if (modelIds.has(shard.name)) throw new Error('Shard id conflicts with model id: ' + shard.name);
         if (shards.has(shard.name)) throw new Error('Duplicate shard id: ' + shard.name);
         shards.set(shard.name, shard);
       }

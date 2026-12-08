@@ -94,7 +94,7 @@ export function makeMaterial(kind: MaterialKind, opts: Parameters<LookService['m
   const color = opts.color ?? palette[kind];
   if (kind === 'clay') {
     const material = new ClayMaterial({ color });
-    if (opts.inner) material.color.multiplyScalar(0.52);
+    if (opts.inner === true) material.color.multiplyScalar(0.52);
     const surface = claySurface();
     material.colorNode = materialColor.mul(surface.tint);
     material.normalNode = surface.normal;

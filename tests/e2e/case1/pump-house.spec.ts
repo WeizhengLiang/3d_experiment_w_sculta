@@ -1,6 +1,5 @@
-import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
-import { expect, test, type Page, type TestInfo } from '@playwright/test';
+import { existsSync, readFileSync } from 'node:fs';
+import { expect, test, type Page, type Request, type TestInfo } from '@playwright/test';
 import { z } from 'zod';
 import rawCase from '../../../content/cases/case1.json' with { type: 'json' };
 import rawScene from '../../../content/dioramas/pump-house.json' with { type: 'json' };
@@ -10,9 +9,15 @@ import { solveCase } from '../../../src/case/solver';
 import { freshSave } from '../../../src/core/save';
 import { collapseTrackSchema } from '../../../src/physics/track';
 import { dioramaSchema } from '../../../src/scene/manifest';
+import { materials, observeView, projectedPiece } from './scene-probe';
 
 const data = authoredCaseSchema.parse(rawCase);
 const text = z.record(z.string(), z.string().min(1)).parse(rawStrings);
+const names: Record<string, string> = {
+  'mainBeam-01': 'Broken beam end', 'mainBeam-02': 'Beam section', 'boltPlate-01': 'Iron plate',
+  'boltPlate-02': 'Plate fragment', 'keeperBolt-03': 'Bolt fragment',
+  ...Object.fromEntries(data.characters.map(actor => [actor.id, text[actor.nameId]])),
+};
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 
 test('five recorded clues give one fair answer', () => {
@@ -35,11 +40,14 @@ test('five recorded clues give one fair answer', () => {
   expect(scene.models.find(model => model.id === 'pump-house')).toMatchObject({
     at: [0, 0, 0], rotDeg: [0, 0, 0], breakable: { piecesUrl: './assets/pieces/pump-house.glb' },
   });
-  const clueModels = data.clues.map(clue => scene.models.find(model => model.id === clue.objectId));
-  const fromShards = execFileSync(process.execPath, ['content/dioramas/build-pump-clues.mjs'], { encoding: 'utf8' });
-  expect(clueModels, 'Clue models must match the shipped fracture mesh').toEqual(JSON.parse(fromShards));
+  const pieces = scene.models.find(model => model.breakable)?.breakable?.clickablePieces;
+  expect(Object.keys(pieces ?? {}).sort()).toEqual(data.clues.map(clue => clue.objectId).sort());
+  expect(scene.models.some(model => model.url.startsWith('data:'))).toBe(false);
+  expect(existsSync('content/dioramas/build-pump-clues.mjs')).toBe(false);
   for (const actor of data.characters) {
-    expect(scene.models.find(model => model.id === actor.id)).toMatchObject({ url: actor.figure.modelUrl, clickable: true });
+    expect(scene.models.find(model => model.id === actor.id)).toMatchObject({
+      url: actor.figure.modelUrl, clickable: true, nameId: actor.nameId,
+    });
   }
   console.info(`solveCase(${data.id}) = ${JSON.stringify(diagnostics)}; unique cause = ${data.answer.causeId}`);
 });
@@ -50,13 +58,17 @@ async function capture(page: Page, info: TestInfo, name: string) {
   await info.attach(name, { path, contentType: 'image/png' });
 }
 
-async function startCase(page: Page, action: 'Start' | 'Continue', pictures?: TestInfo) {
+async function openStorm(page: Page, action: 'Start' | 'Continue', hubPreload?: Promise<Request>) {
+  await observeView(page);
   await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
   await page.goto('/?tier=webgl2');
   await page.waitForFunction(() => window.__salt?.ready() && window.__salt.state() === 'title');
   await page.evaluate(() => window.__salt!.pauseClock());
   await button(page, action).click();
-  if (action === 'Start') await page.getByRole('button', { name: /^The pump house/ }).click();
+  if (action === 'Start') {
+    await hubPreload;
+    await page.getByRole('button', { name: /^The pump house/ }).click();
+  }
   // A cold start fetches the diorama, decodes its meshes and prepares Rapier and the track.
   const storm = page.locator('#state').filter({ hasText: /^storm$/ });
   const outcome = storm.or(page.getByRole('alert')).first();
@@ -65,6 +77,10 @@ async function startCase(page: Page, action: 'Start' | 'Continue', pictures?: Te
   // The game clock is paused, but the browser still draws the diorama on every animation frame.
   // Once assets are ready, let only explicit game steps redraw it during the investigation.
   await page.clock.pauseAt(new Date('2026-01-01T01:00:00Z'));
+}
+
+async function startCase(page: Page, action: 'Start' | 'Continue', pictures?: TestInfo) {
+  await openStorm(page, action);
   await page.evaluate(() => window.__salt!.step(850));
   expect(await page.evaluate(() => window.__salt!.events.filter(e => e.type === 'break').map(e => e.payload.objectId)))
     .toEqual(expect.arrayContaining(['keeperBolt', 'boltPlate', 'mainBeam']));
@@ -78,22 +94,22 @@ async function startCase(page: Page, action: 'Start' | 'Continue', pictures?: Te
 
 async function examineWithPointer(page: Page) {
   const canvas = page.locator('#scene');
-  async function examine(id: string, x: number, y: number) {
-    await canvas.click({ position: { x, y } });
+  const live = page.locator('#scene + [aria-live]');
+  for (const clue of data.clues) {
+    const centre = await projectedPiece(page, clue.objectId);
+    // The plate can cover the bolt's centre. Approach its projection from each side.
+    const offsets = [[0, 0], ...[8, 16, 24].flatMap(r => [[0, -r], [r, 0], [0, r], [-r, 0]])];
+    for (const [dx, dy] of offsets) {
+      const position = { x: centre.x + dx, y: centre.y + dy };
+      await canvas.hover({ position });
+      if (await live.textContent() === names[clue.objectId]) {
+        await canvas.click({ position });
+        break;
+      }
+    }
     const found = await page.evaluate(() => window.__salt!.events.filter(e => e.type === 'clue:found').at(-1));
-    expect(found?.payload.clueId, `Click at (${x}, ${y})`).toBe(id);
+    expect(found?.payload.clueId, 'Pointer on ' + clue.objectId).toBe(clue.id);
   }
-  await examine('beam-drift', 568, 420);
-  await examine('splinters', 698, 401);
-  await examine('salt-line', 732, 538);
-  await examine('plate-seat', 712, 563);
-  // The debris hides the bolt in the opening view. Look along the apron from the east.
-  await page.mouse.move(630, 230);
-  await page.mouse.down();
-  await page.mouse.move(480, 146.67, { steps: 4 });
-  await page.mouse.up();
-  await page.evaluate(() => window.__salt!.step(120));
-  await examine('bolt-core', 520, 480);
 }
 
 async function examineWithKeyboard(page: Page) {
@@ -177,4 +193,127 @@ test('a returning player with all five clues can hear both witnesses, retry and 
   await startCase(page, 'Continue');
   await finishCase(page, true);
   await capture(page, info, 'result-from-saved-notebook');
+});
+
+test('the storm exposes only drawn objects to Tab and loads the fracture GLB once', async ({ page }) => {
+  const isPiecesGLB = (request: Request) => new URL(request.url()).pathname.endsWith('/assets/pieces/pump-house.glb');
+  const requests: string[] = [];
+  page.on('request', request => {
+    if (isPiecesGLB(request)) requests.push(request.url());
+  });
+  // Finish the hub download before opening the case to exercise reuse across both screens.
+  const hubPreload = page.waitForEvent('requestfinished', isPiecesGLB);
+  await openStorm(page, 'Start', hubPreload);
+  const canvas = page.locator('#scene');
+  const live = page.locator('#scene + [aria-live]');
+  async function tabNames() {
+    // Start each forward sweep from the canvas with no previous toolbar control.
+    await canvas.evaluate(el => {
+      if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+      el.focus();
+    });
+    await expect(canvas).toBeFocused();
+    const spoken: string[] = [];
+    while (await canvas.evaluate(el => el === document.activeElement)) {
+      spoken.push(await live.innerText());
+      expect(spoken.length).toBeLessThan(10);
+      await page.keyboard.press('Tab');
+    }
+    return spoken.sort();
+  }
+  const witnesses = data.characters.map(actor => text[actor.nameId]);
+  await page.evaluate(() => window.__salt!.step(819));
+  expect.soft(await tabNames()).toEqual([...witnesses].sort());
+  await page.evaluate(() => window.__salt!.step(1));
+  expect.soft(await tabNames()).toEqual([...witnesses, 'Bolt fragment', 'Iron plate', 'Plate fragment'].sort());
+  await page.evaluate(() => window.__salt!.step(23));
+  expect.soft(await tabNames()).toEqual(Object.values(names).sort());
+  expect(requests).toHaveLength(1);
+});
+
+test('the plate and bolt keep their materials beside their siblings at frame 820', async ({ page }, info) => {
+  await openStorm(page, 'Start');
+  await page.evaluate(() => window.__salt!.step(819));
+  const intact = await materials(page, ['boltPlate', 'keeperBolt']);
+  await page.evaluate(() => window.__salt!.step(1));
+  for (const [member, ids] of Object.entries({
+    boltPlate: ['boltPlate-01', 'boltPlate-02'],
+    keeperBolt: ['keeperBolt-01', 'keeperBolt-02', 'keeperBolt-03'],
+  })) {
+    expect(intact[member]).toHaveLength(1);
+    const palettes = await materials(page, ids);
+    for (const id of ids) {
+      expect(palettes[id], id).toContainEqual(intact[member][0]);
+      expect(palettes[id].some(face => face.luminance < intact[member][0].luminance), id).toBe(true);
+      expect(palettes[id], id).toEqual(palettes[ids[0]]);
+    }
+  }
+
+  const centre = await projectedPiece(page, 'boltPlate-02');
+  await page.evaluate(({ x, y }) => {
+    const { camera } = window.pumpView;
+    const canvas = document.querySelector('canvas')!;
+    // Render a close crop of the paused frame at full resolution.
+    camera.setViewOffset(canvas.clientWidth, canvas.clientHeight, x - 48, y - 27, 96, 54);
+    window.__salt!.step(0);
+  }, centre);
+  await capture(page, info, 'fasteners-break-820');
+  await page.evaluate(() => {
+    // Freeze the same frame and expose the joint underneath its two impact dust bursts.
+    for (const burst of window.pumpView.scene.getObjectsByProperty('name', 'Impact dust')) burst.visible = false;
+    window.__salt!.step(0);
+  });
+  await capture(page, info, 'fasteners-break-820-materials');
+});
+
+test('the beam keeps its exterior at frame 843 and both clues match the third shard', async ({ page }, info) => {
+  await openStorm(page, 'Start');
+  await page.evaluate(() => window.__salt!.step(842));
+  const intact = (await materials(page, ['mainBeam'])).mainBeam;
+  expect(intact).toHaveLength(1);
+  await page.evaluate(() => window.__salt!.step(1));
+  await capture(page, info, 'beam-break-843');
+  const ids = ['mainBeam-01', 'mainBeam-02', 'mainBeam-03'];
+  const palettes = await materials(page, ids);
+  for (const id of ids) {
+    const palette = palettes[id];
+    expect.soft(palette, id).toContainEqual(intact[0]);
+    expect.soft(palette.some(face => face.luminance < intact[0].luminance), id).toBe(true);
+  }
+  expect.soft(palettes['mainBeam-01']).toEqual(palettes['mainBeam-03']);
+  expect.soft(palettes['mainBeam-02']).toEqual(palettes['mainBeam-03']);
+});
+
+test('default investigation pointer targets and spoken names on a four-pixel grid', async ({ page }, info) => {
+  await startCase(page, 'Start');
+  const table = await page.evaluate(ids => {
+    const canvas = document.querySelector('canvas')!;
+    const live = document.querySelector('#scene + [aria-live]')!;
+    const rows = Object.fromEntries(ids.map(id => [id, { area: 0, name: '' }]));
+    const events = window.__salt!.events;
+    for (let y = 0; y < canvas.clientHeight; y += 4) {
+      for (let x = 0; x < canvas.clientWidth; x += 4) {
+        if (document.elementFromPoint(x, y) !== canvas) continue;
+        canvas.dispatchEvent(new PointerEvent('pointermove', { clientX: x, clientY: y, isPrimary: true }));
+        const id = events.filter(e => e.type === 'pick:hover').at(-1)?.payload.objectId;
+        if (!id) continue;
+        rows[id].area += 16;
+        rows[id].name = live.textContent ?? '';
+      }
+    }
+    return rows;
+  }, Object.keys(names));
+  console.info(JSON.stringify(table));
+  await info.attach('Hover areas and live region', { body: JSON.stringify(table, null, 2), contentType: 'application/json' });
+  for (const [id, row] of Object.entries(table)) {
+    expect.soft(row.name, id).toBe(names[id]);
+    expect.soft(row.area, id).toBeGreaterThanOrEqual(900);
+  }
+});
+
+test('projected pointer picks follow a resized investigation view', async ({ page }) => {
+  await startCase(page, 'Start');
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await page.evaluate(() => window.__salt!.step(0));
+  await examineWithPointer(page);
 });

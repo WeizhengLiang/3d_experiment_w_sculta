@@ -113,11 +113,33 @@ exactly one cause is supported and not ruled out by the clues. A unit test runs 
 Diorama = {
   id, sizeM: [width, depth],
   models: { id, url, at: Vec3, rotDeg: Vec3, material: "clay" | "wood" | "metal" | "salt" | "cloth",
-            breakable?: { piecesUrl, kind: "snap" | "cut" }, clickable?: boolean }[],
+            clickable?: boolean, nameId?: string, // required when clickable is true
+            breakable?: { piecesUrl, kind: "snap" | "cut", clickablePieces?: Record<pieceId, nameId> } }[],
   camera: { target: Vec3, distance, pitchDeg, yawDeg, orbitLimitDeg, zoom: [min, max] },
   light: "calm" | "storm" | "dusk",
 }
 ```
+
+A clickable model declares `"clickable": true` and a `nameId` from
+`content/strings/en.json`. Use the character’s name for a villager and an object
+description the player could give before examining a clue.
+
+A breakable can declare a `clickablePieces` map inside `breakable`. Each key is
+the name of a direct child of the pieces GLB and each value is a catalog name ID.
+
+```json
+{
+  "piecesUrl": "./assets/pieces/pump-house.glb",
+  "kind": "snap",
+  "clickablePieces": { "mainBeam-01": "pump.object.beamEnd" }
+}
+```
+
+Model and shard IDs share a namespace. The loader resolves each piece ID against
+its own GLB. Replay attaches that same object at its break tick. Calling
+`picking.setClickable()` registers all declared targets. An explicit ID list
+enables a subset, and an empty list clears the targets. Hover, Tab and selection
+use the visible meshes attached to the current scene and inside the camera view.
 
 ### Collapse track (`public/assets/tracks/*.json`)
 
@@ -168,13 +190,13 @@ type Services = {
 interface WindField { direction: Vec3; intensity: number; sample(p: Vec3, out?: Vec3): Vec3 }            // [Storm]
 interface DioramaService { load(id: string): Promise<Diorama>; object(id: string): Object3D | undefined;
                            current(): Diorama | null }                                                    // [Scene]
-interface PickingService { setClickable(ids: string[]): void; focus(id: string | null): void }           // [Input]
+interface PickingService { setClickable(ids?: string[]): void; focus(id: string | null): void }           // [Input]
 interface CaseRuntime { start(caseId: string): Promise<void>; view(): CaseView; findClue(clueId: string): void;
                         hear(statementId: string): void; submit(causeId: string, links: Link[]): DeductionResult } // [Case logic]
 interface CollapseService { prepare(dioramaId: string): Promise<void>; play(): Promise<void>; skip(): void } // [Physics]
 interface LookService { setLight(preset: "calm" | "storm" | "dusk", blendS?: number): void;
                         setFocus(target: Vec3): void;
-                        material(kind: MaterialKind, opts?: { color?: string; inner?: boolean }): Material } // [Look]
+                        material(kind: MaterialKind, opts?: { color?: string; inner?: boolean } | { inner: "baked"; color: Color }): Material } // [Look]
 type MaterialKind = "clay" | "wood" | "metal" | "salt" | "cloth";
 interface AudioService { unlock(): Promise<void>; setStormIntensity(x: number): void;
                          ui(sound: "hover" | "select" | "back" | "note"): void;
