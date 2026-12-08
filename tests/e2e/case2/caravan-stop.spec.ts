@@ -67,32 +67,46 @@ async function capture(page: Page, info: TestInfo, name: string) {
 async function watchFall(page: Page, info: TestInfo) {
   const heights = (ids: string[]) => page.evaluate(ids => window.drawnHeights(ids), ids);
   const pieces = ['cart-bed', 'stall-canopy', 'stall-lintel-west'];
-  await step(page, 119);
+  const breaks = () => page.evaluate(() => window.__salt!.events.filter(e => e.type === 'break').map(e => e.payload.objectId));
+  await step(page, 393);
+  expect(await breaks()).toEqual([]);
   expect(await heights(['cart-frame', 'stall-frame', ...pieces])).toEqual({
     'cart-frame': expect.any(Number), 'stall-frame': expect.any(Number),
   });
-  await step(page, 16); // Frame 135, at stall release.
+  await step(page, 1); // Frame 394, the bearing gives way.
+  expect(await breaks()).toEqual(['cart-bearing']);
+  await step(page, 6);
+  const impacts = () => page.evaluate(() => window.__salt!.events.filter(e => e.type === 'impact').map(e => e.payload.objectId));
+  expect(await impacts()).toEqual([]);
+  await step(page, 1); // Frame 401, the loose wheel hits.
+  expect(await impacts()).toEqual(['cart-wheel-west']);
+  await step(page, 8); // Frame 409, at stall release.
+  expect(await breaks()).toEqual(['cart-bearing', 'cart-frame', 'stall-frame', 'stall-lintel']);
   const released = await heights(pieces);
   expect(released['cart-bed']).toBeGreaterThan(0.9);
   expect(released['stall-canopy']).toBeGreaterThan(2);
   expect(released['stall-lintel-west']).toBeCloseTo(2);
-  await step(page, 140); // Frame 275, during the fall.
+  await step(page, 140); // Frame 549, during the fall.
   const falling = await heights(pieces);
   for (const id of pieces) {
-    expect(released[id] - falling[id], `${id} drop from frame 135 to 275 (m)`).toBeGreaterThan(0.5);
+    expect(released[id] - falling[id], `${id} drop from frame 409 to 549 (m)`).toBeGreaterThan(0.5);
   }
   await capture(page, info, 'storm');
-  await step(page, 69); // Frame 344, when the canopy has settled.
+  await step(page, 69); // Frame 618, when the canopy has settled.
   const settled = await heights(pieces);
   expect(settled['stall-canopy']).toBeCloseTo(0.89, 2);
   expect(await page.evaluate(() => window.__salt!.events.filter(e => e.type === 'storm:phase').at(-1)?.payload.phase))
     .toBe('build');
-  await step(page, 466); // Frame 810, as the peak arrives.
+  await step(page, 192); // Frame 810, as the peak arrives.
   expect(await page.evaluate(() => window.__salt!.events.filter(e => e.type === 'storm:phase').at(-1)?.payload.phase))
     .toBe('peak');
   const atPeak = await heights(pieces);
   for (const id of pieces) expect(atPeak[id], `${id} at peak`).toBeCloseTo(settled[id], 2);
-  await step(page, 990);
+  await step(page, 449);
+  expect(await breaks()).not.toContain('storm-sand');
+  await step(page, 1); // The sand goes down on the wreck at frame 1260.
+  expect((await breaks()).at(-1)).toBe('storm-sand');
+  await step(page, 540);
 }
 
 async function examineByPointer(page: Page) {
@@ -121,7 +135,9 @@ test('the stall pieces move in view between storm frames 394 and 480 (issue #24)
   for (const id of pieces) {
     const heights = frames.map(frame => frame[id]).filter(Number.isFinite);
     expect(heights.length, `${id} drawn in the issue window`).toBeGreaterThan(1);
-    expect.soft(Math.max(...heights) - Math.min(...heights), `${id} vertical travel in metres`).toBeGreaterThan(0.01);
+    const travel = Math.max(...heights) - Math.min(...heights);
+    console.info(`${id} vertical travel during frames 394–480: ${travel.toFixed(3)} m`);
+    expect.soft(travel, `${id} vertical travel in metres`).toBeGreaterThan(0.01);
   }
 });
 
