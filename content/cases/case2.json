@@ -1,0 +1,55 @@
+{
+  "id": "caravan-stop",
+  "title": "caravan.title",
+  "dioramaId": "caravan-stop",
+  "introTextId": "caravan.intro",
+  "storm": { "durationS": 30, "windDir": [-0.97437, 0, 0.22495], "strength": 1, "trackUrl": "./assets/tracks/case2.json" },
+  "clues": [
+    { "id": "bed-drift", "objectId": "cart-bed-sand", "kind": "layer", "titleId": "caravan.clue.bed.title", "textId": "caravan.clue.bed.text" },
+    { "id": "canopy-drift", "objectId": "stall-canopy-sand", "kind": "layer", "titleId": "caravan.clue.canopy.title", "textId": "caravan.clue.canopy.text" },
+    { "id": "whole-wheel", "objectId": "cart-wheel-west", "kind": "break", "titleId": "caravan.clue.wheel.title", "textId": "caravan.clue.wheel.text" },
+    { "id": "six-seals", "objectId": "stamped-sack", "kind": "object", "titleId": "caravan.clue.seals.title", "textId": "caravan.clue.seals.text" },
+    { "id": "trough-grit", "objectId": "water-trough", "kind": "object", "titleId": "caravan.clue.grit.title", "textId": "caravan.clue.grit.text" }
+  ],
+  "characters": [
+    {
+      "id": "trader", "nameId": "caravan.trader.name",
+      "figure": { "modelUrl": "./assets/models/trader.glb", "color": "#c9853d", "voice": { "pitch": 0.94, "timbre": "bright" }, "idle": "fidget" }
+    },
+    {
+      "id": "neighbour", "nameId": "caravan.neighbour.name",
+      "figure": { "modelUrl": "./assets/models/neighbour.glb", "color": "#bc894e", "voice": { "pitch": 1.15, "timbre": "round" }, "idle": "sway" }
+    },
+    {
+      "id": "porter", "nameId": "caravan.porter.name",
+      "figure": { "modelUrl": "./assets/models/harvester.glb", "color": "#996b47", "voice": { "pitch": 0.82, "timbre": "reedy" }, "idle": "still" }
+    }
+  ],
+  "statements": [
+    { "id": "tally", "characterId": "trader", "textId": "caravan.trader.tally" },
+    { "id": "after-the-front", "characterId": "trader", "textId": "caravan.trader.front", "contradictedBy": ["bed-drift"] },
+    { "id": "delivery-mark", "characterId": "trader", "textId": "caravan.trader.mark", "unlockedBy": ["six-seals"] },
+    { "id": "split-rim", "characterId": "neighbour", "textId": "caravan.neighbour.rim", "contradictedBy": ["whole-wheel"] },
+    { "id": "first-sand", "characterId": "neighbour", "textId": "caravan.neighbour.sand", "unlockedBy": ["trough-grit"] },
+    { "id": "shoulder-load", "characterId": "porter", "textId": "caravan.porter.load" },
+    { "id": "burst-sacks", "characterId": "porter", "textId": "caravan.porter.sacks", "unlockedBy": ["canopy-drift"], "contradictedBy": ["six-seals"] }
+  ],
+  "causes": [
+    { "id": "peak-gust", "textId": "caravan.cause.gust", "supportedBy": ["trough-grit"], "ruledOutBy": ["bed-drift"] },
+    { "id": "split-wheel", "textId": "caravan.cause.wheel", "supportedBy": [], "ruledOutBy": ["whole-wheel"] },
+    { "id": "unloaded-before-storm", "textId": "caravan.cause.early", "supportedBy": ["bed-drift", "canopy-drift", "six-seals"], "ruledOutBy": [] },
+    { "id": "spilled-cargo", "textId": "caravan.cause.spill", "supportedBy": [], "ruledOutBy": ["six-seals", "trough-grit"] }
+  ],
+  "answer": {
+    "causeId": "unloaded-before-storm",
+    "links": [
+      { "statementId": "after-the-front", "clueId": "bed-drift" },
+      { "statementId": "split-rim", "clueId": "whole-wheel" },
+      { "statementId": "burst-sacks", "clueId": "six-seals" }
+    ]
+  },
+  "feedback": [
+    { "id": "retry", "textId": "caravan.feedback.retry" },
+    { "id": "correct", "textId": "caravan.feedback.correct" }
+  ]
+}

@@ -33,9 +33,9 @@ export class CaseFlow {
   }
 
   private stateChanged({ from, to }: GameEvents['state:change']) {
+    if (from === 'caseIntro' && to === 'storm') void this.playCollapse();
     if (to === 'storm' && from === 'pause') this.finishStorm();
     if (from === 'storm' && to === 'investigate') {
-      if (this.playback === 'ready') void this.playCollapse();
       if (typeof this.playback === 'symbol') this.skipCollapse();
       if (this.storm !== 'ended') this.ctx.services.get('audio').setStormIntensity(0);
       this.ctx.services.get('look').setLight('dusk');
@@ -56,7 +56,6 @@ export class CaseFlow {
     if (caseId !== this.data.id || this.ctx.state.state !== 'storm') return;
     this.storm = phase === 'after' ? 'ended' : 'active';
     this.ctx.services.get('audio').setStormIntensity(intensity);
-    if (phase === 'peak' && this.playback === 'ready') void this.playCollapse();
     if (phase === 'after') this.finishStorm();
   }
 
@@ -79,8 +78,7 @@ export class CaseFlow {
 
   private finishStorm() {
     if (this.disposed || this.storm !== 'ended' || this.ctx.state.state !== 'storm') return;
-    if (this.playback === 'ready') void this.playCollapse();
-    else if (this.playback === 'finished') this.ctx.state.goto('investigate');
+    if (this.playback === 'finished') this.ctx.state.goto('investigate');
   }
 
   private skipCollapse() {
