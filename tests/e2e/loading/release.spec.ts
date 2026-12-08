@@ -30,7 +30,13 @@ async function expectCachedCase(page: Page, paths: string[]) {
       transferred: entries.reduce((bytes, entry) => bytes + entry.transferSize, 0),
     };
   }), { paths, opened });
-  expect(loads).toEqual(paths.map(path => ({ path, loadedByGame: true, transferred: 0 })));
+  // The pieces GLB is shared in memory between the hub preload and the scene (#62),
+  // so the page downloads it once, before the case opens, and never again.
+  const shared = (path: string) => path.includes('/assets/pieces/');
+  expect(loads).toEqual(paths.map(path => ({ path, loadedByGame: !shared(path), transferred: 0 })));
+  const pieceFetches = await page.evaluate(paths => paths.map(path =>
+    performance.getEntriesByName(new URL(path, location.origin).href).length), paths.filter(shared));
+  expect(pieceFetches).toEqual(paths.filter(shared).map(() => 1));
 }
 
 test('the release title reports downloaded bytes and waits for its live frame', async ({ page }) => {

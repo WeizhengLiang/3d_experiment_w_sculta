@@ -1,4 +1,5 @@
 import { dioramaSchema } from './manifest';
+import { pieceFile } from './piece-file';
 
 const manifests = import.meta.glob<string>('../../content/dioramas/*.json', {
   eager: true, import: 'default', query: '?url&no-inline',
@@ -12,7 +13,7 @@ export interface AssetProgress {
   total?: number;
 }
 
-/** Warm the HTTP cache used by the scene and physics loaders without installing a scene in the hub. */
+/** Warm the case assets and keep the fracture GLB available for the scene loader. */
 export async function preloadCase(id: string, signal: AbortSignal, progress: (bytes: AssetProgress) => void) {
   signal.throwIfAborted();
   // The hub can unlock a marker before its case ships.
@@ -34,15 +35,21 @@ export async function preloadCase(id: string, signal: AbortSignal, progress: (by
     progress({ loaded, total: known ? total : undefined });
   }
 
-  function asset(path: string) {
+  function asset(path: string, pieces = false) {
+    signal.throwIfAborted();
     const url = new URL(path, document.baseURI).href;
     const prior = files.get(url);
     if (prior) return prior.body;
     const bytes: AssetProgress = { loaded: 0 };
-    const body = download(url, signal, update => {
+    function updateBytes(update: AssetProgress) {
       Object.assign(bytes, update);
       report();
-    });
+    }
+    // A scene may already be waiting for the pieces when the hub cancels its preload.
+    const body = pieces ? pieceFile(url, () => download(url, undefined, updateBytes)).then(blob => {
+      if (bytes.total === undefined) updateBytes({ loaded: blob.size, total: blob.size });
+      return blob;
+    }) : download(url, signal, updateBytes);
     files.set(url, { bytes, body });
     return body;
   }
@@ -53,10 +60,12 @@ export async function preloadCase(id: string, signal: AbortSignal, progress: (by
     const blob = await asset(manifestUrl);
     const manifest = dioramaSchema.parse(JSON.parse(await blob.text()));
     if (manifest.id !== dioramaId) throw new Error(`Unexpected diorama: ${manifest.id}`);
-    const paths = manifest.models.flatMap(model => model.breakable ? [model.url, model.breakable.piecesUrl] : [model.url]);
-    // Inline clue models already arrived in the manifest. Their shared external
-    // buffer is the breakable pieces file, also referenced by its owning model.
-    const requests = paths.filter(path => !path.startsWith('data:')).map(asset);
+    const requests = [];
+    for (const model of manifest.models) {
+      const piecesUrl = model.breakable?.piecesUrl;
+      if (piecesUrl && !piecesUrl.startsWith('data:')) requests.push(asset(piecesUrl, true));
+      if (!model.url.startsWith('data:')) requests.push(asset(model.url));
+    }
     discovered = true;
     report();
     await Promise.all(requests);
@@ -110,13 +119,13 @@ export async function preloadCase(id: string, signal: AbortSignal, progress: (by
   await Promise.all([warmScripts(), warmAssets()]);
 }
 
-async function download(url: string, signal: AbortSignal, update: (bytes: AssetProgress) => void) {
-  signal.throwIfAborted();
+async function download(url: string, signal: AbortSignal | undefined, update: (bytes: AssetProgress) => void) {
+  signal?.throwIfAborted();
   const request = new XMLHttpRequest();
   request.open('GET', url);
   request.responseType = 'blob';
   const abort = () => request.abort();
-  signal.addEventListener('abort', abort, { once: true });
+  signal?.addEventListener('abort', abort, { once: true });
   try {
     return await new Promise<Blob>((resolve, reject) => {
       request.onprogress = event => update({
@@ -131,10 +140,10 @@ async function download(url: string, signal: AbortSignal, update: (bytes: AssetP
         resolve(request.response);
       };
       request.onerror = () => reject(new Error(`Loading ${url} failed`));
-      request.onabort = () => reject(signal.reason);
+      request.onabort = () => reject(signal?.reason);
       request.send();
     });
   } finally {
-    signal.removeEventListener('abort', abort);
+    signal?.removeEventListener('abort', abort);
   }
 }

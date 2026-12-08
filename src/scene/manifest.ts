@@ -1,14 +1,23 @@
 import { z } from 'zod';
+import catalog from '../../content/strings/en.json' with { type: 'json' };
+
+export const objectNames: Readonly<Record<string, string>> = catalog;
 
 const id = z.string().min(1);
+const nameId = id.refine(key => Object.hasOwn(objectNames, key), 'Unknown object name in strings catalog');
 const vec3 = z.tuple([z.number(), z.number(), z.number()]);
 const dimensions = z.tuple([z.number().positive(), z.number().positive()]);
 export const materialKind = z.enum(['clay', 'wood', 'metal', 'salt', 'cloth']);
 const model = z.object({
   id, url: id, at: vec3, rotDeg: vec3,
   material: materialKind,
-  breakable: z.object({ piecesUrl: id, kind: z.enum(['snap', 'cut']) }).optional(),
+  breakable: z.object({
+    piecesUrl: id, kind: z.enum(['snap', 'cut']), clickablePieces: z.record(id, nameId).optional(),
+  }).optional(),
+  nameId: nameId.optional(),
   clickable: z.boolean().optional(),
+}).refine(model => !model.clickable || model.nameId !== undefined, {
+  path: ['nameId'], message: 'Clickable models require a catalog name',
 });
 
 export const dioramaSchema = z.object({
