@@ -50,6 +50,19 @@ async function activate(page: Page, name: string) {
 }
 
 const line = 'I locked the pump house before the wind came.';
+const pumpHouse = (page: Page) => page.getByRole('button', { name: /^The pump house/ });
+
+// Start opens the salt works; the pump-house marker opens case 1.
+async function startPumpHouse(page: Page, keyboard: boolean) {
+  if (keyboard) {
+    await activate(page, 'Start');
+    await tabTo(page, pumpHouse(page));
+    await page.keyboard.press('Enter');
+  } else {
+    await button(page, 'Start').click();
+    await pumpHouse(page).click();
+  }
+}
 
 test('the rendered canvas shows through the title, Settings and Credits', async ({ page }) => {
   await open(page);
@@ -67,7 +80,7 @@ test('the rendered canvas shows through the title, Settings and Credits', async 
 
 test('keyboard only moves from the toolbar to scene picking and back', async ({ page }) => {
   await open(page);
-  await activate(page, 'Start');
+  await startPumpHouse(page, true);
   const canvas = page.locator('#scene');
   await activate(page, 'Explore scene');
   await expect(canvas).toBeFocused();
@@ -113,7 +126,7 @@ test('keyboard only talks, links evidence, retries the cause and solves the case
   const voices: string[] = [];
   page.on('console', msg => { if (msg.text().startsWith('voice ')) voices.push(msg.text()); });
   await open(page);
-  await activate(page, 'Start');
+  await startPumpHouse(page, true);
   await activate(page, 'Talk to Mara');
   await expect(page.getByText(line, { exact: true }).first()).toBeVisible();
   await activate(page, 'Back');
@@ -157,10 +170,11 @@ for (const solved of [false, true]) {
 
 test('dialogue reveals text over time and reduced motion shows it immediately', async ({ page }) => {
   await open(page, { reducedMotion: false });
-  await button(page, 'Start').click();
+  await startPumpHouse(page, false);
   await expect(button(page, 'Talk to Mara')).toBeVisible();
   await page.clock.install({ time: new Date('2026-01-01T12:00:00Z') });
-  await page.clock.pauseAt(new Date('2026-01-01T12:00:01Z'));
+  // A slow runner can pass more than a second between these calls; pause relative to the page's clock.
+  await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now()) + 1000));
   await button(page, 'Talk to Mara').click();
   await page.clock.runFor(240);
   const animated = page.locator('.salt-line [aria-hidden="true"]');
@@ -215,7 +229,7 @@ test('schema controls persist across reload and the key list is read-only', asyn
 
 test('pausing the board preserves its links and a player can remove one', async ({ page }) => {
   await open(page);
-  await button(page, 'Start').click();
+  await startPumpHouse(page, false);
   await button(page, 'Talk to Mara').click();
   await button(page, 'Next statement').click();
   await button(page, 'Back').click();
@@ -240,7 +254,7 @@ async function inspect(page: Page, info: TestInfo, panel: string, size: number) 
     await expect(page.getByRole('navigation', { name: 'Investigation' })).toBeVisible();
   } else {
     await expect(page.getByRole('heading', { level: 1 })).toHaveText({
-      title: 'After the Salt Storm', settings: 'Settings', credits: 'Credits', pause: 'Paused',
+      title: 'After the Salt Storm', hub: 'The salt works', settings: 'Settings', credits: 'Credits', pause: 'Paused',
       dialogue: 'Mara', notebook: 'Notebook', board: 'Deduction board', result: 'Case result',
     }[panel] ?? panel);
   }
@@ -296,6 +310,9 @@ for (const size of [1, 2]) {
     await check('credits');
     await click('Back');
     await click('Start');
+    await expect(pumpHouse(page)).toBeVisible();
+    await check('hub');
+    await pumpHouse(page).click();
     await check('investigate');
     await click('Pause');
     await check('pause');

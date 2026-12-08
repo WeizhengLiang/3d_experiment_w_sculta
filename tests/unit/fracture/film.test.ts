@@ -60,7 +60,7 @@ it('replays byte for byte, only wakes after a strike and limits repeated impacts
   expect.soft(stats.maxRate).toBeLessThanOrEqual(3);
   expect.soft(stats.restingPairs).toEqual([]);
   expect.soft(unstruckWakes(result.wakes, trace)).toEqual([]);
-}, 240_000);
+}, 600_000); // A full re-recording: about 90 s locally and up to 270 s on a CI runner.
 
 it('limits spin in flight and on contact and never alternates between two poses', () => {
   expect.soft(result.allSpin.value, JSON.stringify(result.allSpin)).toBeLessThanOrEqual(30);
