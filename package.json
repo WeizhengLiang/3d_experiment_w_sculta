@@ -11,11 +11,14 @@
     "preview": "vite preview",
     "test:release": "npm run build && node --test tests/e2e/smoke/release.test.mjs",
     "test:smoke": "playwright test",
-    "check": "npm run typecheck && npm test && npm run test:streams && npm run test:smoke",
-    "test:streams": "for c in tests/e2e/*/playwright.config.ts; do echo \"== $c\"; playwright test -c \"$c\" || exit 1; done"
+    "check": "npm run typecheck && npm test && npm run test:stability && npm run test:streams && npm run test:smoke",
+    "test:streams": "for c in tests/e2e/*/playwright.config.ts; do echo \"== $c\"; playwright test -c \"$c\" || exit 1; done",
+    "test:stability": "node --test tests/soak/*.test.mjs",
+    "soak": "node tools/soak/run.mjs"
   },
   "dependencies": {
     "@dimforge/rapier3d-deterministic-compat": "0.21.0",
+    "@sentry/browser": "11.24.0",
     "preact": "11.3.0",
     "stats-gl": "4.2.3",
     "three": "0.187.0",

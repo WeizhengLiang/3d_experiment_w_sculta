@@ -1,16 +1,40 @@
 import { h, render } from 'preact';
 import {
   BoxGeometry, Color, DirectionalLight, HemisphereLight, Mesh, MeshStandardMaterial,
-  MathUtils, PerspectiveCamera, PlaneGeometry, Scene, Vector3, WebGPUCoordinateSystem, WebGPURenderer,
+  MathUtils, type Object3D, PerspectiveCamera, PlaneGeometry, Scene, Vector3, WebGPUCoordinateSystem, WebGPURenderer,
 } from 'three/webgpu';
 import { GameClock } from './core/clock';
 import { createTestHook } from './core/debug';
+import { FrameWatchdog, installErrorReporter, takeCrashNote } from './core/errors';
 import { EventBus } from './core/events';
 import { saveStore } from './core/save';
 import { settingsStore } from './core/settings';
-import { StateMachine } from './core/state';
+import { StateMachine, type GameStateId } from './core/state';
 import { ServiceRegistry, SystemRunner, type GameContext, type GameSystem } from './core/system';
 import { requestedTier, resolveTier } from './core/tier';
+
+let currentState: GameStateId = 'boot';
+const report = installErrorReporter(__BUILD_ID__, () => currentState, import.meta.env.VITE_ERROR_DSN);
+
+// Three retains per-object draw data even after a mesh's geometry is disposed.
+// Release ordinary mesh bindings when a diorama or a fracture subtree leaves the scene.
+// Instanced meshes own additional buffers and their creating systems dispose them.
+function trackSceneMeshes(scene: Scene) {
+  function added({ child }: { child: Object3D }) {
+    child.traverse(node => {
+      node.addEventListener('childadded', added);
+      node.addEventListener('childremoved', removed);
+    });
+  }
+  function removed({ child }: { child: Object3D }) {
+    child.traverse(node => {
+      node.removeEventListener('childadded', added);
+      node.removeEventListener('childremoved', removed);
+      if (node instanceof Mesh && node.dispose === Mesh.prototype.dispose) node.dispose();
+    });
+  }
+  added({ child: scene });
+}
 
 async function boot() {
   const canvas = document.querySelector<HTMLCanvasElement>('#scene')!;
@@ -20,7 +44,10 @@ async function boot() {
   hud.before(uiRoot);
   const bus = new EventBus();
   const clock = new GameClock(stepS => systems.fixedUpdate(stepS));
-  const { message } = saveStore.load();
+  const { save, message } = saveStore.load();
+  const canContinue = save.currentState !== 'boot' || save.casesSolved.length > 0 ||
+    Object.keys(save.cluesFound).length > 0 || Object.keys(save.statementsHeard).length > 0;
+  const previousCrash = takeCrashNote();
   const notices = message ? [message] : [];
   const machine = new StateMachine(bus, {
     caseIntro: {
@@ -34,6 +61,10 @@ async function boot() {
   });
   function drawHud() {
     render(h('div', null,
+      previousCrash && machine.state === 'title' && h('p', { role: 'alert' },
+        canContinue
+          ? 'The game stopped unexpectedly. Choose Continue to resume from your last save.'
+          : 'The game stopped unexpectedly before progress was saved. Choose Start to play.'),
       ...notices.map(notice => h('p', { role: 'alert' }, notice)),
       h('footer', null,
         h('span', { id: 'state', 'aria-label': 'Current state' }, machine.state),
@@ -45,7 +76,16 @@ async function boot() {
     notices.push(notice);
     drawHud();
   }
-  bus.on('state:change', drawHud);
+  const watchdog = new FrameWatchdog(gap => report('hang', new Error(`No game frame for ${Math.round(gap)} ms`)));
+  function watchVisiblePlay() {
+    const loading = currentState === 'boot' || currentState === 'caseIntro';
+    watchdog.reset(loading || document.hidden ? undefined : performance.now());
+  }
+  bus.on('state:change', ({ from, to }) => {
+    currentState = to;
+    if (from === 'boot' || from === 'caseIntro' || to === 'caseIntro') watchVisiblePlay();
+    drawHud();
+  });
   drawHud();
 
   const override = requestedTier(location.search, settingsStore.load().qualityTierOverride);
@@ -56,6 +96,7 @@ async function boot() {
   renderer.shadowMap.enabled = true;
 
   const scene = new Scene();
+  trackSceneMeshes(scene);
   scene.background = new Color(0xe7d9c5);
   const ground = new Mesh(new PlaneGeometry(100, 100), new MeshStandardMaterial({ color: 0xddcbb0 }));
   ground.rotation.x = -Math.PI / 2;
@@ -99,6 +140,7 @@ async function boot() {
   };
   const systems = new SystemRunner(ctx, Object.values(modules));
   const ids = await systems.init((id, error) => {
+    report('startup', error);
     showNotice(`System ${id} failed to initialize: ${error instanceof Error ? error.message : String(error)}`);
   });
   console.info(`Systems: ${ids.join(', ')}`);
@@ -117,8 +159,13 @@ async function boot() {
   await renderer.compileAsync(scene, camera);
   machine.goto('title');
   let previous: number | undefined;
-  document.addEventListener('visibilitychange', () => { previous = undefined; });
+  document.addEventListener('visibilitychange', () => {
+    previous = undefined;
+    watchVisiblePlay();
+  });
+  window.setInterval(() => watchdog.check(performance.now()), 1000);
   await renderer.setAnimationLoop(now => {
+    watchdog.frame(performance.now());
     const alpha = clock.advance(previous === undefined ? 0 : Math.max(0, now - previous) / 1000);
     previous = now;
     renderFrame(alpha);
@@ -126,6 +173,7 @@ async function boot() {
 }
 
 void boot().catch(error => {
+  report('startup', error);
   const hud = document.getElementById('hud')!;
   const detail = error instanceof Error ? error.message : String(error);
   render(h('p', { role: 'alert' }, `Unable to draw the test scene. ${detail}`), hud);

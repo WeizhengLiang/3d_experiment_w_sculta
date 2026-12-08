@@ -1,0 +1,551 @@
+{
+  "startedAt": "2026-12-08T05:38:11.644Z",
+  "targetMinutes": 30,
+  "passed": true,
+  "memoryMetric": "Chromium CDP Runtime.getHeapUsage usedSize + backingStorageSize, after GC at the hub",
+  "memoryLimitBytes": 50000000,
+  "errors": [],
+  "samples": [
+    {
+      "cycle": 1,
+      "elapsedSeconds": 41.576214042000004,
+      "memoryBytes": 30229367,
+      "frameTime": {
+        "count": 821,
+        "meanMs": 50.647624847746656,
+        "p95Ms": 66.70000000000437,
+        "maxMs": 1849.9000000000015
+      }
+    },
+    {
+      "cycle": 2,
+      "elapsedSeconds": 81.68205,
+      "memoryBytes": 30597959,
+      "frameTime": {
+        "count": 796,
+        "meanMs": 50.375,
+        "p95Ms": 83.19999999999709,
+        "maxMs": 2049.899999999994
+      }
+    },
+    {
+      "cycle": 3,
+      "elapsedSeconds": 120.44936641700001,
+      "memoryBytes": 30758243,
+      "frameTime": {
+        "count": 855,
+        "meanMs": 45.33918128654971,
+        "p95Ms": 66.69999999998254,
+        "maxMs": 1683.300000000003
+      }
+    },
+    {
+      "cycle": 4,
+      "elapsedSeconds": 158.724435375,
+      "memoryBytes": 30990283,
+      "frameTime": {
+        "count": 860,
+        "meanMs": 44.51383720930232,
+        "p95Ms": 66.60000000000582,
+        "maxMs": 1599.8999999999942
+      }
+    },
+    {
+      "cycle": 5,
+      "elapsedSeconds": 198.473344417,
+      "memoryBytes": 31187947,
+      "frameTime": {
+        "count": 880,
+        "meanMs": 45.16863636363636,
+        "p95Ms": 66.60000000000582,
+        "maxMs": 1516.6000000000058
+      }
+    },
+    {
+      "cycle": 6,
+      "elapsedSeconds": 240.75940425000002,
+      "memoryBytes": 26884724,
+      "frameTime": {
+        "count": 796,
+        "meanMs": 53.1175879396985,
+        "p95Ms": 66.70000000001164,
+        "maxMs": 1916.6000000000058
+      }
+    },
+    {
+      "cycle": 7,
+      "elapsedSeconds": 280.486747042,
+      "memoryBytes": 27025772,
+      "frameTime": {
+        "count": 795,
+        "meanMs": 49.97698113207549,
+        "p95Ms": 66.70000000001164,
+        "maxMs": 1966.5999999999767
+      }
+    },
+    {
+      "cycle": 8,
+      "elapsedSeconds": 319.2079385,
+      "memoryBytes": 27287792,
+      "frameTime": {
+        "count": 867,
+        "meanMs": 44.654094579008046,
+        "p95Ms": 66.60000000003492,
+        "maxMs": 1499.899999999965
+      }
+    },
+    {
+      "cycle": 9,
+      "elapsedSeconds": 358.63018775,
+      "memoryBytes": 27415324,
+      "frameTime": {
+        "count": 870,
+        "meanMs": 45.323908045977,
+        "p95Ms": 66.60000000003492,
+        "maxMs": 1666.5
+      }
+    },
+    {
+      "cycle": 10,
+      "elapsedSeconds": 396.87020354199996,
+      "memoryBytes": 27515892,
+      "frameTime": {
+        "count": 865,
+        "meanMs": 44.19872832369945,
+        "p95Ms": 50.100000000034925,
+        "maxMs": 1666.5999999999767
+      }
+    },
+    {
+      "cycle": 11,
+      "elapsedSeconds": 435.060686208,
+      "memoryBytes": 27584408,
+      "frameTime": {
+        "count": 883,
+        "meanMs": 43.2597961494904,
+        "p95Ms": 50.100000000034925,
+        "maxMs": 1483.1999999999534
+      }
+    },
+    {
+      "cycle": 12,
+      "elapsedSeconds": 473.279716167,
+      "memoryBytes": 27670844,
+      "frameTime": {
+        "count": 878,
+        "meanMs": 43.52528473804095,
+        "p95Ms": 50.100000000034925,
+        "maxMs": 1550
+      }
+    },
+    {
+      "cycle": 13,
+      "elapsedSeconds": 512.3352038329999,
+      "memoryBytes": 27811592,
+      "frameTime": {
+        "count": 863,
+        "meanMs": 45.24727694090385,
+        "p95Ms": 66.60000000003492,
+        "maxMs": 1549.9000000000233
+      }
+    },
+    {
+      "cycle": 14,
+      "elapsedSeconds": 551.0337841670001,
+      "memoryBytes": 27856756,
+      "frameTime": {
+        "count": 865,
+        "meanMs": 44.73803468208095,
+        "p95Ms": 66.69999999995343,
+        "maxMs": 1583.1999999999534
+      }
+    },
+    {
+      "cycle": 15,
+      "elapsedSeconds": 589.7360397079999,
+      "memoryBytes": 27970200,
+      "frameTime": {
+        "count": 860,
+        "meanMs": 45.0176744186046,
+        "p95Ms": 66.59999999997672,
+        "maxMs": 1683.2000000000698
+      }
+    },
+    {
+      "cycle": 16,
+      "elapsedSeconds": 628.2778070419998,
+      "memoryBytes": 28083852,
+      "frameTime": {
+        "count": 834,
+        "meanMs": 46.20119904076744,
+        "p95Ms": 66.70000000006985,
+        "maxMs": 1533.1999999999534
+      }
+    },
+    {
+      "cycle": 17,
+      "elapsedSeconds": 666.970593083,
+      "memoryBytes": 28123264,
+      "frameTime": {
+        "count": 875,
+        "meanMs": 44.20765714285709,
+        "p95Ms": 50.10000000009313,
+        "maxMs": 1566.5999999999767
+      }
+    },
+    {
+      "cycle": 18,
+      "elapsedSeconds": 706.636344333,
+      "memoryBytes": 28195408,
+      "frameTime": {
+        "count": 867,
+        "meanMs": 45.76897347174172,
+        "p95Ms": 66.69999999995343,
+        "maxMs": 1950
+      }
+    },
+    {
+      "cycle": 19,
+      "elapsedSeconds": 745.1467574169999,
+      "memoryBytes": 28307568,
+      "frameTime": {
+        "count": 867,
+        "meanMs": 44.423529411764655,
+        "p95Ms": 66.59999999997672,
+        "maxMs": 1566.6999999999534
+      }
+    },
+    {
+      "cycle": 20,
+      "elapsedSeconds": 783.959960708,
+      "memoryBytes": 28381316,
+      "frameTime": {
+        "count": 872,
+        "meanMs": 44.493577981651406,
+        "p95Ms": 66.59999999997672,
+        "maxMs": 1566.5999999999767
+      }
+    },
+    {
+      "cycle": 21,
+      "elapsedSeconds": 824.8759169580001,
+      "memoryBytes": 28448336,
+      "frameTime": {
+        "count": 833,
+        "meanMs": 49.117767106842706,
+        "p95Ms": 66.70000000006985,
+        "maxMs": 1633.1999999999534
+      }
+    },
+    {
+      "cycle": 22,
+      "elapsedSeconds": 864.502241625,
+      "memoryBytes": 28532320,
+      "frameTime": {
+        "count": 851,
+        "meanMs": 46.57074030552286,
+        "p95Ms": 66.69999999995343,
+        "maxMs": 1733.2999999999302
+      }
+    },
+    {
+      "cycle": 23,
+      "elapsedSeconds": 903.076057667,
+      "memoryBytes": 28604704,
+      "frameTime": {
+        "count": 873,
+        "meanMs": 44.19450171821311,
+        "p95Ms": 50.10000000009313,
+        "maxMs": 1833.1999999999534
+      }
+    },
+    {
+      "cycle": 24,
+      "elapsedSeconds": 942.837506458,
+      "memoryBytes": 28713408,
+      "frameTime": {
+        "count": 879,
+        "meanMs": 45.22002275312858,
+        "p95Ms": 50.10000000009313,
+        "maxMs": 1483.2999999999302
+      }
+    },
+    {
+      "cycle": 25,
+      "elapsedSeconds": 985.2268771250001,
+      "memoryBytes": 28750956,
+      "frameTime": {
+        "count": 769,
+        "meanMs": 55.13433029908963,
+        "p95Ms": 83.40000000002328,
+        "maxMs": 1883.1999999999534
+      }
+    },
+    {
+      "cycle": 26,
+      "elapsedSeconds": 1027.261701875,
+      "memoryBytes": 28837636,
+      "frameTime": {
+        "count": 820,
+        "meanMs": 51.25804878048792,
+        "p95Ms": 66.70000000018626,
+        "maxMs": 2050
+      }
+    },
+    {
+      "cycle": 27,
+      "elapsedSeconds": 1067.3485380830002,
+      "memoryBytes": 28938292,
+      "frameTime": {
+        "count": 815,
+        "meanMs": 49.200490797545896,
+        "p95Ms": 66.80000000004657,
+        "maxMs": 1833.2000000001863
+      }
+    },
+    {
+      "cycle": 28,
+      "elapsedSeconds": 1106.066728208,
+      "memoryBytes": 28985340,
+      "frameTime": {
+        "count": 848,
+        "meanMs": 45.654599056603885,
+        "p95Ms": 66.69999999995343,
+        "maxMs": 1716.6999999999534
+      }
+    },
+    {
+      "cycle": 29,
+      "elapsedSeconds": 1143.99264775,
+      "memoryBytes": 29046928,
+      "frameTime": {
+        "count": 869,
+        "meanMs": 43.63084004602987,
+        "p95Ms": 50.10000000009313,
+        "maxMs": 1466.6000000000931
+      }
+    },
+    {
+      "cycle": 30,
+      "elapsedSeconds": 1181.9862507500002,
+      "memoryBytes": 29125324,
+      "frameTime": {
+        "count": 876,
+        "meanMs": 43.37728310502283,
+        "p95Ms": 50.10000000009313,
+        "maxMs": 1466.6000000000931
+      }
+    },
+    {
+      "cycle": 31,
+      "elapsedSeconds": 1220.010535042,
+      "memoryBytes": 29182352,
+      "frameTime": {
+        "count": 883,
+        "meanMs": 43.071121177803,
+        "p95Ms": 50.10000000009313,
+        "maxMs": 1449.8000000000466
+      }
+    },
+    {
+      "cycle": 32,
+      "elapsedSeconds": 1258.1807739580001,
+      "memoryBytes": 29324368,
+      "frameTime": {
+        "count": 888,
+        "meanMs": 42.97871621621606,
+        "p95Ms": 50.10000000009313,
+        "maxMs": 1483.3000000000466
+      }
+    },
+    {
+      "cycle": 33,
+      "elapsedSeconds": 1296.0111256250002,
+      "memoryBytes": 29350744,
+      "frameTime": {
+        "count": 870,
+        "meanMs": 43.48494252873579,
+        "p95Ms": 50.10000000009313,
+        "maxMs": 1466.5999999998603
+      }
+    },
+    {
+      "cycle": 34,
+      "elapsedSeconds": 1333.9207627080002,
+      "memoryBytes": 29442268,
+      "frameTime": {
+        "count": 871,
+        "meanMs": 43.530539609643924,
+        "p95Ms": 50.10000000009313,
+        "maxMs": 1516.6000000000931
+      }
+    },
+    {
+      "cycle": 35,
+      "elapsedSeconds": 1371.828684042,
+      "memoryBytes": 29486448,
+      "frameTime": {
+        "count": 876,
+        "meanMs": 43.263242009132526,
+        "p95Ms": 50.10000000009313,
+        "maxMs": 1466.6999999999534
+      }
+    },
+    {
+      "cycle": 36,
+      "elapsedSeconds": 1409.67044325,
+      "memoryBytes": 29564136,
+      "frameTime": {
+        "count": 872,
+        "meanMs": 43.40412844036687,
+        "p95Ms": 50.10000000009313,
+        "maxMs": 1466.5
+      }
+    },
+    {
+      "cycle": 37,
+      "elapsedSeconds": 1447.6112909170001,
+      "memoryBytes": 29601656,
+      "frameTime": {
+        "count": 873,
+        "meanMs": 43.44994272623144,
+        "p95Ms": 50.10000000009313,
+        "maxMs": 1466.6000000000931
+      }
+    },
+    {
+      "cycle": 38,
+      "elapsedSeconds": 1485.8776729580002,
+      "memoryBytes": 29709224,
+      "frameTime": {
+        "count": 884,
+        "meanMs": 43.28631221719468,
+        "p95Ms": 50.10000000009313,
+        "maxMs": 1533.2000000001863
+      }
+    },
+    {
+      "cycle": 39,
+      "elapsedSeconds": 1524.279331333,
+      "memoryBytes": 29733536,
+      "frameTime": {
+        "count": 888,
+        "meanMs": 43.241554054054056,
+        "p95Ms": 50.10000000009313,
+        "maxMs": 1499.9000000001397
+      }
+    },
+    {
+      "cycle": 40,
+      "elapsedSeconds": 1562.3739421670002,
+      "memoryBytes": 29797828,
+      "frameTime": {
+        "count": 879,
+        "meanMs": 43.34300341296928,
+        "p95Ms": 50.10000000009313,
+        "maxMs": 1466.5999999998603
+      }
+    },
+    {
+      "cycle": 41,
+      "elapsedSeconds": 1601.551470625,
+      "memoryBytes": 29897292,
+      "frameTime": {
+        "count": 871,
+        "meanMs": 44.9847301951779,
+        "p95Ms": 50.10000000009313,
+        "maxMs": 1849.8999999999069
+      }
+    },
+    {
+      "cycle": 42,
+      "elapsedSeconds": 1640.659332875,
+      "memoryBytes": 29921880,
+      "frameTime": {
+        "count": 878,
+        "meanMs": 44.53132118451025,
+        "p95Ms": 50.10000000009313,
+        "maxMs": 1600
+      }
+    },
+    {
+      "cycle": 43,
+      "elapsedSeconds": 1679.823501542,
+      "memoryBytes": 29972928,
+      "frameTime": {
+        "count": 882,
+        "meanMs": 44.40487528344682,
+        "p95Ms": 50.10000000009313,
+        "maxMs": 1716.5999999998603
+      }
+    },
+    {
+      "cycle": 44,
+      "elapsedSeconds": 1718.200039417,
+      "memoryBytes": 30073316,
+      "frameTime": {
+        "count": 884,
+        "meanMs": 43.41832579185499,
+        "p95Ms": 50.10000000009313,
+        "maxMs": 1616.6000000000931
+      }
+    },
+    {
+      "cycle": 45,
+      "elapsedSeconds": 1756.3616389580002,
+      "memoryBytes": 30093816,
+      "frameTime": {
+        "count": 879,
+        "meanMs": 43.418771331058124,
+        "p95Ms": 50.10000000009313,
+        "maxMs": 1516.6000000000931
+      }
+    },
+    {
+      "cycle": 46,
+      "elapsedSeconds": 1794.4036088750001,
+      "memoryBytes": 30198400,
+      "frameTime": {
+        "count": 872,
+        "meanMs": 43.633600917431195,
+        "p95Ms": 50.10000000009313,
+        "maxMs": 1466.6000000000931
+      }
+    },
+    {
+      "cycle": 47,
+      "elapsedSeconds": 1833.3655906249999,
+      "memoryBytes": 30429276,
+      "frameTime": {
+        "count": 869,
+        "meanMs": 44.8199079401611,
+        "p95Ms": 50.10000000009313,
+        "maxMs": 1533.2999999998137
+      }
+    }
+  ],
+  "browser": "159.0.8154.6",
+  "viewport": {
+    "width": 1280,
+    "height": 720
+  },
+  "deviceScaleFactor": 0.5,
+  "tier": "webgl2",
+  "backend": {
+    "version": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+    "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (LLVM 10.0.0) (0x0000C0DE)), SwiftShader driver)"
+  },
+  "buildId": "local-mxe9q6j3",
+  "warmup": {
+    "memoryBytes": 29764871,
+    "frameTime": {
+      "count": 863,
+      "meanMs": 51.44623406720722,
+      "p95Ms": 66.70000000000437,
+      "maxMs": 1733.1999999999998
+    }
+  },
+  "elapsedSeconds": 1833.36566825,
+  "memoryGrowthBytes": 664405,
+  "peakMemoryGrowthBytes": 1423076
+}

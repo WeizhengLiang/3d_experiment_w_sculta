@@ -1,0 +1,56 @@
+[
+  {
+    "event_id": "5eac61c3deb34147846b5eb267e12eca",
+    "sent_at": "2026-12-08T05:38:59.925Z",
+    "sdk": {
+      "name": "sentry.javascript.browser",
+      "version": "11.24.0"
+    }
+  },
+  {
+    "type": "event"
+  },
+  {
+    "event_id": "5eac61c3deb34147846b5eb267e12eca",
+    "timestamp": 1796708339.924,
+    "release": "local-mxe9r65v",
+    "tags": {
+      "kind": "error",
+      "state": "title"
+    },
+    "exception": {
+      "values": [
+        {
+          "type": "Error",
+          "value": "stability proof",
+          "stacktrace": {
+            "frames": [
+              {
+                "function": "stabilityProof",
+                "lineno": 1,
+                "colno": 46,
+                "filename": "stability-proof.js"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "platform": "javascript",
+    "level": "error",
+    "sdk": {
+      "name": "sentry.javascript.browser",
+      "version": "11.24.0",
+      "integrations": [],
+      "packages": [
+        {
+          "name": "npm:@sentry/browser",
+          "version": "11.24.0"
+        }
+      ],
+      "settings": {
+        "infer_ip": "never"
+      }
+    }
+  }
+]
