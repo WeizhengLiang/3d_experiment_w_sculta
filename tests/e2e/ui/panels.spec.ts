@@ -16,7 +16,7 @@ async function open(page: Page, { size = 1, save, reducedMotion = true, holdStor
   }, {
     settings: { ...defaultSettings(), keyBindings, textSize: size, reducedMotion }, save,
   });
-  await page.route('**/content/dioramas/pump-house.json', route => route.fulfill({
+  await page.route(url => url.pathname.endsWith('/content/dioramas/pump-house.json') && !url.searchParams.has('import'), route => route.fulfill({
     json: { ...diorama, id: 'pump-house', models: [{ ...diorama.models[1], id: 'keeper' }, diorama.models[0]] },
   }));
   for (const [path, replacement] of [
