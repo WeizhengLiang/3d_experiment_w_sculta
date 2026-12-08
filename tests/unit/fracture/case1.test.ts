@@ -96,7 +96,10 @@ it('attributes the beam landing to the wind by repeating the recording in still 
   const dir = mkdtempSync(join(tmpdir(), 'case1-calm-'));
   onTestFinished(() => rmSync(dir, { recursive: true, force: true }));
   const input = join(dir, 'scene.json'), output = join(dir, 'track.json');
-  writeFileSync(input, JSON.stringify({ ...scene, wind: { ...scene.wind, intensity: 0 } }));
+  // Without wind the beams stay on their posts. Three seconds after the beam release show that,
+  // and keep this re-recording well inside the CI time limit (a full 30 s film took over 600 s there).
+  const beam = scene.breaks.find(g => g.objectId === 'mainBeam')!;
+  writeFileSync(input, JSON.stringify({ ...scene, frameCount: beam.breakFrame + 180, wind: { ...scene.wind, intensity: 0 } }));
   execFileSync(process.execPath, ['tools/fracture/record.mjs', input, output]);
   const calm = collapseTrackSchema.parse(JSON.parse(readFileSync(output, 'utf8')));
   const beams = motion(calm, scene.wind.direction).filter(p => p.id.startsWith('mainBeam-'));
