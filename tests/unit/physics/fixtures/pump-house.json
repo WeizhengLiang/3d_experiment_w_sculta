@@ -1,0 +1,15 @@
+{
+  "id": "pump-house",
+  "sizeM": [14, 11],
+  "models": [{
+    "id": "pump-house",
+    "url": "/assets/models/pump-house.glb",
+    "at": [0, 0, 0], "rotDeg": [0, 0, 0], "material": "clay",
+    "breakable": { "piecesUrl": "/assets/pieces/pump-house.glb", "kind": "snap" }
+  }],
+  "camera": {
+    "target": [0.4, 1.05, 0.65], "distance": 16.2, "pitchDeg": 27,
+    "yawDeg": -16, "orbitLimitDeg": 50, "zoom": [9, 20]
+  },
+  "light": "calm"
+}

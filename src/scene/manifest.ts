@@ -3,9 +3,10 @@ import { z } from 'zod';
 const id = z.string().min(1);
 const vec3 = z.tuple([z.number(), z.number(), z.number()]);
 const dimensions = z.tuple([z.number().positive(), z.number().positive()]);
+export const materialKind = z.enum(['clay', 'wood', 'metal', 'salt', 'cloth']);
 const model = z.object({
   id, url: id, at: vec3, rotDeg: vec3,
-  material: z.enum(['clay', 'wood', 'metal', 'salt', 'cloth']),
+  material: materialKind,
   breakable: z.object({ piecesUrl: id, kind: z.enum(['snap', 'cut']) }).optional(),
   clickable: z.boolean().optional(),
 });
