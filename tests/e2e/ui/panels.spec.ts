@@ -173,8 +173,16 @@ test('dialogue reveals text over time and reduced motion shows it immediately', 
   await startPumpHouse(page, false);
   await expect(button(page, 'Talk to Mara')).toBeVisible();
   await page.clock.install({ time: new Date('2026-01-01T12:00:00Z') });
-  // A slow runner can pass more than a second between these calls; pause relative to the page's clock.
-  await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now()) + 1000));
+  // Pause one second after the page's own clock. A slow runner can pass that second before
+  // pauseAt runs ("Cannot fast-forward to the past"); then read the clock again and retry.
+  for (let attempt = 1; ; attempt++) {
+    try {
+      await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now()) + 1000));
+      break;
+    } catch (error) {
+      if (attempt === 5 || !String(error).includes('fast-forward to the past')) throw error;
+    }
+  }
   await button(page, 'Talk to Mara').click();
   await page.clock.runFor(240);
   const animated = page.locator('.salt-line [aria-hidden="true"]');
