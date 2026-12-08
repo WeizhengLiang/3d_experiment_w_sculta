@@ -5,7 +5,6 @@ Run from the project root with the locked npm dependencies, Blender 5.3.0, uv an
 ```sh
 blender -b -t 1 --python-exit-code 1 -P tools/fracture/fracture.py
 node tools/fracture/record.mjs assets/bake/case1.json public/assets/tracks/case1.json
-node content/dioramas/build-pump-clues.mjs
 CASE1_REBAKE=1 npm test -- tests/unit/fracture
 node tools/fracture/report.mjs > assets/fracture/case1-proof.md
 blender -b --python-exit-code 1 -P tools/fracture/proof.py
@@ -39,7 +38,7 @@ In the opening camera the ridge separates after the first fasteners release. The
 
 The storm moves all five clue proxies with their pieces. Four clues can be selected from the opening camera. The keeper bolt can be picked by orbiting east and lowering the camera to look along the apron.
 
-The clue generator prints the five manifest model entries. Copy them to the matching model IDs in `content/dioramas/pump-house.json` after rebuilding the pieces. The case 1 playthrough checks the result against the generator.
+Clue pieces are picked straight from the pieces GLB by their shard ids, which `content/dioramas/pump-house.json` lists as clickable pieces. A rebake must keep the 38 piece ids; the case 1 playthrough fails if a clue piece is missing.
 
 The audit measures the rendered vertices and the cooked convex cells at every track sample. A diagnostic replay checks the closing speed at the contact point, counts impacts for each physical pair and identifies the incoming body at a wake. A collision can transmit through an intervening shard in the same solver substep. The report includes those contacts, the still-air control and the case measurements on main.
 
