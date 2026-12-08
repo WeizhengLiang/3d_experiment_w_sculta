@@ -38,7 +38,7 @@ test('the preview draws the title scene with the WebGL 2 backend', async ({ page
   await expect(page.locator('#state')).toHaveText('title');
   expect(title.build.length).toBeGreaterThan(0);
   await expect(page.locator('#build')).toContainText(title.build);
-  await expect(page.getByRole('img', { name: 'Clay box on a ground plane' })).toBeVisible();
+  await expect(page.getByRole('img', { name: 'Pump-house diorama at dusk' })).toBeVisible();
   expect(await page.locator('canvas').evaluate(canvas =>
     canvas instanceof HTMLCanvasElement && canvas.getContext('webgl2') instanceof WebGL2RenderingContext,
   )).toBe(true);

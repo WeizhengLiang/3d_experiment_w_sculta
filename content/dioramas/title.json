@@ -1,0 +1,67 @@
+{
+  "id": "title",
+  "sizeM": [16.5, 13],
+  "models": [
+    {
+      "id": "pump-house", "url": "./assets/models/pump-house.glb",
+      "at": [0, 0, 0], "rotDeg": [0, 0, 0], "material": "clay"
+    },
+    {
+      "id": "boardwalk", "url": "./assets/models/boardwalk.glb",
+      "at": [-4.3, 0, 1.05], "rotDeg": [0, -8, 0], "material": "wood"
+    },
+    {
+      "id": "cistern", "url": "./assets/models/brine-cistern.glb",
+      "at": [5.5, 0, -2.8], "rotDeg": [0, -15, 0], "material": "metal"
+    },
+    {
+      "id": "drying-shed", "url": "./assets/models/drying-shed.glb",
+      "at": [-3.9, 0, -4.6], "rotDeg": [0, 5, 0], "material": "wood"
+    },
+    {
+      "id": "tool-shed", "url": "./assets/models/tool-shed.glb",
+      "at": [-6.35, 0, -1.8], "rotDeg": [0, 10, 0], "material": "clay"
+    },
+    {
+      "id": "settling-vat", "url": "./assets/models/settling-vat.glb",
+      "at": [2.7, 0, -5.0], "rotDeg": [0, -20, 0], "material": "wood"
+    },
+    {
+      "id": "salt-heap", "url": "./assets/models/salt-heap.glb",
+      "at": [-0.9, 0, -5.25], "rotDeg": [0, 12, 0], "material": "salt"
+    },
+    {
+      "id": "scraper-rake", "url": "./assets/models/scraper-rake.glb",
+      "at": [-6.65, 0, -0.22], "rotDeg": [0, 160, 0], "material": "wood"
+    },
+    {
+      "id": "tined-rake", "url": "./assets/models/tined-rake.glb",
+      "at": [-5.65, 0, -0.2], "rotDeg": [0, 160, 0], "material": "wood"
+    },
+    {
+      "id": "fence", "url": "./assets/models/fence.glb",
+      "at": [6.05, 0, -5.25], "rotDeg": [0, 5, 0], "material": "wood"
+    },
+    {
+      "id": "salt-windrow", "url": "./assets/models/salt-windrow.glb",
+      "at": [3.59, -0.17, 1.72], "rotDeg": [0, 8, 0], "material": "salt"
+    },
+    {
+      "id": "pump-keeper", "url": "./assets/models/pump-keeper.glb",
+      "at": [4.9, 0, 3.2], "rotDeg": [0, -62, 0], "material": "clay"
+    },
+    {
+      "id": "neighbour", "url": "./assets/models/neighbour.glb",
+      "at": [-4.5, 0.53, 1.02], "rotDeg": [0, 58, 0], "material": "cloth"
+    },
+    {
+      "id": "harvester", "url": "./assets/models/harvester.glb",
+      "at": [-2.7, 0, 3.1], "rotDeg": [0, 124, 0], "material": "cloth"
+    }
+  ],
+  "camera": {
+    "target": [-2.7, 0.32, 1.7], "distance": 46, "pitchDeg": 28, "yawDeg": 32,
+    "orbitLimitDeg": 0, "zoom": [46, 46]
+  },
+  "light": "dusk"
+}
