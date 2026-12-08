@@ -66,5 +66,10 @@
   "pump.cause.saw": "Someone sawed through the middle of the beam.",
   "pump.cause.push": "Someone shoved the beam west off its posts.",
   "pump.feedback.retry": "Ivo turns the plate over again. “Start with what landed first. Then show me which way the timber went and what its broken ends feel like.”",
-  "pump.feedback.correct": "Solved. The keeper bolt had rusted almost through under its head. The joint let go, the beam snapped and the wind carried it east. Ivo sets the scraps in his cap. “Bring me the spanner,” he says. “There's another of these on your family's pump.”"
+  "pump.feedback.correct": "Solved. The keeper bolt had rusted almost through under its head. The joint let go, the beam snapped and the wind carried it east. Ivo sets the scraps in his cap. “Bring me the spanner,” he says. “There's another of these on your family's pump.”",
+  "caravan.object.wheel": "Cart wheel",
+  "caravan.object.bedSand": "Sand on the cart bed",
+  "caravan.object.canopySand": "Sand on the canopy",
+  "caravan.object.trough": "Water trough",
+  "caravan.object.sack": "Stamped salt sack"
 }

@@ -1,32 +1,61 @@
 {
   "id": "caravan-stop",
-  "sizeM": [15, 11],
+  "sizeM": [
+    15,
+    11
+  ],
   "light": "calm",
   "camera": {
-    "target": [-0.25, 0.65, -0.6],
+    "target": [
+      -0.25,
+      0.65,
+      -0.6
+    ],
     "distance": 21.5,
     "pitchDeg": 35,
     "yawDeg": 10,
     "orbitLimitDeg": 65,
-    "zoom": [6, 27]
+    "zoom": [
+      6,
+      27
+    ]
   },
   "models": [
     {
       "id": "caravan-cart",
       "url": "./assets/pieces/caravan-cart-rig.glb",
-      "at": [-2.7, 0, 0],
-      "rotDeg": [0, 90, 0],
+      "at": [
+        -2.7,
+        0,
+        0
+      ],
+      "rotDeg": [
+        0,
+        90,
+        0
+      ],
       "material": "wood",
       "breakable": {
         "piecesUrl": "./assets/pieces/caravan-cart.glb",
-        "kind": "snap"
+        "kind": "snap",
+        "clickablePieces": {
+          "cart-wheel-west": "caravan.object.wheel"
+        }
       }
     },
     {
       "id": "market-stall",
       "url": "./assets/pieces/market-stall-rig.glb",
-      "at": [2, 0, 0],
-      "rotDeg": [0, 0, 0],
+      "at": [
+        2,
+        0,
+        0
+      ],
+      "rotDeg": [
+        0,
+        0,
+        0
+      ],
       "material": "cloth",
       "breakable": {
         "piecesUrl": "./assets/pieces/market-stall.glb",
@@ -36,119 +65,200 @@
     {
       "id": "storm-sand",
       "url": "./assets/pieces/storm-sand-rig.glb",
-      "at": [0, 0, 0],
-      "rotDeg": [0, 0, 0],
+      "at": [
+        0,
+        0,
+        0
+      ],
+      "rotDeg": [
+        0,
+        0,
+        0
+      ],
       "material": "salt",
       "breakable": {
         "piecesUrl": "./assets/pieces/storm-sand.glb",
-        "kind": "snap"
+        "kind": "snap",
+        "clickablePieces": {
+          "cart-bed-sand": "caravan.object.bedSand",
+          "stall-canopy-sand": "caravan.object.canopySand"
+        }
       }
-    },
-    {
-      "id": "cart-wheel-west",
-      "url": "data:,%7B%22asset%22%3A%7B%22version%22%3A%222.0%22%7D%2C%22scene%22%3A0%2C%22scenes%22%3A%5B%7B%22nodes%22%3A%5B0%5D%7D%5D%2C%22nodes%22%3A%5B%7B%22mesh%22%3A0%7D%5D%2C%22meshes%22%3A%5B%7B%22name%22%3A%22cart-wheel-west%22%2C%22primitives%22%3A%5B%7B%22attributes%22%3A%7B%22POSITION%22%3A0%2C%22NORMAL%22%3A1%7D%2C%22indices%22%3A2%7D%2C%7B%22attributes%22%3A%7B%22POSITION%22%3A3%2C%22NORMAL%22%3A4%7D%2C%22indices%22%3A5%7D%2C%7B%22attributes%22%3A%7B%22POSITION%22%3A6%2C%22NORMAL%22%3A7%7D%2C%22indices%22%3A8%7D%2C%7B%22attributes%22%3A%7B%22POSITION%22%3A9%2C%22NORMAL%22%3A10%7D%2C%22indices%22%3A11%7D%2C%7B%22attributes%22%3A%7B%22POSITION%22%3A12%2C%22NORMAL%22%3A13%7D%2C%22indices%22%3A14%7D%5D%7D%5D%2C%22accessors%22%3A%5B%7B%22bufferView%22%3A0%2C%22componentType%22%3A5126%2C%22count%22%3A288%2C%22max%22%3A%5B0.12000012397766113%2C0.12000000476837158%2C0.12000000476837158%5D%2C%22min%22%3A%5B-0.11999988555908203%2C-0.12000000476837158%2C-0.1199999451637268%5D%2C%22type%22%3A%22VEC3%22%7D%2C%7B%22bufferView%22%3A1%2C%22componentType%22%3A5126%2C%22count%22%3A288%2C%22type%22%3A%22VEC3%22%7D%2C%7B%22bufferView%22%3A2%2C%22componentType%22%3A5123%2C%22count%22%3A462%2C%22type%22%3A%22SCALAR%22%7D%2C%7B%22bufferView%22%3A3%2C%22componentType%22%3A5126%2C%22count%22%3A32%2C%22max%22%3A%5B0.07493877410888672%2C0.0749388337135315%2C-0.1199999451637268%5D%2C%22min%22%3A%5B-0.07493877410888672%2C-0.0749388337135315%2C-0.1199999451637268%5D%2C%22type%22%3A%22VEC3%22%7D%2C%7B%22bufferView%22%3A4%2C%22componentType%22%3A5126%2C%22count%22%3A32%2C%22type%22%3A%22VEC3%22%7D%2C%7B%22bufferView%22%3A5%2C%22componentType%22%3A5123%2C%22count%22%3A90%2C%22type%22%3A%22SCALAR%22%7D%2C%7B%22bufferView%22%3A6%2C%22componentType%22%3A5126%2C%22count%22%3A288%2C%22max%22%3A%5B0.6500000953674316%2C0.6499999761581421%2C0.042526423931121826%5D%2C%22min%22%3A%5B-0.6499998569488525%2C-0.6499999761581421%2C-0.08252638578414917%5D%2C%22type%22%3A%22VEC3%22%7D%2C%7B%22bufferView%22%3A7%2C%22componentType%22%3A5126%2C%22count%22%3A288%2C%22type%22%3A%22VEC3%22%7D%2C%7B%22bufferView%22%3A8%2C%22componentType%22%3A5123%2C%22count%22%3A576%2C%22type%22%3A%22SCALAR%22%7D%2C%7B%22bufferView%22%3A9%2C%22componentType%22%3A5126%2C%22count%22%3A576%2C%22max%22%3A%5B0.6360001564025879%2C0.6360000371932983%2C0.033959269523620605%5D%2C%22min%22%3A%5B-0.6359999179840088%2C-0.6359999775886536%2C-0.07395923137664795%5D%2C%22type%22%3A%22VEC3%22%7D%2C%7B%22bufferView%22%3A10%2C%22componentType%22%3A5126%2C%22count%22%3A576%2C%22type%22%3A%22VEC3%22%7D%2C%7B%22bufferView%22%3A11%2C%22componentType%22%3A5123%2C%22count%22%3A864%2C%22type%22%3A%22SCALAR%22%7D%2C%7B%22bufferView%22%3A12%2C%22componentType%22%3A5126%2C%22count%22%3A480%2C%22max%22%3A%5B0.5418229103088379%2C0.565000057220459%2C0.014968812465667725%5D%2C%22min%22%3A%5B-0.5418226718902588%2C-0.5649999380111694%2C-0.05496877431869507%5D%2C%22type%22%3A%22VEC3%22%7D%2C%7B%22bufferView%22%3A13%2C%22componentType%22%3A5126%2C%22count%22%3A480%2C%22type%22%3A%22VEC3%22%7D%2C%7B%22bufferView%22%3A14%2C%22componentType%22%3A5123%2C%22count%22%3A660%2C%22type%22%3A%22SCALAR%22%7D%5D%2C%22bufferViews%22%3A%5B%7B%22buffer%22%3A0%2C%22byteLength%22%3A3456%2C%22byteOffset%22%3A167800%2C%22target%22%3A34962%7D%2C%7B%22buffer%22%3A0%2C%22byteLength%22%3A3456%2C%22byteOffset%22%3A171256%2C%22target%22%3A34962%7D%2C%7B%22buffer%22%3A0%2C%22byteLength%22%3A924%2C%22byteOffset%22%3A174712%2C%22target%22%3A34963%7D%2C%7B%22buffer%22%3A0%2C%22byteLength%22%3A384%2C%22byteOffset%22%3A175636%2C%22target%22%3A34962%7D%2C%7B%22buffer%22%3A0%2C%22byteLength%22%3A384%2C%22byteOffset%22%3A176020%2C%22target%22%3A34962%7D%2C%7B%22buffer%22%3A0%2C%22byteLength%22%3A180%2C%22byteOffset%22%3A176404%2C%22target%22%3A34963%7D%2C%7B%22buffer%22%3A0%2C%22byteLength%22%3A3456%2C%22byteOffset%22%3A176584%2C%22target%22%3A34962%7D%2C%7B%22buffer%22%3A0%2C%22byteLength%22%3A3456%2C%22byteOffset%22%3A180040%2C%22target%22%3A34962%7D%2C%7B%22buffer%22%3A0%2C%22byteLength%22%3A1152%2C%22byteOffset%22%3A183496%2C%22target%22%3A34963%7D%2C%7B%22buffer%22%3A0%2C%22byteLength%22%3A6912%2C%22byteOffset%22%3A184648%2C%22target%22%3A34962%7D%2C%7B%22buffer%22%3A0%2C%22byteLength%22%3A6912%2C%22byteOffset%22%3A191560%2C%22target%22%3A34962%7D%2C%7B%22buffer%22%3A0%2C%22byteLength%22%3A1728%2C%22byteOffset%22%3A198472%2C%22target%22%3A34963%7D%2C%7B%22buffer%22%3A0%2C%22byteLength%22%3A5760%2C%22byteOffset%22%3A200200%2C%22target%22%3A34962%7D%2C%7B%22buffer%22%3A0%2C%22byteLength%22%3A5760%2C%22byteOffset%22%3A205960%2C%22target%22%3A34962%7D%2C%7B%22buffer%22%3A0%2C%22byteLength%22%3A1320%2C%22byteOffset%22%3A166480%2C%22target%22%3A34963%7D%5D%2C%22buffers%22%3A%5B%7B%22uri%22%3A%22.%2Fassets%2Fpieces%2Fcaravan-cart.glb%22%2C%22byteLength%22%3A211720%7D%5D%7D",
-      "at": [0, -10000, 0],
-      "rotDeg": [0, 0, 0],
-      "material": "metal",
-      "clickable": true
-    },
-    {
-      "id": "cart-bed-sand",
-      "url": "data:,%7B%22asset%22%3A%7B%22version%22%3A%222.0%22%7D%2C%22scene%22%3A0%2C%22scenes%22%3A%5B%7B%22nodes%22%3A%5B0%5D%7D%5D%2C%22nodes%22%3A%5B%7B%22mesh%22%3A0%7D%5D%2C%22meshes%22%3A%5B%7B%22name%22%3A%22cart-bed-sand%22%2C%22primitives%22%3A%5B%7B%22attributes%22%3A%7B%22POSITION%22%3A0%2C%22NORMAL%22%3A1%7D%2C%22indices%22%3A2%7D%5D%7D%5D%2C%22accessors%22%3A%5B%7B%22bufferView%22%3A0%2C%22componentType%22%3A5126%2C%22count%22%3A280%2C%22max%22%3A%5B0.655695915222168%2C0.08608406782150269%2C0.3500000238418579%5D%2C%22min%22%3A%5B-0.655695915222168%2C-0.08608409762382507%2C-0.3500000238418579%5D%2C%22type%22%3A%22VEC3%22%7D%2C%7B%22bufferView%22%3A1%2C%22componentType%22%3A5126%2C%22count%22%3A280%2C%22type%22%3A%22VEC3%22%7D%2C%7B%22bufferView%22%3A2%2C%22componentType%22%3A5123%2C%22count%22%3A468%2C%22type%22%3A%22SCALAR%22%7D%5D%2C%22bufferViews%22%3A%5B%7B%22buffer%22%3A0%2C%22byteLength%22%3A3360%2C%22byteOffset%22%3A1900%2C%22target%22%3A34962%7D%2C%7B%22buffer%22%3A0%2C%22byteLength%22%3A3360%2C%22byteOffset%22%3A5260%2C%22target%22%3A34962%7D%2C%7B%22buffer%22%3A0%2C%22byteLength%22%3A936%2C%22byteOffset%22%3A8620%2C%22target%22%3A34963%7D%5D%2C%22buffers%22%3A%5B%7B%22uri%22%3A%22.%2Fassets%2Fpieces%2Fstorm-sand.glb%22%2C%22byteLength%22%3A17356%7D%5D%7D",
-      "at": [0, -10000, 0],
-      "rotDeg": [0, 0, 0],
-      "material": "salt",
-      "clickable": true
-    },
-    {
-      "id": "stall-canopy-sand",
-      "url": "data:,%7B%22asset%22%3A%7B%22version%22%3A%222.0%22%7D%2C%22scene%22%3A0%2C%22scenes%22%3A%5B%7B%22nodes%22%3A%5B0%5D%7D%5D%2C%22nodes%22%3A%5B%7B%22mesh%22%3A0%7D%5D%2C%22meshes%22%3A%5B%7B%22name%22%3A%22stall-canopy-sand%22%2C%22primitives%22%3A%5B%7B%22attributes%22%3A%7B%22POSITION%22%3A0%2C%22NORMAL%22%3A1%7D%2C%22indices%22%3A2%7D%5D%7D%5D%2C%22accessors%22%3A%5B%7B%22bufferView%22%3A0%2C%22componentType%22%3A5126%2C%22count%22%3A286%2C%22max%22%3A%5B0.6556960344314575%2C0.2273721694946289%2C0.36000001430511475%5D%2C%22min%22%3A%5B-0.6556960344314575%2C-0.2273721694946289%2C-0.36000001430511475%5D%2C%22type%22%3A%22VEC3%22%7D%2C%7B%22bufferView%22%3A1%2C%22componentType%22%3A5126%2C%22count%22%3A286%2C%22type%22%3A%22VEC3%22%7D%2C%7B%22bufferView%22%3A2%2C%22componentType%22%3A5123%2C%22count%22%3A468%2C%22type%22%3A%22SCALAR%22%7D%5D%2C%22bufferViews%22%3A%5B%7B%22buffer%22%3A0%2C%22byteLength%22%3A3432%2C%22byteOffset%22%3A9556%2C%22target%22%3A34962%7D%2C%7B%22buffer%22%3A0%2C%22byteLength%22%3A3432%2C%22byteOffset%22%3A12988%2C%22target%22%3A34962%7D%2C%7B%22buffer%22%3A0%2C%22byteLength%22%3A936%2C%22byteOffset%22%3A16420%2C%22target%22%3A34963%7D%5D%2C%22buffers%22%3A%5B%7B%22uri%22%3A%22.%2Fassets%2Fpieces%2Fstorm-sand.glb%22%2C%22byteLength%22%3A17356%7D%5D%7D",
-      "at": [0, -10000, 0],
-      "rotDeg": [0, 0, 0],
-      "material": "salt",
-      "clickable": true
     },
     {
       "id": "rest-stop-shelter",
       "url": "./assets/models/rest-stop-shelter.glb",
-      "at": [-4.8, 0, -3.35],
-      "rotDeg": [0, 8, 0],
+      "at": [
+        -4.8,
+        0,
+        -3.35
+      ],
+      "rotDeg": [
+        0,
+        8,
+        0
+      ],
       "material": "wood"
     },
     {
       "id": "water-trough",
       "url": "./assets/models/water-trough.glb",
-      "at": [3.8, 0, -3.1],
-      "rotDeg": [0, -18, 0],
+      "at": [
+        3.8,
+        0,
+        -3.1
+      ],
+      "rotDeg": [
+        0,
+        -18,
+        0
+      ],
       "material": "clay",
-      "clickable": true
+      "clickable": true,
+      "nameId": "caravan.object.trough"
     },
     {
       "id": "stamped-sack",
       "url": "./assets/models/salt-sack.glb",
-      "at": [-4.65, 0, -1.17],
-      "rotDeg": [0, 10, 0],
+      "at": [
+        -4.65,
+        0,
+        -1.17
+      ],
+      "rotDeg": [
+        0,
+        10,
+        0
+      ],
       "material": "cloth",
-      "clickable": true
+      "clickable": true,
+      "nameId": "caravan.object.sack"
     },
     {
       "id": "sack-2",
       "url": "./assets/models/salt-sack.glb",
-      "at": [-5.22, 0, -1.64],
-      "rotDeg": [0, -9, 0],
+      "at": [
+        -5.22,
+        0,
+        -1.64
+      ],
+      "rotDeg": [
+        0,
+        -9,
+        0
+      ],
       "material": "cloth"
     },
     {
       "id": "sack-3",
       "url": "./assets/models/salt-sack.glb",
-      "at": [-4.52, 0, -1.83],
-      "rotDeg": [0, 16, 0],
+      "at": [
+        -4.52,
+        0,
+        -1.83
+      ],
+      "rotDeg": [
+        0,
+        16,
+        0
+      ],
       "material": "cloth"
     },
     {
       "id": "sack-4",
       "url": "./assets/models/salt-sack.glb",
-      "at": [-5.18, 0, -2.32],
-      "rotDeg": [0, 24, 0],
+      "at": [
+        -5.18,
+        0,
+        -2.32
+      ],
+      "rotDeg": [
+        0,
+        24,
+        0
+      ],
       "material": "cloth"
     },
     {
       "id": "sack-5",
       "url": "./assets/models/salt-sack.glb",
-      "at": [-4.52, 0, -2.55],
-      "rotDeg": [0, -12, 0],
+      "at": [
+        -4.52,
+        0,
+        -2.55
+      ],
+      "rotDeg": [
+        0,
+        -12,
+        0
+      ],
       "material": "cloth"
     },
     {
       "id": "sack-6",
       "url": "./assets/models/salt-sack.glb",
-      "at": [-4.94, 0, -2.99],
-      "rotDeg": [0, 5, 0],
+      "at": [
+        -4.94,
+        0,
+        -2.99
+      ],
+      "rotDeg": [
+        0,
+        5,
+        0
+      ],
       "material": "cloth"
     },
     {
       "id": "trader",
       "url": "./assets/models/trader.glb",
-      "at": [4.75, 0, 1.6],
-      "rotDeg": [0, -50, 0],
+      "at": [
+        4.75,
+        0,
+        1.6
+      ],
+      "rotDeg": [
+        0,
+        -50,
+        0
+      ],
       "material": "clay",
-      "clickable": true
+      "clickable": true,
+      "nameId": "caravan.trader.name"
     },
     {
       "id": "neighbour",
       "url": "./assets/models/neighbour.glb",
-      "at": [2.25, 0, -2.9],
-      "rotDeg": [0, -8, 0],
+      "at": [
+        2.25,
+        0,
+        -2.9
+      ],
+      "rotDeg": [
+        0,
+        -8,
+        0
+      ],
       "material": "clay",
-      "clickable": true
+      "clickable": true,
+      "nameId": "caravan.neighbour.name"
     },
     {
       "id": "porter",
       "url": "./assets/models/harvester.glb",
-      "at": [-5.9, 0, -0.55],
-      "rotDeg": [0, 40, 0],
+      "at": [
+        -5.9,
+        0,
+        -0.55
+      ],
+      "rotDeg": [
+        0,
+        40,
+        0
+      ],
       "material": "clay",
-      "clickable": true
+      "clickable": true,
+      "nameId": "caravan.porter.name"
     }
   ]
 }

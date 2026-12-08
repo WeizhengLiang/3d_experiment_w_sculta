@@ -1,50 +1,32 @@
 import { readFileSync } from 'node:fs';
-import { NodeIO, type GLTF } from '@gltf-transform/core';
-import { assert, expect, it } from 'vitest';
+import { NodeIO } from '@gltf-transform/core';
+import { expect, it } from 'vitest';
+import puzzle from '../../../content/cases/case2.json';
 import diorama from '../../../content/dioramas/caravan-stop.json';
+import strings from '../../../content/strings/en.json';
 
+const text: Record<string, string> = strings;
+
+// Clue pieces are real shards picked from the pieces GLB by id (#62); no staged stand-ins.
 it.each([
-  { id: 'cart-wheel-west', library: 'caravan-cart', material: 'metal' },
-  { id: 'cart-bed-sand', library: 'storm-sand', material: 'salt' },
-  { id: 'stall-canopy-sand', library: 'storm-sand', material: 'salt' },
-])('$id uses the named mesh from the shipped $library GLB', async ({ id, library, material }) => {
-  const uri = `./assets/pieces/${library}.glb`;
-  const glb = readFileSync(`public/${uri}`);
-  const { json } = await new NodeIO().binaryToJSON(glb);
-  const node = json.nodes?.find(node => node.name === id);
-  assert.isDefined(node?.mesh, id);
-  const mesh = json.meshes?.[node.mesh];
-  assert.isDefined(mesh, id);
+  { id: 'cart-wheel-west', library: 'caravan-cart' },
+  { id: 'cart-bed-sand', library: 'storm-sand' },
+  { id: 'stall-canopy-sand', library: 'storm-sand' },
+])('$id is a named clickable piece of the shipped $library GLB', async ({ id, library }) => {
+  const model = diorama.models.find(m => m.breakable?.piecesUrl === `./assets/pieces/${library}.glb`);
+  const nameId = (model?.breakable as { clickablePieces?: Record<string, string> } | undefined)?.clickablePieces?.[id];
+  expect(nameId, id).toBeDefined();
+  expect(text[nameId!], nameId).toBeTruthy();
+  const { json } = await new NodeIO().binaryToJSON(readFileSync(`public/assets/pieces/${library}.glb`));
+  expect(json.nodes?.some(node => node.name === id && node.mesh !== undefined), id).toBe(true);
+  expect(diorama.models.some(m => m.id === id), `${id} has no staged stand-in model`).toBe(false);
+});
 
-  // The inline glTF addresses the whole GLB, including the header, JSON chunk and BIN header.
-  const binaryStart = 12 + 8 + glb.readUInt32LE(12) + 8;
-  const accessors: GLTF.IAccessor[] = [];
-  const bufferViews: GLTF.IBufferView[] = [];
-  function copyAccessor(index: number) {
-    const accessor = json.accessors?.[index];
-    assert.isDefined(accessor?.bufferView);
-    const view = json.bufferViews?.[accessor.bufferView];
-    assert.isDefined(view);
-    const bufferView = bufferViews.length;
-    bufferViews.push({ ...view, byteOffset: binaryStart + (view.byteOffset ?? 0) });
-    return accessors.push({ ...accessor, bufferView }) - 1;
+it('gives every clue object and every villager a spoken name', () => {
+  const pieces = new Set(diorama.models.flatMap(m =>
+    Object.keys((m.breakable as { clickablePieces?: Record<string, string> } | undefined)?.clickablePieces ?? {})));
+  for (const id of [...puzzle.clues.map(clue => clue.objectId), ...puzzle.characters.map(c => c.id)]) {
+    const model = diorama.models.find(m => m.id === id) as { clickable?: boolean; nameId?: string } | undefined;
+    expect(pieces.has(id) || (model?.clickable === true && !!text[model.nameId ?? '']), id).toBe(true);
   }
-  const primitives = mesh.primitives.map(({ attributes, indices, material: _material, ...rest }) => {
-    assert.isDefined(indices);
-    return {
-      ...rest,
-      attributes: Object.fromEntries(Object.entries(attributes).map(([name, index]) => [name, copyAccessor(index)])),
-      indices: copyAccessor(indices),
-    };
-  });
-
-  const clue = diorama.models.find(model => model.id === id);
-  assert.isDefined(clue);
-  expect(clue).toMatchObject({ clickable: true, material, at: [0, -10000, 0], rotDeg: [0, 0, 0] });
-  expect(clue.url).toMatch(/^data:,/);
-  expect(JSON.parse(decodeURIComponent(clue.url.slice('data:,'.length)))).toEqual({
-    asset: { version: '2.0' }, scene: 0, scenes: [{ nodes: [0] }],
-    nodes: [{ mesh: 0 }], meshes: [{ name: id, primitives }],
-    accessors, bufferViews, buffers: [{ uri, byteLength: glb.length }],
-  });
 });
