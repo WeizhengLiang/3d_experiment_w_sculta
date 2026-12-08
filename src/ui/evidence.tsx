@@ -1,5 +1,5 @@
 import type { RefObject } from 'preact';
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { CaseView } from '../case/schema';
 import type { AudioService } from '../core/system';
 import type { CaseText } from './case-text';
@@ -38,7 +38,7 @@ export function Dialogue({ line, reduced, audio, next, backButton }: {
     }
     setLength(count);
   }
-  useEffect(() => { audio.voice(characterId, text); }, [characterId, text, audio]);
+  useLayoutEffect(() => { audio.voice(characterId, text); }, [characterId, text, audio]);
   useEffect(() => {
     if (complete) return;
     const start = performance.now();

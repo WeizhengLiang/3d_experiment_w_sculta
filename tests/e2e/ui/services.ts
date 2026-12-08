@@ -5,6 +5,15 @@ import { data } from './data';
 export const caseSystem: GameSystem = {
   id: 'case', order: 20,
   init(ctx) {
+    // The fixture has a stationary diorama. Draw scene changes once so software
+    // WebGL doesn't compete with keyboard input, pointer actions and axe scans.
+    let pendingFrame = 0;
+    const redraw = () => {
+      cancelAnimationFrame(pendingFrame);
+      pendingFrame = requestAnimationFrame(() => window.__salt!.step(0));
+    };
+    ctx.events.on('state:change', redraw);
+    ctx.events.on('pick:hover', redraw);
     const view: CaseView = {
       caseId: data.id, solved: ctx.save.load().save.casesSolved.includes(data.id),
       clues: data.clues.map(({ id }) => ({ id, found: id === 'latch' })),
@@ -45,6 +54,9 @@ export const caseSystem: GameSystem = {
         return { correct, feedbackId, wrongLinks: [] };
       },
     });
+  },
+  frame({ renderer }) {
+    void renderer.setAnimationLoop(null);
   },
 };
 

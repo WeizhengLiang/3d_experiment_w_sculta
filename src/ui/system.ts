@@ -10,6 +10,9 @@ export default {
   init(ctx) {
     if (typeof document === 'undefined') return;
     root = ctx.uiRoot;
+    // Input uses document order to distinguish entering the scene forwards from Shift+Tab.
+    const canvas = ctx.renderer.domElement;
+    if (root.parentElement === canvas.parentElement) canvas.before(root);
     render(h(Overlay, { ctx }), root);
   },
   dispose() {

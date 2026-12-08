@@ -17,7 +17,7 @@ async function open(page: Page, { size = 1, save, reducedMotion = true, holdStor
     settings: { ...defaultSettings(), keyBindings, textSize: size, reducedMotion }, save,
   });
   await page.route('**/content/dioramas/pump-house.json', route => route.fulfill({
-    json: { ...diorama, id: 'pump-house', models: [{ ...diorama.models[0], id: 'keeper' }] },
+    json: { ...diorama, id: 'pump-house', models: [{ ...diorama.models[1], id: 'keeper' }, diorama.models[0]] },
   }));
   for (const [path, replacement] of [
     ['case/system', 'caseSystem as default'], ['audio/system', 'audioSystem as default'],
@@ -29,6 +29,7 @@ async function open(page: Page, { size = 1, save, reducedMotion = true, holdStor
     }));
   }
   await page.goto(holdStorm ? '/?tier=webgl2&holdStorm' : '/?tier=webgl2');
+  await page.waitForFunction(() => window.__salt?.ready());
   await expect(page.getByRole('heading', { name: 'After the Salt Storm' })).toBeVisible();
 }
 
@@ -67,8 +68,10 @@ test('the rendered canvas shows through the title, Settings and Credits', async 
 test('keyboard only moves from the toolbar to scene picking and back', async ({ page }) => {
   await open(page);
   await activate(page, 'Start');
+  const canvas = page.locator('#scene');
   await activate(page, 'Explore scene');
-  await page.keyboard.press('Tab');
+  await expect(canvas).toBeFocused();
+  await expect(canvas).toHaveJSProperty('tabIndex', 0);
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { name: 'Mara' })).toBeVisible();
   await page.keyboard.press('Escape');
@@ -79,6 +82,17 @@ test('keyboard only moves from the toolbar to scene picking and back', async ({ 
   await expect(page.getByRole('heading', { name: 'Notebook' })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(button(page, 'Notebook')).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(button(page, 'Explore scene')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Tab');
+  await expect(canvas).toBeFocused();
+  await page.keyboard.press('Enter');
+  const picks = await page.evaluate(() => window.__salt!.events
+    .filter(event => event.type === 'pick:select').map(event => event.payload.objectId));
+  expect(picks).toEqual(['keeper', 'right']);
+  await page.keyboard.press('Escape');
+  await expect(button(page, 'Explore scene')).toBeFocused();
 });
 
 test('keyboard only opens Settings, saves a change and returns focus to Settings', async ({ page }) => {

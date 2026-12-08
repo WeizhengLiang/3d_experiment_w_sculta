@@ -233,11 +233,7 @@ export function Overlay({ ctx }: { ctx: GameContext }) {
       return <div ref={root} class="salt-ui salt-tools" style={{ fontSize }}>
         <nav class="salt-toolbar" aria-label={ui.investigate} tabIndex={-1}>
           {screen === 'investigate' && <>
-            {action(ui.explore, () => {
-              const canvas = ctx.renderer.domElement;
-              canvas.tabIndex = -1;
-              canvas.focus();
-            }, 'explore')}
+            {action(ui.explore, () => ctx.renderer.domElement.focus(), 'explore')}
             {action(ui.notebook, () => setLayer({ kind: 'notebook' }), 'notebook')}
             {[...witnesses].map(id => action(ui.talk.replace('{speaker}', () => copy.speaker(id)),
               () => talkTo(id), 'talk-' + id))}
