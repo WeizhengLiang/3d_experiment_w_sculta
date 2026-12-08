@@ -1,7 +1,7 @@
 import { h, render } from 'preact';
 import {
-  BoxGeometry, Color, DirectionalLight, HemisphereLight, Mesh, MeshStandardMaterial,
-  MathUtils, PerspectiveCamera, PlaneGeometry, Scene, Vector3, WebGPUCoordinateSystem, WebGPURenderer,
+  DirectionalLight, HemisphereLight, MathUtils, PerspectiveCamera, Scene,
+  Vector3, WebGPUCoordinateSystem, WebGPURenderer,
 } from 'three/webgpu';
 import { GameClock } from './core/clock';
 import { createTestHook } from './core/debug';
@@ -11,9 +11,13 @@ import { settingsStore } from './core/settings';
 import { StateMachine } from './core/state';
 import { ServiceRegistry, SystemRunner, type GameContext, type GameSystem } from './core/system';
 import { requestedTier, resolveTier } from './core/tier';
+import titlePoster from './core/title-poster.webp';
 
 async function boot() {
   const canvas = document.querySelector<HTMLCanvasElement>('#scene')!;
+  canvas.setAttribute('aria-label', 'Salt works diorama');
+  // A still of the same camera frame covers the first paint and slow model transfers.
+  canvas.style.background = `center / cover url("${titlePoster}")`;
   const hud = document.getElementById('hud')!;
   const uiRoot = document.createElement('div');
   uiRoot.id = 'ui';
@@ -36,8 +40,9 @@ async function boot() {
     render(h('div', null,
       ...notices.map(notice => h('p', { role: 'alert' }, notice)),
       h('footer', null,
-        h('span', { id: 'state', 'aria-label': 'Current state' }, machine.state),
-        h('span', { id: 'build' }, `build ${__BUILD_ID__}`),
+        import.meta.env.VITE_TEST_HOOKS === '1' &&
+          h('span', { id: 'state', 'aria-label': 'Current state' }, machine.state),
+        h('span', { id: 'build', style: { marginInlineStart: 'auto' } }, `build ${__BUILD_ID__}`),
       ),
     ), hud);
   }
@@ -45,7 +50,7 @@ async function boot() {
     notices.push(notice);
     drawHud();
   }
-  bus.on('state:change', drawHud);
+  if (import.meta.env.VITE_TEST_HOOKS === '1') bus.on('state:change', drawHud);
   drawHud();
 
   const override = requestedTier(location.search, settingsStore.load().qualityTierOverride);
@@ -56,17 +61,6 @@ async function boot() {
   renderer.shadowMap.enabled = true;
 
   const scene = new Scene();
-  scene.background = new Color(0xe7d9c5);
-  const ground = new Mesh(new PlaneGeometry(100, 100), new MeshStandardMaterial({ color: 0xddcbb0 }));
-  ground.rotation.x = -Math.PI / 2;
-  ground.receiveShadow = true;
-  scene.add(ground);
-
-  const box = new Mesh(new BoxGeometry(2, 2, 2), new MeshStandardMaterial({ color: 0xb76e4d, roughness: 1 }));
-  box.position.y = 1;
-  box.castShadow = true;
-  scene.add(box);
-
   const key = new DirectionalLight(0xffe8c9, 2.5);
   key.position.set(-4, 7, 5);
   key.castShadow = true;
@@ -78,17 +72,27 @@ async function boot() {
   camera.position.set(7, 7, 10);
   const target = new Vector3(0, 0.8, 0);
   camera.lookAt(target);
-  const titleDistance = camera.position.distanceTo(target);
+  const defaultDistance = camera.position.distanceTo(target);
   function resize() {
     const { clientWidth: width, clientHeight: height } = canvas;
     camera.aspect = width / height;
-    const halfHeight = Math.max(3, 3 / camera.aspect);
-    camera.fov = MathUtils.radToDeg(2 * Math.atan(halfHeight / titleDistance));
+    if (machine.state === 'title') camera.setFocalLength(58);
+    else {
+      const halfHeight = Math.max(3, 3 / camera.aspect);
+      camera.fov = MathUtils.radToDeg(2 * Math.atan(halfHeight / defaultDistance));
+    }
     camera.updateProjectionMatrix();
     renderer.setSize(width, height, false);
   }
   resize();
   window.addEventListener('resize', resize);
+  bus.on('state:change', ({ from, to }) => {
+    if (from === 'title') {
+      canvas.style.background = '';
+      canvas.setAttribute('aria-label', 'Salt works diorama');
+    }
+    if (from === 'title' || to === 'title') resize();
+  });
 
   const modules = import.meta.glob<GameSystem>(['./*/system.ts', '!./core/system.ts'], {
     eager: true, import: 'default',
@@ -104,7 +108,9 @@ async function boot() {
   console.info(`Systems: ${ids.join(', ')}`);
 
   let frameDrawn: (() => void) | undefined;
+  let titleLoaded = false;
   function renderFrame(alpha: number) {
+    if (machine.state === 'title' && !titleLoaded) return;
     systems.frame(alpha);
     renderer.render(scene, camera);
     frameDrawn?.();
@@ -114,8 +120,22 @@ async function boot() {
     window.__salt = debug.hook;
     frameDrawn = debug.frameDrawn;
   }
-  await renderer.compileAsync(scene, camera);
   machine.goto('title');
+  async function loadTitle() {
+    if (machine.state !== 'title') return;
+    try {
+      await ctx.services.get('diorama').load('title');
+      titleLoaded = true;
+      if (machine.state === 'title') canvas.setAttribute('aria-label', 'Pump-house diorama at dusk');
+    } catch {
+      if (machine.state === 'title') {
+        showNotice('The pump-house diorama could not be loaded.');
+        frameDrawn?.(); // The title remains usable on its still.
+      }
+    }
+  }
+  // Give the menu a paint before fetching the intact models. Case loads can supersede this one.
+  requestAnimationFrame(() => requestAnimationFrame(() => { void loadTitle(); }));
   let previous: number | undefined;
   document.addEventListener('visibilitychange', () => { previous = undefined; });
   await renderer.setAnimationLoop(now => {
@@ -128,5 +148,5 @@ async function boot() {
 void boot().catch(error => {
   const hud = document.getElementById('hud')!;
   const detail = error instanceof Error ? error.message : String(error);
-  render(h('p', { role: 'alert' }, `Unable to draw the test scene. ${detail}`), hud);
+  render(h('p', { role: 'alert' }, `Unable to draw the diorama. ${detail}`), hud);
 });
