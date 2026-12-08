@@ -1,0 +1,73 @@
+{
+  "id": "hub",
+  "sizeM": [15, 10],
+  "light": "calm",
+  "camera": {
+    "target": [0, 0.15, 0], "distance": 29, "pitchDeg": 35, "yawDeg": 24,
+    "orbitLimitDeg": 35, "zoom": [17, 32]
+  },
+  "models": [
+    {
+      "id": "family-house", "url": "./assets/models/family-house.glb",
+      "at": [0, 0, -0.45], "rotDeg": [0, -8, 0], "material": "clay"
+    },
+    {
+      "id": "west-rack", "url": "./assets/models/drying-rack.glb",
+      "at": [-4.75, 0, -2.55], "rotDeg": [0, 10, 0], "material": "wood"
+    },
+    {
+      "id": "salt-heaps", "url": "./assets/models/salt-heaps.glb",
+      "at": [-4.7, 0, -0.65], "rotDeg": [0, 10, 0], "material": "salt"
+    },
+    {
+      "id": "east-rack", "url": "./assets/models/drying-rack.glb",
+      "at": [4.75, 0, -1.9], "rotDeg": [0, -18, 0], "material": "wood"
+    },
+    {
+      "id": "fresh-salt", "url": "./assets/models/salt-heaps.glb",
+      "at": [4.7, 0, 0.1], "rotDeg": [0, -18, 0], "material": "salt"
+    },
+    {
+      "id": "works-cart", "url": "./assets/models/works-cart.glb",
+      "at": [-3.55, 0, 1.05], "rotDeg": [0, 55, 0], "material": "metal"
+    },
+    {
+      "id": "notice-board", "url": "./assets/models/notice-board.glb",
+      "at": [-5.7, 0, 2.95], "rotDeg": [0, 20, 0], "material": "wood"
+    },
+    {
+      "id": "harvester", "url": "./assets/models/harvester.glb",
+      "at": [2.15, 0, 1.4], "rotDeg": [0, 28, 0], "material": "cloth"
+    },
+    {
+      "id": "neighbour", "url": "./assets/models/neighbour.glb",
+      "at": [3.05, 0, 1.5], "rotDeg": [0, -52, 0], "material": "clay"
+    },
+    {
+      "id": "pump-marker", "url": "./assets/models/pump-marker.glb",
+      "at": [-3.5, 0, 3.45], "rotDeg": [0, 15, 0], "material": "clay", "clickable": true
+    },
+    {
+      "id": "caravan-marker", "url": "./assets/models/caravan-marker.glb",
+      "at": [0, 0, 3.55], "rotDeg": [0, 15, 0], "material": "wood", "clickable": true
+    },
+    {
+      "id": "beacon-marker", "url": "./assets/models/beacon-marker.glb",
+      "at": [3.5, 0, 3.45], "rotDeg": [0, 15, 0], "material": "metal", "clickable": true
+    }
+  ],
+  "caseMarkers": [
+    {
+      "caseId": "pump-house", "modelId": "pump-marker", "titleId": "pump.title",
+      "reveals": ["east-rack", "fresh-salt"], "changeTextId": "hub.pump.change"
+    },
+    {
+      "caseId": "caravan-stop", "modelId": "caravan-marker", "titleId": "caravan.title",
+      "reveals": ["works-cart"], "changeTextId": "hub.caravan.change"
+    },
+    {
+      "caseId": "beacon-tower", "modelId": "beacon-marker", "titleId": "beacon.title",
+      "reveals": ["neighbour"], "changeTextId": "hub.beacon.change"
+    }
+  ]
+}
