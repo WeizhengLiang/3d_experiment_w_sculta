@@ -17,7 +17,7 @@ test('a system init error stays visible when the game reaches title', async ({ p
       };`,
     }));
     await page.goto(new URL('/?tier=webgl2', server.resolvedUrls!.local[0]).href);
-    await expect(page.locator('#state')).toHaveText('title', { timeout: 45_000 });
+    await expect(page.getByRole('heading', { name: 'After the Salt Storm' })).toBeVisible({ timeout: 45_000 });
     const alert = page.getByRole('alert').filter({ hasText: 'vfx' });
     await expect(alert).toBeVisible();
     await expect(alert).toContainText('failed to prepare particles');
