@@ -6,23 +6,25 @@ import type { BoxSpec, Pose, RecordedBreak } from './track';
 const position = new Vector3();
 const rotation = new Quaternion();
 
-export function setPose(mesh: Mesh, pose: Pose) {
+export function setPose(mesh: Object3D, pose: Pose) {
   mesh.position.fromArray(pose);
   mesh.quaternion.fromArray(pose, 3);
 }
 
 export class Breakable {
   private readonly fragments = new Group();
-  private readonly recorded: { mesh: Mesh; frames: Pose[] }[] = [];
+  private readonly recorded: { mesh: Object3D; frames: Pose[] }[] = [];
   private readonly hidden: Object3D[] = [];
   private readonly outer: Material[];
-  private readonly inner: Material;
+  private inner?: Material;
 
-  constructor(readonly group: RecordedBreak, private readonly intact: Object3D, look: LookService) {
+  constructor(
+    readonly group: RecordedBreak, private readonly intact: Object3D, private readonly look: LookService,
+    readonly shards?: readonly Object3D[],
+  ) {
     const mesh = intact.getObjectByProperty('isMesh', true);
     const exterior = mesh instanceof Mesh ? mesh.material : look.material(group.material);
     this.outer = Array.isArray(exterior) ? exterior : [exterior];
-    this.inner = look.material(group.material, { inner: true });
   }
 
   get broken() { return this.fragments.parent !== null; }
@@ -40,13 +42,15 @@ export class Breakable {
 
     // Loaded model groups remain the raycast roots. Cancel their world transform
     // once so the fragments below them take the recorded world-space poses.
-    const parent = singleMesh ? scene : intact;
+    const parent = singleMesh ? intact.parent ?? scene : intact;
     parent.updateWorldMatrix(true, false);
     this.fragments.matrixAutoUpdate = false;
     this.fragments.matrix.copy(parent.matrixWorld).invert();
     parent.add(this.fragments);
-    for (const piece of group.pieces) {
-      const mesh = this.addBox(piece, piece.frames[frame - group.breakFrame]);
+    for (const [index, piece] of group.pieces.entries()) {
+      const mesh = this.shards ? this.shards[index] : this.makeBox(piece);
+      setPose(mesh, piece.frames[frame - group.breakFrame]);
+      this.fragments.add(mesh);
       this.recorded.push({ mesh, frames: piece.frames });
     }
     intact.getWorldPosition(position);
@@ -54,11 +58,13 @@ export class Breakable {
   }
 
   faceMaterials(box: BoxSpec) {
-    return Array.from({ length: 6 }, (_, face) =>
-      box.innerFaces.includes(face) ? this.inner : this.outer[face] ?? this.outer[0]);
+    return Array.from({ length: 6 }, (_, face) => {
+      if (box.innerFaces.includes(face)) return this.inner ??= this.look.material(this.group.material, { inner: true });
+      return this.outer[face] ?? this.outer[0];
+    });
   }
 
-  private addBox(box: BoxSpec, pose: Pose) {
+  private makeBox(box: BoxSpec) {
     const [x, y, z] = box.halfExtents;
     const geometry = new BoxGeometry(x * 2, y * 2, z * 2);
     const materials = this.faceMaterials(box);
@@ -79,8 +85,6 @@ export class Breakable {
     mesh.userData.objectId = this.group.objectId;
     mesh.castShadow = true;
     mesh.receiveShadow = true;
-    setPose(mesh, pose);
-    this.fragments.add(mesh);
     return mesh;
   }
 
@@ -97,7 +101,11 @@ export class Breakable {
 
   clear() {
     this.fragments.removeFromParent();
-    for (const mesh of this.fragments.children) if (mesh instanceof Mesh) mesh.geometry.dispose();
+    if (!this.shards) {
+      for (const mesh of this.fragments.children) if (mesh instanceof Mesh) mesh.geometry.dispose();
+    }
+    this.fragments.clear();
+    this.inner?.dispose();
     for (const node of this.hidden) node.visible = true;
   }
 }
