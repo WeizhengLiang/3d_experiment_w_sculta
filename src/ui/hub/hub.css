@@ -1,0 +1,31 @@
+.works-hub {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1em;
+  padding: clamp(.8rem, 3vw, 2.5rem) 4vw max(3.75rem, 8vh);
+}
+
+.works-hub header, .works-routes {
+  background: #fbf2df;
+  border: 1px solid var(--rule);
+  border-radius: .25em;
+  box-shadow: 0 2px 5px #41311d30;
+}
+
+.works-hub header { padding: .4em 1.1em; max-width: 36em; }
+.works-hub h1 { font: 700 2em/1.35 Kalam, Georgia, serif; color: var(--rust); padding-block: .2em; }
+.works-hub h1:focus { outline: none; }
+.works-hub header p { margin-bottom: .4em; }
+.works-routes { align-self: center; padding: .4em; max-width: 100%; overflow: auto; pointer-events: auto; }
+.works-routes p { padding: .4em .65em; }
+.works-markers { display: flex; gap: .4em; }
+.works-markers button { flex: 1 1 0; min-width: 0; text-align: start; }
+.works-markers button strong { display: block; }
+.works-markers button span { display: block; font-size: .85em; }
+.works-markers button[data-state="open"] { color: #fff8e7; background: var(--rust); border-color: #6c2d1c; }
+.works-markers button[data-state="locked"] { color: #5b5143; background: #eee6d5; cursor: default; }
+@media (min-width: 44em) {
+  .works-markers { width: min(88vw, 42em); }
+}
