@@ -26,3 +26,15 @@ it.each([
 ])('rejects invalid data %j', invalid => {
   expect(dioramaSchema.safeParse({ ...fixture, ...invalid }).success).toBe(false);
 });
+
+it('rejects unnamed clickables and unknown catalog entries for models and pieces', () => {
+  const model = { ...fixture.models[0], clickable: true };
+  for (const invalid of [
+    { ...model, nameId: undefined },
+    { ...model, nameId: 'not.in.catalog' },
+    { ...model, clickable: false, nameId: undefined,
+      breakable: { piecesUrl: './shards.glb', kind: 'snap', clickablePieces: { end: 'not.in.catalog' } } },
+  ]) {
+    expect(dioramaSchema.safeParse({ ...fixture, models: [invalid] }).success).toBe(false);
+  }
+});

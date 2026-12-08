@@ -45,15 +45,15 @@
     },
     {
       "id": "pump-marker", "url": "./assets/models/pump-marker.glb",
-      "at": [-3.5, 0, 3.45], "rotDeg": [0, 15, 0], "material": "clay", "clickable": true
+      "at": [-3.5, 0, 3.45], "rotDeg": [0, 15, 0], "material": "clay", "clickable": true, "nameId": "pump.title"
     },
     {
       "id": "caravan-marker", "url": "./assets/models/caravan-marker.glb",
-      "at": [0, 0, 3.55], "rotDeg": [0, 15, 0], "material": "wood", "clickable": true
+      "at": [0, 0, 3.55], "rotDeg": [0, 15, 0], "material": "wood", "clickable": true, "nameId": "caravan.title"
     },
     {
       "id": "beacon-marker", "url": "./assets/models/beacon-marker.glb",
-      "at": [3.5, 0, 3.45], "rotDeg": [0, 15, 0], "material": "metal", "clickable": true
+      "at": [3.5, 0, 3.45], "rotDeg": [0, 15, 0], "material": "metal", "clickable": true, "nameId": "beacon.title"
     }
   ],
   "caseMarkers": [

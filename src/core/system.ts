@@ -1,4 +1,4 @@
-import type { Material, Object3D, PerspectiveCamera, Scene, WebGPURenderer } from 'three/webgpu';
+import type { Color, Material, Object3D, PerspectiveCamera, Scene, WebGPURenderer } from 'three/webgpu';
 import type { CaseView, DeductionResult, Link } from '../case/schema';
 import type { GameClock } from './clock';
 import type { EventBus, GameEvents, Vec3 } from './events';
@@ -68,8 +68,8 @@ export interface Diorama {
   sizeM: [width: number, depth: number];
   models: {
     id: string; url: string; at: Vec3; rotDeg: Vec3; material: MaterialKind;
-    breakable?: { piecesUrl: string; kind: 'snap' | 'cut' };
-    clickable?: boolean;
+    breakable?: { piecesUrl: string; kind: 'snap' | 'cut'; clickablePieces?: Record<string, string> };
+    clickable?: boolean; nameId?: string;
   }[];
   camera: {
     target: Vec3; distance: number; pitchDeg: number; yawDeg: number;
@@ -85,7 +85,7 @@ export interface DioramaService {
 }
 
 export interface PickingService {
-  setClickable(ids: string[]): void;
+  setClickable(ids?: string[]): void;
   focus(id: string | null): void;
 }
 
@@ -106,7 +106,7 @@ export interface CollapseService {
 export interface LookService {
   setLight(preset: 'calm' | 'storm' | 'dusk', blendS?: number): void;
   setFocus(target: Vec3): void;
-  material(kind: MaterialKind, opts?: { color?: string; inner?: boolean }): Material;
+  material(kind: MaterialKind, opts?: { color?: string; inner?: boolean } | { inner: 'baked'; color: Color }): Material;
 }
 
 export interface AudioService {
