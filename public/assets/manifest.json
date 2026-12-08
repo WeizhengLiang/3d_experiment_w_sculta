@@ -100,10 +100,10 @@
     },
     {
       "name": "market-stall",
-      "sourceSha256": "bc250ef3efc7a736c26a098371032b81f4faf8529072e5e313ac76de099d3154",
-      "glbSha256": "ba88d837fc4f1e8a00161e2cac344b4e8e2e121c861c8c8d354357071e436612",
+      "sourceSha256": "3f65a183cba47666825a9f3a97adb3f8b60b26e35613172645b04019448cc08a",
+      "glbSha256": "f35c2859df645f115a8b854b6602afcc96c3ef5a2d49b41a828e6f71dafddb97",
       "triangles": 1368,
-      "bytes": 27528
+      "bytes": 26940
     },
     {
       "name": "neighbour",
@@ -227,6 +227,6 @@
   ],
   "totals": {
     "triangles": 73276,
-    "bytes": 910848
+    "bytes": 910260
   }
 }

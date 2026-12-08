@@ -8,7 +8,7 @@ The pump house exposes `wallWest`, `wallEast`, `wallBack`, `roof`, `mainBeam`, `
 
 The [contact sheet](hub-caravan-beacon-contact-sheet.png) shows all 18 new models rendered from the optimized GLBs. At the salt works, the three route stones carry a pump, a cartwheel and a lantern. One, two and three raised studs repeat those cues on their bases.
 
-The caravan cart exposes `wheelL`, `wheelR`, `axle`, `bed` and `tailgate`. Salt sacks are separate placements, so the bed can be shown empty. The market stall exposes an `awning`, a `counter` and four individual corner posts.
+The caravan cart exposes `wheelL`, `wheelR`, `axle`, `bed` and `tailgate`. Salt sacks are separate placements, so the bed can be shown empty. On the market stall, `frontBeam`, `backBeam`, `rafterW` and `rafterE` can each fall independently of the `awning`, `counter` and four corner posts. The rest-stop shelter stays standing in case 2.
 
 The tower has four separate legs, eight cross braces, a `platform` and a `lampHousing`. Each guy and stake carry the same corner suffix (`SW`, `SE`, `NW`, `NE`). For the cut-rope clue, the `stakeTail` and `towerLength` meshes meet on a flat plane inside `guySW`. The trader’s ledger and the keeper’s hand lantern follow their left arms. Both complete figure specs are in [villagers.json](villagers.json).
 

@@ -48,7 +48,7 @@ for (const [scene, quantities] of Object.entries(placements)) {
 const corners = ['SW', 'SE', 'NW', 'NE'];
 const detachable = {
   'caravan-cart': ['wheelL', 'wheelR', 'axle', 'bed', 'tailgate'],
-  'market-stall': ['awning', 'counter', ...corners.map(c => 'post' + c)],
+  'market-stall': ['awning', 'counter', 'frontBeam', 'backBeam', 'rafterW', 'rafterE', ...corners.map(c => 'post' + c)],
   'guide-rope-line': ['postWest', 'postMid', 'postEast', 'ropeWest', 'ropeEast'],
   'beacon-tower': [
     ...corners.flatMap(c => ['leg' + c, 'guy' + c, 'stake' + c]),
