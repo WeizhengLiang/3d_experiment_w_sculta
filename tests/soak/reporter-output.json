@@ -1,7 +1,7 @@
 [
   {
-    "event_id": "5eac61c3deb34147846b5eb267e12eca",
-    "sent_at": "2026-12-08T05:38:59.925Z",
+    "event_id": "1bf4ce553b84432e9369ebe993679789",
+    "sent_at": "2026-12-08T06:29:21.815Z",
     "sdk": {
       "name": "sentry.javascript.browser",
       "version": "11.24.0"
@@ -11,9 +11,9 @@
     "type": "event"
   },
   {
-    "event_id": "5eac61c3deb34147846b5eb267e12eca",
-    "timestamp": 1796708339.924,
-    "release": "local-mxe9r65v",
+    "event_id": "1bf4ce553b84432e9369ebe993679789",
+    "timestamp": 1796711361.814,
+    "release": "bac52af9dae0",
     "tags": {
       "kind": "error",
       "state": "title"
@@ -27,8 +27,8 @@
             "frames": [
               {
                 "function": "stabilityProof",
-                "lineno": 1,
-                "colno": 46,
+                "lineno": 3,
+                "colno": 15,
                 "filename": "stability-proof.js"
               }
             ]

@@ -7,6 +7,8 @@ import { chromium } from '@playwright/test';
 import { launchOptions } from '../e2e/smoke/chromium.ts';
 import { startPreview } from '../../tools/soak/preview.mjs';
 
+const browserTimeout = 20_000;
+
 for (const enabled of [false, true]) {
   test(`crash survives reload and restores saved progress (DSN ${enabled ? 'set' : 'unset'})`, async t => {
     const envelopes = [];
@@ -23,29 +25,36 @@ for (const enabled of [false, true]) {
     const browser = await chromium.launch(launchOptions);
     t.after(() => browser.close());
     const page = await browser.newPage();
-    page.setDefaultTimeout(20_000);
+    page.setDefaultTimeout(browserTimeout);
     const requests = [];
     page.on('request', req => requests.push(req));
     const reports = [];
     page.on('console', message => {
-      if (message.type() === 'error') reports.push(message.text());
+      if (message.type() === 'error' && message.text().startsWith('[game-error] ')) reports.push(message.text());
     });
     await page.goto(preview.url + '?tier=webgl2');
     const state = name => page.locator('#state').filter({ hasText: new RegExp('^' + name + '$') }).waitFor();
     await state('title');
+    const build = (await page.locator('#build').innerText()).slice('build '.length);
     const saved = { version: 1, currentState: 'hub', casesSolved: ['pump-house'], cluesFound: {}, statementsHeard: {} };
     await page.evaluate(data => localStorage.setItem('salt.save', JSON.stringify(data)), saved);
+    // Exercise browser task delivery beyond the Node test runner's one-second polling deadline.
     await page.route('**/stability-proof.js?*', route => route.fulfill({
       contentType: 'text/javascript',
-      body: `setTimeout(function stabilityProof() { throw new Error('stability proof'); }, 0);
-        void Promise.reject('rejection proof');`,
+      body: `setTimeout(function stabilityProof() {
+        void Promise.reject('rejection proof');
+        throw new Error('stability proof');
+      }, 1_500);`,
     }));
     await page.addScriptTag({ url: './stability-proof.js?test-query=private' });
-    await t.waitFor(() => assert.equal(reports.filter(line => line.includes('[game-error]')).length, 2));
+    const expectedReports = [
+      `[game-error] ${build} title error Error stability proof`,
+      `[game-error] ${build} title unhandledrejection UnhandledRejection rejection proof`,
+    ];
+    await t.waitFor(() => assert.deepEqual(reports.toSorted(), expectedReports), { timeout: browserTimeout });
     if (enabled) {
-      await t.waitFor(() => assert.equal(envelopes.length, 2));
+      await t.waitFor(() => assert.equal(envelopes.length, 2), { timeout: browserTimeout });
       const events = envelopes.map(([, , event]) => event);
-      const build = (await page.locator('#build').innerText()).slice('build '.length);
       assert.deepEqual(events.map(event => event.tags.kind).sort(), ['error', 'unhandledrejection']);
       for (const [header, item] of envelopes) {
         assert.deepEqual(Object.keys(header).sort(), ['event_id', 'sdk', 'sent_at']);
@@ -110,6 +119,6 @@ test('a delayed case load is quiet and a subsequent gameplay frame gap is report
   await state.filter({ hasText: /^storm$/ }).waitFor();
   assert.deepEqual(hangs, []);
   await page.clock.fastForward(12_000);
-  await t.waitFor(() => assert.equal(hangs.length, 1));
+  await t.waitFor(() => assert.equal(hangs.length, 1), { timeout: browserTimeout });
   assert.match(hangs[0], /storm hang .*No game frame for \d+ ms/);
 });
