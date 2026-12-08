@@ -7,7 +7,7 @@ test('draws the authored case 1 shards at their recorded storm poses on webgl2',
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
   page.on('console', msg => { if (msg.type() === 'error') errors.push(msg.text()); });
-  await page.route('**/content/dioramas/pump-house.json', route => route.fulfill({ json: manifest }));
+  await page.route(url => url.pathname.endsWith('/content/dioramas/pump-house.json') && !url.searchParams.has('import'), route => route.fulfill({ json: manifest }));
   await page.goto('/tests/e2e/physics/fixture.html');
   await page.waitForFunction(() => window.__salt?.ready());
   const track = collapseTrackSchema.parse(JSON.parse(readFileSync('public/assets/tracks/case1.json', 'utf8')));
