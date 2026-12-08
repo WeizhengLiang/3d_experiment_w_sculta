@@ -1,5 +1,6 @@
 """Render the shipped meshes, their fracture surfaces and their actual last sample."""
 import json
+import math
 import subprocess
 import sys
 from pathlib import Path
@@ -85,7 +86,7 @@ def face_comparison(before, after, temp):
     subprocess.run(['node', ROOT / 'tools/fracture/sheets.mjs', temp, 'faces'], check=True)
 
 
-def render_proof(temp):
+def render_proof(temp, trace_path=None):
     scene, camera = studio()
     intact = temp / 'intact.glb'
     subprocess.run([ROOT / 'node_modules/.bin/gltf-transform', 'dequantize',
@@ -95,7 +96,7 @@ def render_proof(temp):
     bpy.ops.import_scene.gltf(filepath=str(ROOT / 'public/assets/pieces/pump-house.glb'))
     objects = [o for o in scene.objects if o.type == 'MESH']
     track = json.loads((ROOT / 'public/assets/tracks/case1.json').read_text())
-    bpy.ops.mesh.primitive_plane_add(size=200, location=(0, 0, -0.002))
+    bpy.ops.mesh.primitive_plane_add(size=200, location=(0, 0, 0))
     ground = bpy.context.object
     ground.is_shadow_catcher = True
 
@@ -140,13 +141,50 @@ def render_proof(temp):
             for obj in shards:
                 obj.location = center + (obj.location - center) * 1.85
             shot(name + '-faces', shards)
+    # Track the fastest shard through consecutive samples with a fixed lens
+    # and lighting. Centre each crop on its mesh origin so rotation is legible.
+    peak = 0
+    for group in track['breaks']:
+        for piece in group['pieces']:
+            for i, (a, b) in enumerate(zip(piece['frames'], piece['frames'][1:]), 1):
+                qa = Quaternion((a[6], *a[3:6])).normalized()
+                qb = Quaternion((b[6], *b[3:6])).normalized()
+                cosine = abs(sum(x * y for x, y in zip(qa, qb)))
+                spin = 2 * math.acos(min(1, cosine)) * track['fps']
+                if spin > peak:
+                    peak, fastest, sample, release = spin, piece, i, group['breakFrame']
+    if trace_path is None:
+        trace_path = temp / 'trace.json'
+        replay = temp / 'track.json'
+        subprocess.run(['node', ROOT / 'tools/fracture/record.mjs', ROOT / 'assets/bake/case1.json',
+                        replay, trace_path], cwd=ROOT, check=True)
+        if replay.read_bytes() != (ROOT / 'public/assets/tracks/case1.json').read_bytes():
+            raise ValueError('Spin trace does not reproduce the shipped track')
+    raw = json.loads(trace_path.read_text())['peakSpin']
+    subjects = [('Recorded poses', fastest, sample + release, release)]
+    for group in track['breaks']:
+        for piece in group['pieces']:
+            if piece['id'] == raw['subject']:
+                subjects.append(('Rapier sample', piece, raw['frame'], group['breakFrame']))
+    strips = []
+    for index, (label, piece, peak_frame, start) in enumerate(subjects):
+        obj = scene.objects[piece['id']]
+        width = 2.25 * max(v.co.length for v in obj.data.vertices) * 1.65
+        samples = range(max(start, peak_frame - 8), min(start + len(piece['frames']), peak_frame + 9))
+        for tick in samples:
+            apply_pose(obj, piece['frames'][tick - start])
+            shot(f'spin-{index}-{tick}', [obj], (obj.location.copy(), width))
+        strips.append(dict(label=label, id=piece['id'], peak=peak_frame, frames=list(samples)))
+    (temp / 'spin.json').write_text(json.dumps(strips))
     subprocess.run(['node', ROOT / 'tools/fracture/sheets.mjs', temp], check=True)
 
 
 if __name__ == '__main__':
     with TemporaryDirectory() as directory:
         args = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
-        if args:
+        if args[:1] == ['--trace']:
+            render_proof(Path(directory), Path(args[1]))
+        elif args:
             before, after = map(Path, args)
             face_comparison(before.resolve(), after.resolve(), Path(directory))
         else:
