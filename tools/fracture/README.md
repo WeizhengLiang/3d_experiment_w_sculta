@@ -1,28 +1,26 @@
 # Pump-house fracture and recording
 
-Run from the project root with the locked npm dependencies installed. The checked-in pieces were exported with Blender 5.3.0. The recorder uses the Node version in `.nvmrc`.
+Run from the project root with the locked npm dependencies, Blender 5.3.0, uv and the Node version in `.nvmrc`. The hull builder declares its pinned Python dependencies in the script.
 
 ```sh
 blender -b -t 1 --python-exit-code 1 -P tools/fracture/fracture.py
-node tools/bake/record.ts assets/bake/case1.json public/assets/tracks/case1.json
+node tools/fracture/record.mjs assets/bake/case1.json public/assets/tracks/case1.json
 CASE1_REBAKE=1 npm test -- tests/unit/fracture
-node tools/fracture/report.mjs
+node tools/fracture/report.mjs > assets/fracture/case1-proof.md
 blender -b --python-exit-code 1 -P tools/fracture/proof.py
 ```
 
-The fracture script decodes the shipped pump house and intersects each snapped member with closed Voronoi cells. Adjacent cells share ridges and valleys on their mating faces. Diagonal braces are fractured across their grain. Sculta bisects the roof skin at the ridge and each panel keeps its standing seams.
+The fracture script decodes the shipped pump house and intersects each snapped member with a jagged Voronoi cutter. Diagonal braces split across the grain. Sculta bisects the roof skin at the ridge. Each panel retains its folded seams and the west panel carries the ridge cap.
 
-The collider boxes fit inside the joinery. Separate contact patches accommodate the bolt head, lower pin, strap, beam and posts at the front of the house. The east wall boxes sit on either side of the window. The recorder uses the same pose for a box and its GLB node. This keeps the intact mesh assembled at release.
+The intact model assigns some of the same space to different solids, including the post and beam joints and the window sill set into the masonry. The fracture build assigns that shared material to one owner and cuts the matching socket in its neighbour. It compares the union of each member's shards with a separately cut intact member. The bake's `jointVolume` measures the change from the original member volume, including intersections within the roof trim.
 
-The bake assumes the pump house is at the diorama origin without rotation. Positions are metres, Y up. Each break's `objectId` names the intact GLB node. Every piece ID names a root node in the pieces GLB. Set its world pose directly from the seven recorded values.
+The jagged break surfaces and sockets make the shards concave. The builder splits each solid along face planes, fits a convex hull in each resulting cell, and checks coverage of the entire solid. The recorder attaches the Rapier hulls to one body per shard. Thirteen fixed solids include the plinth, pump, delivery pipe and individual wheel components. The hole in the rim and the openings between spokes remain open.
 
-Fresh primitives use `metal.inner`, `wood.inner` or `clay.inner`. Their glTF material extras carry `kind` and `inner` for `look.material(kind, { inner: true })`. The track's `innerFaces` marks the corresponding faces on the player's box proxies. The player in this checkout draws those boxes. The proof renders use the authored GLBs that the shard integration in #52 will display.
+The recorder uses fixed substeps, gravity and the case wind. Drag depends on exposure, material and velocity relative to the wind. The tall panels receive their load above their centre. Once the whole pile has gone to sleep, a position solve resolves residual contacts between the cooked hulls and the ground. It eases those corrections into the shared interval of sleeping samples. The playback format remains version 1 with 60 Hz world poses in metres, Y up. The half extents and interior face indices remain available to the box fallback renderer.
 
-## Case 1 evidence
+The report reads the shipped GLB and final samples, measures contacts at each release, checks each roof sheet against the wheel throughout its fall, and runs the same recorder again in still air. The footprint table uses the case 1 test's original limits. [Measurements and clue landings](../../assets/fracture/case1-proof.md) · [Whole pump house](../../assets/fracture/pump-house.webp) · [Individual members](../../assets/fracture/members.webp)
 
-The plate and rusted keeper bolt fail at frame 820 (13.67 s). The beam follows at frame 843 (14.05 s). The case wind acts from frame 835 through frame 999, covering the fall of the walls and roof. All 38 pieces land downwind. The still-air control moves each beam shard less than 4 mm along the wind axis. [Overlap and drift tables, mesh measurements and bake hashes](../../assets/fracture/case1-proof.md)
-
-The regular unit suite measures the shipped pieces and re-records the track. Setting `CASE1_REBAKE=1` also rebuilds the GLB, collider input and track twice in temporary directories. To regenerate the close-up sheet, give the proof script the previous and current pieces GLBs. [Break faces](../../assets/fracture/break-faces.webp) · [Whole pump house](../../assets/fracture/pump-house.webp) · [Each member](../../assets/fracture/members.webp)
+The step-by-step face comparison also accepts two GLBs rendered with the same lighting and crop.
 
 ```sh
 blender -b --python-exit-code 1 -P tools/fracture/proof.py -- /path/to/previous/pump-house.glb public/assets/pieces/pump-house.glb

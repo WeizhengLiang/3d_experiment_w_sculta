@@ -1,100 +1,173 @@
 # Case 1 fracture measurements
 
-Seven regression tests failed against the previous shipped assets (58fb122) and passed against the corrected bake. Both use the pump-house wind direction [+1, 0, 0] and 60 Hz samples. The close-ups use the same camera, lighting and crop for both revisions. [Before and after break faces](break-faces.webp) · [All members](members.webp) · [Recorded landing](pump-house.webp)
+The final 60 Hz sample uses the authored shard meshes. The ground plane is at Y = 0. [Assembled and settled pump house](pump-house.webp) · [Individual members](members.webp)
+
+**1 of 8 clue pieces rest inside their required footprints.** [Measured endpoints and limits](#clue-footprints)
+
+## Volume
+
+Mesh volume is the signed tetrahedron sum over the triangles in the shipped GLB. Collider volume sums the cooked Rapier convex hulls on each rigid body. The BSP partition gives those hulls disjoint cells. Volumes are cubic metres.
+
+| Piece | Hulls | Mesh (m³) | Collider (m³) | Collider / mesh |
+| --- | ---: | ---: | ---: | ---: |
+| boltPlate-01 | 56 | 0.00472179 | 0.00472154 | 99.99% |
+| boltPlate-02 | 47 | 0.00426253 | 0.00426248 | 100.00% |
+| keeperBolt-01 | 50 | 0.00044350 | 0.00044334 | 99.96% |
+| keeperBolt-02 | 43 | 0.00044618 | 0.00044617 | 100.00% |
+| keeperBolt-03 | 43 | 0.00031069 | 0.00031065 | 99.99% |
+| lowerPin-01 | 33 | 0.00019470 | 0.00019470 | 100.00% |
+| lowerPin-02 | 28 | 0.00019865 | 0.00019865 | 100.00% |
+| mainBeam-01 | 69 | 0.13766219 | 0.13766218 | 100.00% |
+| mainBeam-02 | 89 | 0.16199171 | 0.16198466 | 100.00% |
+| mainBeam-03 | 71 | 0.12813282 | 0.12812815 | 100.00% |
+| postEast-01 | 41 | 0.09279355 | 0.09279354 | 100.00% |
+| postEast-02 | 33 | 0.08794816 | 0.08794557 | 100.00% |
+| postWest-01 | 43 | 0.09279355 | 0.09279351 | 100.00% |
+| postWest-02 | 34 | 0.08808434 | 0.08808174 | 100.00% |
+| braceEast-01 | 31 | 0.01680285 | 0.01680298 | 100.00% |
+| braceEast-02 | 31 | 0.01686460 | 0.01686472 | 100.00% |
+| braceWest-01 | 33 | 0.01680282 | 0.01680294 | 100.00% |
+| braceWest-02 | 34 | 0.01686458 | 0.01686471 | 100.00% |
+| kingPost-01 | 33 | 0.01200441 | 0.01200447 | 100.00% |
+| kingPost-02 | 34 | 0.01207619 | 0.01207619 | 100.00% |
+| wallWest-01 | 82 | 0.40050618 | 0.40050611 | 100.00% |
+| wallWest-02 | 88 | 0.42503218 | 0.42502003 | 100.00% |
+| wallWest-03 | 80 | 0.40275052 | 0.40275056 | 100.00% |
+| wallWest-04 | 81 | 0.43190535 | 0.43188941 | 100.00% |
+| wallEast-01 | 101 | 0.38480862 | 0.38480847 | 100.00% |
+| wallEast-02 | 119 | 0.40423784 | 0.40423794 | 100.00% |
+| wallEast-03 | 59 | 0.32913571 | 0.32913565 | 100.00% |
+| wallEast-04 | 72 | 0.33060611 | 0.33060612 | 100.00% |
+| windowStile-01 | 38 | 0.00437437 | 0.00437437 | 100.00% |
+| windowStile-02 | 32 | 0.00439394 | 0.00439394 | 100.00% |
+| windowSill-01 | 50 | 0.02009727 | 0.02009727 | 100.00% |
+| windowSill-02 | 48 | 0.02014371 | 0.02014310 | 100.00% |
+| wallBack-01 | 74 | 0.54034995 | 0.54034976 | 100.00% |
+| wallBack-02 | 72 | 0.54125071 | 0.54124227 | 100.00% |
+| wallBack-03 | 68 | 0.54802453 | 0.54797851 | 99.99% |
+| wallBack-04 | 76 | 0.54923582 | 0.54920413 | 99.99% |
+| roof-01 | 61 | 1.32288539 | 1.32288503 | 100.00% |
+| roof-02 | 74 | 1.27178924 | 1.27178754 | 100.00% |
 
 ## Release contacts
 
-Each row uses every Rapier cuboid and the ground half-space at that absolute track frame. Pieces still attached to the house use their initial pose. Previously released pieces use their recorded pose at that tick. Values are the deepest penetration across all pairs in millimetres. The limit is 2 mm.
+| Frame | Body pairs including ground and fixed solids | Deepest pair | Depth (mm) |
+| ---: | ---: | --- | ---: |
+| 820 | 1235 | wallBack-03 / wallBack-04 | 0.182 |
+| 835 | 1235 | keeperBolt-02 / keeperBolt-03 | 0.790 |
+| 836 | 1235 | keeperBolt-02 / keeperBolt-03 | 0.811 |
 
-| Frame | Before release | Before max (mm) | Deepest pair before | After release | After max (mm) |
-| ---: | --- | ---: | --- | --- | ---: |
-| 810 | boltPlate, keeperBolt | 292.418 | wallEast-01 / windowSill-01 | — | — |
-| 813 | lowerPin | 292.418 | wallEast-01 / windowSill-01 | — | — |
-| 820 | — | — | — | boltPlate, keeperBolt | 0.000 |
-| 840 | postEast | 292.418 | wallEast-01 / windowSill-01 | — | — |
-| 843 | mainBeam | 292.418 | wallEast-01 / windowSill-01 | mainBeam | 0.000 |
-| 844 | postWest | 292.418 | wallEast-01 / windowSill-01 | lowerPin, postEast, postWest | 0.000 |
-| 846 | braceEast, braceWest, kingPost | 292.418 | wallEast-01 / windowSill-01 | braceEast, braceWest, kingPost | 0.000 |
-| 850 | — | — | — | wallWest | 0.000 |
-| 852 | — | — | — | wallEast, windowStile, windowSill | 0.000 |
-| 854 | — | — | — | wallBack | 0.000 |
-| 856 | — | — | — | roof | 0.000 |
-| 876 | wallWest | 292.418 | wallEast-01 / windowSill-01 | — | — |
-| 899 | wallEast, windowStile, windowSill | 292.418 | wallEast-01 / windowSill-01 | — | — |
-| 902 | wallBack | 232.768 | wallBack-01 / wallBack-03 | — | — |
-| 905 | roof | 146.351 | wallBack-01 / wallBack-03 | — | — |
+## Rest penetration
 
-The previous bake had 528 pairs per tick. The corrected bake has 741 pairs per tick, or 5,928 checks across eight release ticks. The plate and keeper bolt release at frame 820. The beam is the next member to release, at frame 843. The gust acts on steps 835 through 999, including the wall and roof releases on frames 850–856.
+Ground depth uses every rendered vertex. Piece and fixed-solid depths use the separating-axis test on each pair of convex parts. The build certifies that every rendered solid lies inside its hulls padded by 0.5 mm along each axis. Adding 1.733 mm to a pair depth bounds the two mesh surfaces. Zero in the table means the cooked hulls touch or are separated.
 
-## Travel and release speed
+| Piece | Ground (mm) | Other piece (mm) | Neighbour | Fixed solid (mm) | Solid |
+| --- | ---: | ---: | --- | ---: | --- |
+| boltPlate-01 | 0.032 | 0.017 | postEast-01 | 0.000 | — |
+| boltPlate-02 | 0.000 | 0.071 | mainBeam-02 | 0.000 | — |
+| keeperBolt-01 | 0.086 | 0.000 | — | 0.000 | — |
+| keeperBolt-02 | 0.000 | 0.000 | boltPlate-02 | 0.000 | — |
+| keeperBolt-03 | 0.396 | 0.284 | postEast-01 | 0.000 | — |
+| lowerPin-01 | 0.015 | 0.000 | — | 0.000 | — |
+| lowerPin-02 | 0.025 | 0.000 | — | 0.000 | — |
+| mainBeam-01 | 0.000 | 0.861 | postWest-02 | 0.000 | — |
+| mainBeam-02 | 0.000 | 0.273 | kingPost-01 | 0.000 | — |
+| mainBeam-03 | 0.000 | 0.400 | braceEast-01 | 0.000 | — |
+| postEast-01 | 0.065 | 0.284 | keeperBolt-03 | 0.000 | — |
+| postEast-02 | 0.000 | 0.273 | wallEast-01 | 0.000 | — |
+| postWest-01 | 0.079 | 0.000 | — | 0.000 | — |
+| postWest-02 | 0.000 | 0.861 | mainBeam-01 | 0.238 | pedestal |
+| braceEast-01 | 0.000 | 0.400 | mainBeam-03 | 0.000 | — |
+| braceEast-02 | 0.000 | 0.000 | — | 0.000 | — |
+| braceWest-01 | 0.000 | 0.161 | mainBeam-01 | 0.000 | — |
+| braceWest-02 | 0.048 | 0.000 | — | 0.092 | plinth |
+| kingPost-01 | 0.000 | 0.273 | mainBeam-02 | 0.000 | — |
+| kingPost-02 | 0.000 | 0.000 | — | 0.000 | — |
+| wallWest-01 | 0.000 | 0.000 | — | 0.117 | plinth |
+| wallWest-02 | 0.000 | 0.000 | — | 0.017 | plinth |
+| wallWest-03 | 0.000 | 0.181 | wallEast-02 | 0.054 | plinth |
+| wallWest-04 | 0.000 | 0.000 | — | 0.015 | plinth |
+| wallEast-01 | 0.000 | 1.110 | windowSill-01 | 0.000 | — |
+| wallEast-02 | 0.000 | 0.983 | windowSill-02 | 0.000 | — |
+| wallEast-03 | 0.000 | 0.395 | mainBeam-03 | 0.000 | — |
+| wallEast-04 | 0.020 | 0.000 | — | 0.000 | — |
+| windowStile-01 | 0.269 | 0.000 | — | 0.000 | — |
+| windowStile-02 | 0.059 | 0.000 | — | 0.000 | — |
+| windowSill-01 | 0.000 | 1.110 | wallEast-01 | 0.000 | — |
+| windowSill-02 | 0.000 | 0.983 | wallEast-02 | 0.000 | — |
+| wallBack-01 | 0.052 | 0.000 | — | 0.000 | — |
+| wallBack-02 | 0.000 | 0.218 | wallBack-03 | 0.000 | — |
+| wallBack-03 | 0.000 | 0.218 | wallBack-02 | 0.000 | — |
+| wallBack-04 | 0.000 | 0.207 | roof-01 | 0.000 | — |
+| roof-01 | 0.000 | 0.207 | wallBack-04 | 0.000 | — |
+| roof-02 | 0.000 | 0.153 | roof-01 | 0.000 | — |
 
-Drift is final minus release position projected onto the unit wind direction, in metres. Speed excess is the greatest of the first three frame-to-frame speeds minus the mean free-fall speed over the corresponding interval, in m/s. The allowance is +0.5 m/s. Case 1 has no pushed pieces.
+## Roof and wheel
 
-| Piece | Before drift (m) | After drift (m) | Before speed excess (m/s) | After speed excess (m/s) |
-| --- | ---: | ---: | ---: | ---: |
-| boltPlate-01 | +0.157 | +0.621 | +0.123 | +0.020 |
-| boltPlate-02 | +0.409 | +0.690 | +0.123 | +0.020 |
-| keeperBolt-01 | +0.743 | +1.037 | +0.159 | +0.020 |
-| keeperBolt-02 | +1.416 | +1.466 | +0.270 | +0.020 |
-| keeperBolt-03 | +2.720 | +1.453 | +0.230 | +0.020 |
-| lowerPin-01 | +0.476 | +1.122 | +5.327 | +0.057 |
-| lowerPin-02 | — | +2.092 | — | +0.057 |
-| mainBeam-01 | +1.357 | +1.423 | +3.035 | +0.055 |
-| mainBeam-02 | +0.357 | +1.214 | +2.133 | +0.055 |
-| mainBeam-03 | +2.513 | +1.601 | +2.652 | +0.055 |
-| postEast-01 | -0.755 | +1.367 | +2.681 | +0.052 |
-| postEast-02 | +1.718 | +4.910 | +2.163 | +0.052 |
-| postWest-01 | -0.385 | +1.935 | +5.704 | +0.052 |
-| postWest-02 | +0.551 | +3.476 | +5.689 | +0.052 |
-| braceEast-01 | +4.386 | +0.940 | +0.004 | +0.051 |
-| braceEast-02 | — | +1.747 | — | +0.051 |
-| braceWest-01 | +1.537 | +0.929 | +0.064 | +0.051 |
-| braceWest-02 | — | +1.438 | — | +0.051 |
-| kingPost-01 | +1.043 | +1.942 | +0.052 | +0.051 |
-| kingPost-02 | — | +1.520 | — | +0.051 |
-| wallWest-01 | -0.906 | +0.888 | +0.985 | +0.039 |
-| wallWest-02 | -0.580 | +0.498 | +0.445 | +0.038 |
-| wallWest-03 | -2.383 | +2.789 | +0.690 | +0.039 |
-| wallWest-04 | -0.914 | +1.130 | +0.631 | +0.038 |
-| wallEast-01 | +0.847 | +1.327 | +0.161 | +0.042 |
-| wallEast-02 | +0.026 | +0.914 | +0.542 | +0.040 |
-| wallEast-03 | +2.236 | +1.076 | +0.030 | +0.042 |
-| wallEast-04 | +1.073 | +2.545 | +1.081 | +0.040 |
-| windowStile-01 | +0.817 | +0.735 | +1.931 | +0.035 |
-| windowStile-02 | — | +1.514 | — | +0.035 |
-| windowSill-01 | +0.468 | +0.358 | +2.489 | +0.036 |
-| windowSill-02 | — | +0.294 | — | +0.036 |
-| wallBack-01 | -0.012 | +0.207 | +0.970 | +0.044 |
-| wallBack-02 | -0.039 | +0.304 | +0.049 | +0.044 |
-| wallBack-03 | -0.192 | +0.401 | +0.717 | +0.044 |
-| wallBack-04 | +1.658 | +0.971 | +0.568 | +0.044 |
-| roof-01 | -2.358 | +2.081 | +0.186 | +0.035 |
-| roof-02 | +2.907 | +3.374 | +0.322 | +0.035 |
+- roof-01 reached 0.000 mm of wheel penetration over its recorded samples.
 
-### Beam control bake
+- roof-02 reached 0.000 mm of wheel penetration over its recorded samples.
 
-The recorder ran again with wind intensity zero. Geometry, release schedule, gravity and the recorder were identical within each comparison.
+## Wind and release speed
 
-| Piece | Before, calm (m) | After, calm (m) | After, storm (m) |
+| Piece | Storm drift (m) | Still-air drift (m) | Release speed excess (m/s) |
 | --- | ---: | ---: | ---: |
-| mainBeam-01 | +1.9701 | +0.0006 | +1.4227 |
-| mainBeam-02 | -0.0628 | +0.0007 | +1.2144 |
-| mainBeam-03 | +1.8678 | +0.0032 | +1.6012 |
+| boltPlate-01 | 0.5439 | 0.4652 | -0.0814 |
+| boltPlate-02 | 1.2071 | -0.3401 | -0.0807 |
+| keeperBolt-01 | 0.4940 | -0.6516 | -0.0752 |
+| keeperBolt-02 | 1.0689 | -1.5569 | -0.0754 |
+| keeperBolt-03 | 0.9185 | -0.4748 | -0.0773 |
+| lowerPin-01 | 0.8039 | -0.4497 | -0.0070 |
+| lowerPin-02 | 0.7722 | -0.3531 | -0.0065 |
+| mainBeam-01 | 2.5101 | 0.0033 | -0.0816 |
+| mainBeam-02 | 2.5733 | 0.0073 | -0.0814 |
+| mainBeam-03 | 2.4070 | 0.0117 | -0.0816 |
+| postEast-01 | 1.1669 | 0.0049 | -0.0666 |
+| postEast-02 | 2.3001 | 0.0110 | -0.0401 |
+| postWest-01 | 1.6802 | -0.0011 | -0.0438 |
+| postWest-02 | 2.1510 | 0.0010 | -0.0338 |
+| braceEast-01 | 2.5284 | 0.0122 | -0.0191 |
+| braceEast-02 | 2.8805 | 0.0115 | -0.0279 |
+| braceWest-01 | 2.5920 | 0.0004 | -0.0247 |
+| braceWest-02 | 2.8535 | 0.0008 | -0.0227 |
+| kingPost-01 | 2.6843 | 0.0066 | -0.0248 |
+| kingPost-02 | 3.0971 | 0.0057 | -0.0303 |
+| wallWest-01 | -0.0363 | -0.0037 | -0.0577 |
+| wallWest-02 | 0.5340 | -0.0052 | -0.0343 |
+| wallWest-03 | 3.9918 | -0.0020 | -0.0423 |
+| wallWest-04 | 2.2716 | -0.0050 | -0.0506 |
+| wallEast-01 | 1.3780 | 0.0085 | -0.0621 |
+| wallEast-02 | 1.2603 | 0.0049 | -0.0468 |
+| wallEast-03 | 3.0054 | 0.0116 | -0.0370 |
+| wallEast-04 | 3.2911 | 0.0062 | -0.0227 |
+| windowStile-01 | 1.9690 | 0.0063 | -0.0442 |
+| windowStile-02 | 3.2653 | 0.0078 | -0.0369 |
+| windowSill-01 | 1.7746 | 0.0062 | -0.0519 |
+| windowSill-02 | 1.7283 | 0.0047 | -0.0471 |
+| wallBack-01 | 3.1588 | -0.0015 | -0.0461 |
+| wallBack-02 | 2.7331 | 0.0022 | -0.0145 |
+| wallBack-03 | 5.0363 | -0.0046 | -0.0252 |
+| wallBack-04 | 5.9808 | 0.0023 | -0.0160 |
+| roof-01 | 6.4531 | -0.0183 | -0.0064 |
+| roof-02 | 4.7104 | 0.0286 | 0.0018 |
 
-## Fracture surfaces and budgets
+## Clue footprints
 
-The GLB check matches each interior triangle to its mating shard in the assembled pose, then checks each edge-connected patch separately. Triangles with normals within 1° count as one facet orientation. Across 52 snapped patches the minimum count is 19 and the minimum angular spread is 106.5°. Both roof cuts lie on the ridge plane within 0.02 mm. All 32 previous piece IDs remain. The six newly fractured fittings and timbers each add a second piece.
+The test also requires each piece centre to rest at a height of at least 0 m and below 0.85 m.
 
-The 38 pieces add 5,528 triangles to the 30,760 in the intact manifest, for 36,288 total. The limits are 400 pieces and 150,000 triangles. [Diorama budgets](../../docs/bar.md#budgets)
+| Piece | Final X (m) | Required X (m) | Final Z (m) | Required Z (m) | Height (m) | In footprint |
+| --- | ---: | --- | ---: | --- | ---: | --- |
+| boltPlate-01 | 2.474 | 2.2 to 2.8 | 1.753 | 1.7 to 2.3 | 0.033 | Yes |
+| boltPlate-02 | 3.137 | 2.3 to 2.9 | 1.698 | 1 to 1.5 | 0.089 | No |
+| keeperBolt-01 | 2.397 | 2.6 to 3.3 | 2.876 | 1.9 to 2.5 | 0.026 | No |
+| keeperBolt-02 | 3.031 | 3 to 3.8 | 1.707 | 2 to 2.8 | 0.048 | No |
+| keeperBolt-03 | 2.839 | 3 to 3.8 | 1.813 | 2.1 to 2.8 | 0.050 | No |
+| mainBeam-01 | 1.037 | -0.6 to 0.4 | 1.286 | 1.7 to 2.4 | 1.245 | No |
+| mainBeam-02 | 2.631 | 0.9 to 1.6 | 1.476 | 1.3 to 1.9 | 0.408 | No |
+| mainBeam-03 | 3.927 | 2.8 to 3.6 | 0.176 | 1.7 to 2.4 | 0.562 | No |
 
-## Reproducibility
+## Bake hashes
 
-Two complete Blender 5.3.0 and Node 26.13.1 bakes produced the same three files byte for byte. The Node unit suite also records the shipped scene and compares the resulting track with the shipped bytes.
-
-| SHA-256 input | Previous bake | Corrected bake, both runs |
-| --- | --- | --- |
-| `public/assets/pieces/pump-house.glb` | `94bd764045a7100434bc45579d5557121a7ccb2b4268c55e9de69a1e96e81215` | `d6df9196ce4131587a5c91edbbb830389c130bcfbb199536713cc3769cba1148` |
-| `assets/bake/case1.json` | `e94e4c79eb610e5d72d98ddd619825f6641d4646fbc422a61bfd8e95edd33e1b` | `c57bf83aa5191ff985804da60e589887a7884ce2239462ad09df1ff2515bf28a` |
-| `public/assets/tracks/case1.json` | `ea6a4242edafda3aa6cd69028ead0489acccbcac1529fbb9651763887f2b9f5b` | `b5684d1c797795cf7689c34c371ce1f60f90e93bf2ee093c5a9ac8328f9ff45d` |
-
-Run `node tools/fracture/report.mjs` for the numerical tables and hashes. An optional project directory selects a previous set of assets. Run `CASE1_REBAKE=1 npm test -- tests/unit/fracture` to check both independent bakes against the shipped files.
+- `864d054bc30d21b04eebb88ed934a2d5afc7d8516f2eb7b1433be5ecb277db2e` assets/bake/case1.json
+- `c33384ae3e6c85aef22501054ad176d1f1cd6c04a82b46c721c724d3c08b2cfb` public/assets/pieces/pump-house.glb
+- `efae780cbd88220bca4f04b173f4c76439bf1471ba10ca718d221d6430aef861` public/assets/tracks/case1.json

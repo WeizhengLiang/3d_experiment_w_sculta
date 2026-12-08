@@ -95,7 +95,7 @@ def render_proof(temp):
     bpy.ops.import_scene.gltf(filepath=str(ROOT / 'public/assets/pieces/pump-house.glb'))
     objects = [o for o in scene.objects if o.type == 'MESH']
     track = json.loads((ROOT / 'public/assets/tracks/case1.json').read_text())
-    bpy.ops.mesh.primitive_plane_add(size=200, location=(0, 0, -0.002))
+    bpy.ops.mesh.primitive_plane_add(size=200, location=(0, 0, 0))
     ground = bpy.context.object
     ground.is_shadow_catcher = True
 
