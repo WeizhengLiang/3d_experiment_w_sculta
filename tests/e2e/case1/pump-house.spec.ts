@@ -56,6 +56,7 @@ async function startCase(page: Page, action: 'Start' | 'Continue', pictures?: Te
   await page.waitForFunction(() => window.__salt?.ready() && window.__salt.state() === 'title');
   await page.evaluate(() => window.__salt!.pauseClock());
   await button(page, action).click();
+  if (action === 'Start') await page.getByRole('button', { name: /^The pump house/ }).click();
   // A cold start fetches the diorama, decodes its meshes and prepares Rapier and the track.
   const storm = page.locator('#state').filter({ hasText: /^storm$/ });
   const outcome = storm.or(page.getByRole('alert')).first();
@@ -76,19 +77,23 @@ async function startCase(page: Page, action: 'Start' | 'Continue', pictures?: Te
 }
 
 async function examineWithPointer(page: Page) {
-  // Exposed faces on the front apron in the starting 1280 × 720 view.
-  const hits = [
-    { id: 'beam-drift', x: 613, y: 528 },
-    { id: 'splinters', x: 641, y: 522 },
-    { id: 'salt-line', x: 763, y: 552 },
-    { id: 'plate-seat', x: 788, y: 507 },
-    { id: 'bolt-core', x: 841, y: 579 },
-  ];
-  for (const { id, x, y } of hits) {
-    await page.locator('#scene').click({ position: { x, y } });
+  const canvas = page.locator('#scene');
+  async function examine(id: string, x: number, y: number) {
+    await canvas.click({ position: { x, y } });
     const found = await page.evaluate(() => window.__salt!.events.filter(e => e.type === 'clue:found').at(-1));
     expect(found?.payload.clueId, `Click at (${x}, ${y})`).toBe(id);
   }
+  await examine('beam-drift', 568, 420);
+  await examine('splinters', 698, 401);
+  await examine('salt-line', 732, 538);
+  await examine('plate-seat', 712, 563);
+  // The debris hides the bolt in the opening view. Look along the apron from the east.
+  await page.mouse.move(630, 230);
+  await page.mouse.down();
+  await page.mouse.move(480, 146.67, { steps: 4 });
+  await page.mouse.up();
+  await page.evaluate(() => window.__salt!.step(120));
+  await examine('bolt-core', 520, 480);
 }
 
 async function examineWithKeyboard(page: Page) {
