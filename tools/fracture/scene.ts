@@ -8,6 +8,16 @@ export const sceneSchema = z.object({
     seed: z.string(), direction: z.tuple([z.number(), z.number(), z.number()]), intensity: z.number().nonnegative(),
     startFrame: z.int().nonnegative(), endFrame: z.int().nonnegative(),
   }),
+  // A surviving lashing briefly loads the frame when its opposite support fails.
+  pulls: z.array(z.object({
+    piece: z.string(), startFrame: z.int().nonnegative(), endFrame: z.int().positive(),
+    at: z.tuple([z.number(), z.number(), z.number()]), anchor: z.tuple([z.number(), z.number(), z.number()]),
+    newtons: z.number().positive(),
+  })).default([]),
   solids: z.array(z.object({ id: z.string(), hulls })),
-  breaks: z.array(breakSchema.extend({ pieces: z.array(boxSchema.extend({ pose: poseSchema, hulls })).min(1) })),
+  breaks: z.array(breakSchema.extend({
+    // Windblown deposits enter the collision world when the settle phase begins.
+    arrives: z.boolean().optional(),
+    pieces: z.array(boxSchema.extend({ pose: poseSchema, hulls, anchored: z.boolean().optional() })).min(1),
+  })),
 });
