@@ -15,7 +15,7 @@
 }
 
 .works-hub header { padding: .4em 1.1em; max-width: 36em; }
-.works-hub h1 { font: 700 2em/1.35 Kalam, Georgia, serif; color: var(--rust); }
+.works-hub h1 { font: 700 2em/1.35 Kalam, Georgia, serif; color: var(--rust); padding-block: .2em; }
 .works-hub h1:focus { outline: none; }
 .works-hub header p { margin-bottom: .4em; }
 .works-routes { align-self: center; padding: .4em; max-width: 100%; overflow: auto; pointer-events: auto; }

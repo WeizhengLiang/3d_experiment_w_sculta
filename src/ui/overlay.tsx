@@ -7,6 +7,7 @@ import { settingsSchema, type Settings } from '../core/settings';
 import { Board, blankBoard } from './board';
 import { caseText } from './catalog';
 import { Dialogue, Notebook } from './evidence';
+import { Hub } from './hub';
 import { SettingsPanel } from './settings';
 import ui from './strings.en.json';
 
@@ -24,7 +25,7 @@ export function Overlay({ ctx }: { ctx: GameContext }) {
   const [draft, setDraft] = useState(blankBoard);
   const [feedback, setFeedback] = useState('');
   const [opening, setOpening] = useState(false);
-  const [failure, setFailure] = useState<{ resume?: GameStateId } | null>(null);
+  const [failure, setFailure] = useState<{ resume?: GameStateId; caseId: string } | null>(null);
   const [, refresh] = useState(0);
   const resumeState = useRef<GameStateId>('investigate');
   const savedDestination = useRef<GameStateId | undefined>(undefined);
@@ -161,7 +162,11 @@ export function Overlay({ ctx }: { ctx: GameContext }) {
     ctx.events.emit({ type: 'settings:change', payload: { settings: validated } });
   }
 
-  async function start(continueFrom?: GameStateId) {
+  function enterHub() {
+    if (ctx.state.state === 'title') ctx.state.goto('hub');
+  }
+
+  async function start(continueFrom?: GameStateId, caseId = caseOne) {
     if (opening) return;
     setFailure(null);
     setOpening(true);
@@ -169,13 +174,13 @@ export function Overlay({ ctx }: { ctx: GameContext }) {
     try {
       if (ctx.state.state === 'title') ctx.state.goto('hub');
       if (continueFrom === 'hub') return;
-      await runtime.start(caseOne);
+      await runtime.start(caseId);
       // A runtime may accept the case while leaving its intro transition to the caller.
-      if (ctx.state.state === 'hub') ctx.state.goto('caseIntro', { caseId: caseOne });
-      if (!runtime.view().caseId) setFailure({ resume: continueFrom });
+      if (ctx.state.state === 'hub') ctx.state.goto('caseIntro', { caseId });
+      if (!runtime.view().caseId) setFailure({ resume: continueFrom, caseId });
     } catch {
       savedDestination.current = undefined;
-      setFailure({ resume: continueFrom });
+      setFailure({ resume: continueFrom, caseId });
     } finally {
       setOpening(false);
     }
@@ -197,7 +202,7 @@ export function Overlay({ ctx }: { ctx: GameContext }) {
         Object.keys(save.cluesFound).length > 0 || Object.keys(save.statementsHeard).length > 0;
       heading = ui.title;
       body = <div class="salt-menu">
-        {action(ui.start, () => void start(), 'start', true)}
+        {action(ui.start, enterHub, 'start', true)}
         {canContinue && action(ui.continue, () => void start(save.currentState))}
         {action(ui.settings, () => setLayer({ kind: 'settings' }), 'settings')}
         {action(ui.credits, () => setLayer({ kind: 'credits' }), 'credits')}
@@ -223,9 +228,14 @@ export function Overlay({ ctx }: { ctx: GameContext }) {
       break;
     case 'caseIntro':
     case 'hub':
+      if (screen === 'hub' && !failure) {
+        return <div ref={root} style={{ display: 'contents' }}>
+          <Hub ctx={ctx} startCase={id => start(undefined, id)} />
+        </div>;
+      }
       heading = screen === 'hub' ? ui.hub : failure ? ui.caseOne : ui.loading;
-      body = failure ? <><p role="alert">{ui.loadError}</p>{action(ui.retry, () => void start(failure.resume))}</> :
-        screen === 'hub' && !opening ? action(ui.openCase, () => void start(), 'case', true) : null;
+      body = failure && <><p role="alert">{ui.loadError}</p>
+        {action(ui.retry, () => void start(failure.resume, failure.caseId))}</>;
       break;
     case 'storm':
     case 'investigate': {

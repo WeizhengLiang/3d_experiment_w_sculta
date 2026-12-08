@@ -12,7 +12,6 @@
   "resume": "Resume",
   "hub": "The salt works",
   "caseOne": "Case one",
-  "openCase": "Open case one",
   "loading": "Opening the case…",
   "loadError": "The case could not be opened.",
   "retry": "Try again",
