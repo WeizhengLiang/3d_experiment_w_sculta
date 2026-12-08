@@ -1,12 +1,22 @@
 import type { GameContext } from '../../core/system';
 import type { GameStateId } from '../../core/state';
-import firstCase from '../../../content/cases/case1.json';
 import { preloadCase, type AssetProgress } from '../../scene/preload';
 import './loading.css';
 
+const caseIds = import.meta.glob<string>('/content/cases/**/*.json', { eager: true, import: 'id' });
+const orderedIds = Object.keys(caseIds).sort((a, b) => a.localeCompare(b, 'en', { numeric: true }))
+  .map(path => caseIds[path]);
+
+function nextUnsolvedCase(save: GameContext['save']) {
+  const { casesSolved } = save.load().save;
+  return orderedIds.find(id => !casesSolved.includes(id));
+}
+
 /** Mount beside the UI system's Preact root. Returns its teardown function. */
-export function installLoading({ events, renderer, uiRoot }: Pick<GameContext, 'events' | 'renderer' | 'uiRoot'>,
-  nextCase = () => firstCase.id) {
+export function installLoading(
+  { events, renderer, uiRoot, save }: Pick<GameContext, 'events' | 'renderer' | 'uiRoot' | 'save'>,
+  nextCase = () => nextUnsolvedCase(save),
+) {
   const screen = document.createElement('aside');
   screen.className = 'salt-loading';
   const caption = document.createElement('div');
@@ -16,6 +26,8 @@ export function installLoading({ events, renderer, uiRoot }: Pick<GameContext, '
   const count = document.createElement('span');
   screen.append(caption, bar, count);
   uiRoot.after(screen);
+  // This hook runs after the entry bundle and renderer have loaded.
+  caption.textContent = 'Preparing the title…';
 
   let state: GameStateId = 'boot';
   let bytes: AssetProgress = { loaded: 0 };
@@ -23,54 +35,19 @@ export function installLoading({ events, renderer, uiRoot }: Pick<GameContext, '
   let active: { id: string; request: AbortController } | undefined;
   let frame = 0;
 
-  function show(label: string) {
+  function showCase() {
     screen.hidden = false;
-    caption.textContent = label;
+    caption.textContent = received ? 'Preparing the scene…' : 'Loading case…';
     count.textContent = bytes.loaded.toLocaleString() + ' bytes';
-    if (bytes.total) {
-      const percent = Math.min(99, Math.floor(100 * bytes.loaded / bytes.total));
-      bar.value = percent;
-      count.textContent += ` · ${percent}%`;
+    if (received) {
+      bar.value = 99;
+      count.textContent += ' · 99%';
+    } else if (bytes.total && bytes.loaded < bytes.total) {
+      bar.value = 100 * bytes.loaded / bytes.total;
+      count.textContent = `${bytes.loaded.toLocaleString()} / ${bytes.total.toLocaleString()} bytes`;
     } else {
       bar.removeAttribute('value');
     }
-  }
-
-  // Boot has no asset manifest. Report completed local resources without
-  // guessing a denominator while the title is being prepared.
-  function titleBytes() {
-    if (state !== 'boot' && state !== 'title') return;
-    bytes.loaded = performance.getEntriesByType('navigation').concat(performance.getEntriesByType('resource'))
-      .reduce((sum, entry) => sum + (entry instanceof PerformanceResourceTiming &&
-        new URL(entry.name).origin === location.origin ? entry.decodedBodySize : 0), 0);
-    show('Loading title…');
-  }
-  const boot = new PerformanceObserver(titleBytes);
-  boot.observe({ type: 'resource', buffered: true });
-  titleBytes();
-
-  function warm(id: string) {
-    if (active?.id === id) return;
-    active?.request.abort();
-    const request = new AbortController();
-    active = { id, request };
-    received = false;
-    bytes = { loaded: 0 };
-    void preloadCase(id, request.signal, update => {
-      if (request.signal.aborted) return;
-      bytes = update;
-      if (state === 'caseIntro') show('Loading case…');
-    }).then(() => {
-      if (request.signal.aborted) return;
-      received = true;
-      if (state === 'caseIntro') show('Preparing the scene…');
-    }).catch(() => {
-      if (request.signal.aborted) return;
-      request.abort();
-      active = undefined;
-      // The foreground loader owns its error message and retry action.
-      if (state === 'caseIntro') screen.hidden = true;
-    });
   }
 
   function finishAfterDraw() {
@@ -80,7 +57,6 @@ export function installLoading({ events, renderer, uiRoot }: Pick<GameContext, '
         frame = requestAnimationFrame(afterDraw);
         return;
       }
-      boot.disconnect();
       bar.value = 100;
       caption.textContent = 'Ready';
       count.textContent = '100%';
@@ -89,16 +65,44 @@ export function installLoading({ events, renderer, uiRoot }: Pick<GameContext, '
     frame = requestAnimationFrame(afterDraw);
   }
 
+  function warm(id: string | undefined) {
+    if (active?.id === id) return;
+    active?.request.abort();
+    active = undefined;
+    received = false;
+    bytes = { loaded: 0 };
+    if (!id) return;
+    const request = new AbortController();
+    active = { id, request };
+    void preloadCase(id, request.signal, update => {
+      if (request.signal.aborted) return;
+      bytes = update;
+      if (state === 'caseIntro' || state === 'storm') showCase();
+    }).then(() => {
+      if (request.signal.aborted) return;
+      received = true;
+      if (state === 'caseIntro' || state === 'storm') showCase();
+      if (state === 'storm') finishAfterDraw();
+    }).catch(() => {
+      if (request.signal.aborted) return;
+      request.abort();
+      active = undefined;
+      // The foreground loader owns its error message and retry action.
+      if (state === 'caseIntro' || state === 'storm') screen.hidden = true;
+    });
+  }
+
   const offState = events.on('state:change', ({ from, to }) => {
     state = to;
     cancelAnimationFrame(frame);
     if (to === 'hub') {
-      boot.disconnect();
       screen.hidden = true;
       warm(nextCase());
     } else if (to === 'caseIntro') {
-      show(received ? 'Preparing the scene…' : 'Loading case…');
-    } else if (to === 'title' || (from === 'caseIntro' && to === 'storm')) {
+      showCase();
+    } else if (from === 'caseIntro' && to === 'storm') {
+      if (received) finishAfterDraw();
+    } else if (to === 'title') {
       finishAfterDraw();
     } else {
       screen.hidden = true;
@@ -106,12 +110,11 @@ export function installLoading({ events, renderer, uiRoot }: Pick<GameContext, '
   });
   const offStart = events.on('case:start', ({ caseId }) => {
     warm(caseId);
-    show(received ? 'Preparing the scene…' : 'Loading case…');
+    showCase();
   });
   return () => {
     offState();
     offStart();
-    boot.disconnect();
     cancelAnimationFrame(frame);
     active?.request.abort();
     screen.remove();

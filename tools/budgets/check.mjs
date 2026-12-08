@@ -60,20 +60,8 @@ async function check() {
   await using output = await mkdtempDisposable(join(tmpdir(), 'salt-budget-'));
   await build({ build: { outDir: output.path, emptyOutDir: true }, define: { 'import.meta.env.VITE_TEST_HOOKS': '"0"' } });
   const server = await preview({
+    configFile: 'tools/budgets/preview.mjs',
     build: { outDir: output.path }, preview: { host: '127.0.0.1', port: 0 },
-    plugins: [{
-      name: 'budget-preview-cache',
-      configurePreviewServer(server) {
-        server.middlewares.use((req, res, next) => {
-          // Match preview/serve.py, which serves files as-is, caches assets,
-          // and revalidates the entry document.
-          req.headers['accept-encoding'] = 'identity';
-          res.setHeader('Cache-Control', req.url?.startsWith('/assets/')
-            ? 'public, max-age=31536000, immutable' : 'no-cache');
-          next();
-        });
-      },
-    }],
   });
   try {
     const browser = await chromium.launch(launchOptions);
