@@ -1,0 +1,17 @@
+.salt-loading {
+  position: fixed;
+  z-index: 2;
+  left: 50%;
+  bottom: 3.25rem;
+  transform: translateX(-50%);
+  width: min(21rem, 80vw);
+  padding: .7rem 1rem;
+  border: 1px solid #ad9672;
+  border-radius: 3px;
+  background: #f7eed6;
+  color: #332c22;
+  font-family: Georgia, serif;
+  pointer-events: none;
+}
+.salt-loading progress { display: block; width: 100%; accent-color: #833b28; margin: .3rem 0; }
+.salt-loading span { font: .85em ui-monospace, monospace; }
