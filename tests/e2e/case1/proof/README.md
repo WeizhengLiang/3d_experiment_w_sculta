@@ -8,17 +8,19 @@ The beam’s landing tests Nell’s account of a westward push. Its torn ends te
 
 Run `npx playwright test -c tests/e2e/case1/playwright.config.ts --reporter=list` from the project root. The Chromium runs use the built game on WebGL 2. The fresh runs use Start and step 1,800 game frames. One collects the five fragments with the pointer. The other uses the keyboard, submits the saw hypothesis, reads Ivo’s feedback and corrects the cause. Both check all six statements, the notebook, the three contradictions and the solved result.
 
+Once the storm has loaded, Playwright pauses browser timers. The game hook draws the storm, the settled wreck and the result on demand. A local diagnostic counted WebGL `drawElements` calls from the first interview through the third board link. The count fell from 90,009 to zero on the fresh pointer run.
+
 ```text
 solveCase(pump-house) = []; unique cause = rusted-bolt
-  ✓  1 tests/e2e/case1/pump-house.spec.ts:18:1 › five recorded clues give one fair answer (105ms)
-  ✓  2 tests/e2e/case1/pump-house.spec.ts:152:3 › a new player solves the pump house from Start (19.3s)
-  ✓  3 tests/e2e/case1/pump-house.spec.ts:152:3 › a wrong submission gives feedback, then the player solves the case (25.5s)
-  ✓  4 tests/e2e/case1/pump-house.spec.ts:161:1 › a returning player with all five clues can hear both witnesses, retry and solve (26.4s)
+  ✓  1 tests/e2e/case1/pump-house.spec.ts:18:1 › five recorded clues give one fair answer (110ms)
+  ✓  2 tests/e2e/case1/pump-house.spec.ts:158:3 › a new player solves the pump house from Start (7.7s)
+  ✓  3 tests/e2e/case1/pump-house.spec.ts:158:3 › a wrong submission gives feedback, then the player solves the case (7.0s)
+  ✓  4 tests/e2e/case1/pump-house.spec.ts:167:1 › a returning player with all five clues can hear both witnesses, retry and solve (7.0s)
 
-  4 passed (1.2m)
+  4 passed (23.2s)
 ```
 
-A separate fresh run delayed the collapse-track request by 18 seconds. It also solved from Start. The three screenshots below come from the undelayed pointer run.
+The screenshots are from a fresh pointer playthrough during `npm run check`.
 
 - [Storm at frame 850](storm.webp)
 - [Investigation at frame 1,800](investigate.webp)
@@ -34,8 +36,8 @@ The case title and introduction resolve in the English catalog. The current intr
 
 ## Project checks
 
-The local CI-style run of `npm run check` passed typechecking, 133 unit tests, and the audio, case 1, look, physics, scene and storm suites. The optional Blender rebake was skipped. An earlier run saw a Vite HTTP 504 during dependency optimization in the look suite. All six look tests passed on the repeat.
+On macOS with Chromium and SwiftShader, `CI=1 npm run check` passed typechecking, 133 unit tests, and the audio, case 1, look, physics, scene and storm suites. The optional Blender rebake was skipped.
 
-The remaining failure is the UI keyboard fixture. It expects a witness named Mara, but its route matches `pump-house.json` exactly. Vite serves the authored manifest at `pump-house.json?no-inline`, and the first selected model is the neighbour. The fixture needs to match the manifest request with that query string. The other 11 UI tests passed. [UI fixture](../../../../tests/e2e/ui/panels.spec.ts)
+One UI test failed and 11 passed. The keyboard fixture intercepts `pump-house.json` exactly. Vite emits `pump-house.json?no-inline`, so Enter selects the authored neighbour and the test times out waiting for its fixture witness, Mara. The route matcher belongs to the UI suite, outside the case 1 paths. [UI fixture](../../../../tests/e2e/ui/panels.spec.ts)
 
-All four `npm run test:smoke` checks, `npm run test:release` and the 11 asset checks passed separately. The project defines no lint script.
+`npm run test:smoke` passed its release check and all four browser tests. `node --test assets/dioramas.test.mjs tools/assets/*.test.mjs` passed all 11 asset checks. The project defines no lint script.

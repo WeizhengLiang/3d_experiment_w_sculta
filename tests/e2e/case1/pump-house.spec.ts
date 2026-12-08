@@ -51,6 +51,7 @@ async function capture(page: Page, info: TestInfo, name: string) {
 }
 
 async function startCase(page: Page, action: 'Start' | 'Continue', pictures?: TestInfo) {
+  await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
   await page.goto('/?tier=webgl2');
   await page.waitForFunction(() => window.__salt?.ready() && window.__salt.state() === 'title');
   await page.evaluate(() => window.__salt!.pauseClock());
@@ -60,6 +61,9 @@ async function startCase(page: Page, action: 'Start' | 'Continue', pictures?: Te
   const outcome = storm.or(page.getByRole('alert')).first();
   await outcome.waitFor({ state: 'visible', timeout: 90_000 });
   expect(await outcome.innerText(), 'Case load').toBe('storm');
+  // The game clock is paused, but the browser still draws the diorama on every animation frame.
+  // Once assets are ready, let only explicit game steps redraw it during the investigation.
+  await page.clock.pauseAt(new Date('2026-01-01T01:00:00Z'));
   await page.evaluate(() => window.__salt!.step(850));
   expect(await page.evaluate(() => window.__salt!.events.filter(e => e.type === 'break').map(e => e.payload.objectId)))
     .toEqual(expect.arrayContaining(['keeperBolt', 'boltPlate', 'mainBeam']));
@@ -67,6 +71,7 @@ async function startCase(page: Page, action: 'Start' | 'Continue', pictures?: Te
   await page.evaluate(() => window.__salt!.step(950));
   await expect(page.locator('#state')).toHaveText('investigate');
   await expect(button(page, 'Explore scene')).toBeVisible();
+  await page.evaluate(() => window.__salt!.step(0));
   if (pictures) await capture(page, pictures, 'investigate');
 }
 
@@ -143,6 +148,7 @@ async function finishCase(page: Page, retry: boolean) {
   await page.getByRole('radio', { name: text['pump.cause.bolt'] }).check();
   await button(page, 'Submit deduction').click();
   await expect(page.getByRole('heading', { name: 'Case result' })).toBeVisible();
+  await page.evaluate(() => window.__salt!.step(0));
   await expect(page.getByText(text['pump.feedback.correct'], { exact: true })).toContainText(/\bsolved\b/i);
   expect(await page.evaluate(() => window.__salt!.events.filter(e => e.type === 'deduction:result').map(e => e.payload.correct)))
     .toEqual(retry ? [false, true] : [true]);
