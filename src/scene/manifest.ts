@@ -21,3 +21,19 @@ export const dioramaSchema = z.object({
     'Camera distance must be within the ordered zoom range'),
   light: z.enum(['calm', 'storm', 'dusk']),
 });
+
+export async function loadManifest(id: string, url: string) {
+  try {
+    const response = await fetch(url);
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const result = dioramaSchema.safeParse(await response.json());
+    if (!result.success) {
+      throw new Error(result.error.issues.map(issue => `${issue.path.join('.') || 'manifest'}: ${issue.message}`).join('\n'));
+    }
+    if (result.data.id !== id) throw new Error(`id: expected ${id}, received ${result.data.id}`);
+    return result.data;
+  } catch (cause) {
+    const detail = cause instanceof Error ? cause.message : String(cause);
+    throw new Error(`Could not load diorama ${id} (${url}): ${detail}`, { cause });
+  }
+}

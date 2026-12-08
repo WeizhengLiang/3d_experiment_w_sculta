@@ -4,10 +4,17 @@
     <meta charset="utf-8">
     <base href="/">
     <title>Three-box picking fixture</title>
-    <style>body { margin: 0 } canvas { width: 100vw; height: 100vh; display: block }</style>
+    <style>
+      body { margin: 0; font: 15px system-ui; color: #392c23 }
+      canvas { width: 100vw; height: 100vh; display: block }
+      aside { position: fixed; inset: auto 16px 16px; display: flex; align-items: center;
+        opacity: .96; gap: 1.5rem; padding: .6rem 1rem; background: #f5eddf }
+      button { margin-left: auto; font: inherit }
+    </style>
   </head>
   <body>
     <canvas aria-label="Three-box diorama"></canvas>
+    <aside><span id="view"></span><span id="visited"></span><button>Notebook</button></aside>
     <script type="module" src="/tests/e2e/scene/fixture.ts"></script>
   </body>
 </html>

@@ -41,8 +41,10 @@ test('service focus uses the game clock and camera controls honor reduced motion
     picking.focus('right');
     const beforeTick = camera.position.x;
     clock.step(1);
+    window.sceneProbe.draw(1);
     const afterTick = camera.position.x;
     clock.step(180);
+    window.sceneProbe.draw(1);
     const settled = camera.position.x;
     events.emit({ type: 'settings:change', payload: { settings: { ...settings.load(), reducedMotion: true } } });
     picking.focus(null);
@@ -119,4 +121,168 @@ test('failed and superseded loads preserve the newest complete scene and its cli
   await page.keyboard.press('Tab');
   await page.keyboard.press('Enter');
   await expect(page.locator('canvas')).toHaveAttribute('data-select', 'right');
+});
+
+for (const yaw of [-60, 0, 60]) {
+  test(`Tab crosses the three boxes from left to right at yaw ${yaw}`, async ({ page }, info) => {
+    await page.evaluate(() => {
+      const { settings, events } = window.sceneFixture;
+      events.emit({ type: 'settings:change', payload: { settings: { ...settings.load(), reducedMotion: true } } });
+    });
+    for (let turn = 0; turn < Math.abs(yaw) / 5; turn++) {
+      await page.keyboard.press(yaw < 0 ? 'ArrowLeft' : 'ArrowRight');
+    }
+    await expect(page.locator('#view')).toContainText(`Yaw ${yaw}°`);
+    for (const id of ['left', 'middle', 'right']) {
+      await page.keyboard.press('Tab');
+      await expect(page.locator('canvas')).toHaveAttribute('data-hover', id);
+    }
+    const path = info.outputPath(`tab-yaw-${yaw}.png`);
+    await page.screenshot({ path });
+    await info.attach(`Tab order at ${yaw}°`, { path, contentType: 'image/png' });
+  });
+}
+
+test('Tab enters the canvas natively, leaves both ends, and Escape returns to the overlay', async ({ page }) => {
+  const canvas = page.locator('canvas');
+  const button = page.getByRole('button', { name: 'Notebook' });
+  await page.keyboard.press('Tab');
+  await expect(canvas).toBeFocused();
+  await expect(canvas).toHaveAttribute('data-hover', 'left');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  await expect(button).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(canvas).toBeFocused();
+  await expect(canvas).toHaveAttribute('data-hover', 'right');
+  await page.keyboard.press('Escape');
+  await expect(button).toBeFocused();
+
+  // With the same overlay earlier in document order, Shift+Tab must yield at the first box.
+  await page.evaluate(() => document.querySelector('canvas')!.before(window.sceneFixture.uiRoot));
+  await button.focus();
+  await page.keyboard.press('Tab');
+  await expect(canvas).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(button).toBeFocused();
+});
+
+test('the lowest orbit keeps the eye at least half a metre above the ground', async ({ page }, info) => {
+  await page.evaluate(() => {
+    const { settings, events } = window.sceneFixture;
+    events.emit({ type: 'settings:change', payload: { settings: { ...settings.load(), reducedMotion: true } } });
+  });
+  for (let i = 0; i < 12; i++) await page.keyboard.press('ArrowDown');
+  expect(await page.evaluate(() => window.sceneFixture.camera.position.y)).toBeGreaterThanOrEqual(0.5);
+  const path = info.outputPath('camera-floor.png');
+  await page.screenshot({ path });
+  await info.attach('Lowest orbit', { path, contentType: 'image/png' });
+});
+
+test('the loaded model bounds keep the camera outside an occupied orbit position', async ({ page }) => {
+  await page.route('**/content/dioramas/obstacle.json', route => route.fulfill({
+    json: { ...fixture, id: 'obstacle', camera: { ...fixture.camera, pitchDeg: 0 },
+      models: [...fixture.models, { ...fixture.models[0], id: 'obstacle', at: [0, 0.75, 11], rotDeg: [0, 0, 0] }] },
+  }));
+  const [x, y, z] = await page.evaluate(async () => {
+    await window.sceneFixture.services.get('diorama').load('obstacle');
+    return window.sceneFixture.camera.position.toArray();
+  });
+  expect(Math.max(Math.abs(x), Math.abs(y - 0.75), Math.abs(z - 11))).toBeGreaterThan(0.75);
+});
+
+test('live look materials stay constant across five reloads', async ({ page }) => {
+  const counts = await page.evaluate(async () => {
+    const { materialCounts } = window.sceneProbe;
+    const counts = [materialCounts()];
+    for (let i = 0; i < 5; i++) {
+      await window.sceneFixture.services.get('diorama').load('three-boxes');
+      counts.push(materialCounts());
+    }
+    return counts;
+  });
+  expect(counts.map(count => count.live)).toEqual([3, 3, 3, 3, 3, 3]);
+  expect(counts.at(-1)?.created).toBe(3);
+});
+
+test('a stationary pointer raycasts again only when the drawn view changes', async ({ page }) => {
+  const canvas = page.locator('canvas');
+  await canvas.hover();
+  await expect(canvas).toHaveAttribute('data-hover', 'middle');
+  const counts = await page.evaluate(() => {
+    const { clock, camera, services, settings, events } = window.sceneFixture;
+    clock.pause();
+    const model = services.get('diorama').object('middle')!;
+    let casts = 0;
+    const intersect = model.raycast;
+    model.raycast = function (...args) { casts++; return intersect.apply(this, args); };
+    for (let i = 0; i < 60; i++) window.sceneProbe.draw(clock.alpha);
+    const idle = casts;
+    camera.fov -= 1;
+    camera.updateProjectionMatrix();
+    window.sceneProbe.draw(clock.alpha);
+    const projected = casts;
+    events.emit({ type: 'settings:change', payload: { settings: { ...settings.load(), reducedMotion: true } } });
+    services.get('picking').focus('right');
+    window.sceneProbe.draw(clock.alpha);
+    const moved = casts;
+    window.sceneProbe.draw(clock.alpha);
+    return [idle, projected, moved, casts];
+  });
+  expect(counts).toEqual([0, 1, 2, 2]);
+});
+
+test('an invalid manifest identifies the request and lists its field errors', async ({ page }) => {
+  await page.route('**/content/dioramas/invalid.json', route => route.fulfill({
+    json: { ...fixture, id: 'invalid', light: 'noon', models: [{ ...fixture.models[0], material: 'paper' }] },
+  }));
+  const error = await page.evaluate(() => window.sceneFixture.services.get('diorama').load('invalid')
+    .then(() => '', (error: Error) => error.message));
+  expect(error).toMatch(/diorama invalid.*content\/dioramas\/invalid\.json/i);
+  expect(error).toMatch(/models(?:\.0|\[0\])\.material.*clay/);
+  expect(error).toMatch(/light.*calm/);
+  expect(error).not.toContain('"code"');
+});
+
+test('render alpha interpolates the camera between ticks and redraws at the paused pose', async ({ page }) => {
+  const samples = await page.evaluate(() => {
+    const { clock, services, camera, settings, events } = window.sceneFixture;
+    const { draw } = window.sceneProbe;
+    events.emit({ type: 'settings:change', payload: { settings: { ...settings.load(), reducedMotion: false } } });
+    clock.pause();
+    const start = camera.position.x;
+    services.get('picking').focus('right');
+    clock.step(1);
+    const at = (alpha: number) => { draw(alpha); return camera.position.x; };
+    const poses = [at(0), at(0.25), at(0.5), at(1)];
+    camera.position.x = -100; // The next paused frame must still draw the rig's pose.
+    return { start, poses, paused: at(0.5) };
+  });
+  const [previous, quarter, half, current] = samples.poses;
+  expect(previous).toBeCloseTo(samples.start);
+  expect(current).toBeGreaterThan(previous);
+  expect(quarter).toBeCloseTo(previous + (current - previous) / 4);
+  expect(half).toBeCloseTo((previous + current) / 2);
+  expect(samples.paused).toBeCloseTo(half);
+});
+
+test('pointer hover and keyboard focus outline and announce the object', async ({ page }, info) => {
+  const canvas = page.locator('canvas');
+  await canvas.hover();
+  await expect(canvas).toHaveAttribute('data-hover', 'middle');
+  const live = page.locator('[aria-live="polite"]');
+  await expect.soft(live).toHaveText(/middle/i);
+  // The outline adds rendered line segments independently of the material colour.
+  const lines = () => page.evaluate(() => window.sceneFixture.renderer.info.render.lines);
+  await expect.poll(lines).toBeGreaterThan(0);
+  const path = info.outputPath('hover-outline.png');
+  await page.screenshot({ path });
+  await info.attach('Middle box with pointer highlight', { path, contentType: 'image/png' });
+  await canvas.hover({ position: { x: 10, y: 10 } });
+  await expect(live).toHaveText('');
+  await expect.poll(lines).toBe(0);
+  await page.keyboard.press('Tab');
+  await expect(live).toHaveText(/left/i);
+  await expect.poll(lines).toBeGreaterThan(0);
 });
