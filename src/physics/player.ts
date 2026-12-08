@@ -11,6 +11,8 @@ export class TrackPlayer {
   private skipping = false;
   private readonly impacts = new Map<number, GameEvents['impact'][]>();
   private frame = 0;
+  // Authored recordings include the calm and build phases before the first play call at peak.
+  private pendingStormFrame?: number = 0;
   private playing?: { promise: Promise<void>; finish: () => void };
 
   constructor(
@@ -30,10 +32,18 @@ export class TrackPlayer {
     this.clear();
     const diorama = this.ctx.services.get('diorama');
     const look = this.ctx.services.get('look');
+    const breakableModels = diorama.current()?.models.filter(model => model.breakable)
+      .map(model => diorama.object(model.id)) ?? [];
     this.bindings = this.track.breaks.map(group => {
       const intact = diorama.object(group.objectId);
       if (!intact) throw new Error('Missing intact collapse object: ' + group.objectId);
-      return new Breakable(group, intact, look);
+      const authored = breakableModels.some(root => root?.getObjectById(intact.id));
+      const shards = authored ? group.pieces.map(piece => {
+        const shard = diorama.object(piece.id);
+        if (!shard) throw new Error(`Missing shard ${piece.id} for ${group.objectId}`);
+        return shard;
+      }) : undefined;
+      return new Breakable(group, intact, look, shards);
     }).sort((a, b) => a.group.breakFrame - b.group.breakFrame);
 
     if (this.bindings.some(binding => binding.group.debris.length)) {
@@ -42,7 +52,12 @@ export class TrackPlayer {
     let finish!: () => void;
     const promise = new Promise<void>(resolve => { finish = resolve; });
     this.playing = { promise, finish };
-    this.visitFrame(0);
+    const stormFrame = this.ctx.state.state === 'storm' && this.bindings.some(binding => binding.shards)
+      ? this.pendingStormFrame ?? 0 : 0;
+    this.pendingStormFrame = undefined;
+    const start = Math.min(stormFrame, this.track.frameCount - 1);
+    this.visitFrame(this.debris ? 0 : start);
+    while (this.playing?.promise === promise && this.frame < start) this.step();
     return promise;
   }
 
@@ -71,6 +86,7 @@ export class TrackPlayer {
   }
 
   step() {
+    if (this.pendingStormFrame !== undefined && this.ctx.state.state === 'storm') this.pendingStormFrame++;
     const next = this.playing ? this.frame + 1 : this.frame;
     const debris = this.debris;
     const hits = debris?.step(next, this.ctx.services.get('wind')) ?? [];

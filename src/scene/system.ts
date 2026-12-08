@@ -26,8 +26,8 @@ function install(ctx: GameContext) {
   }
 
   let active: { manifest: Diorama; models: Awaited<ReturnType<typeof loadModels>> } | null = null;
-  // Manifest models use the default look options for their material kind.
-  const materials = new Map<MaterialKind, Material>();
+  const outerMaterials = new Map<MaterialKind, Material>();
+  const innerMaterials = new Map<MaterialKind, Material>();
   let generation = 0;
   const rig = rigFor(ctx.camera);
   const lastFocus = new Vector3();
@@ -36,7 +36,7 @@ function install(ctx: GameContext) {
 
   ctx.services.provide('diorama', {
     current: () => active?.manifest ?? null,
-    object: id => active?.models.objects.get(id),
+    object: id => active?.models.object(id),
     async load(id) {
       const request = ++generation;
       const url = manifestUrls[`../../content/dioramas/${id}.json`]
@@ -47,11 +47,12 @@ function install(ctx: GameContext) {
       const { loadModels } = await import('./load-models');
       const superseded = () => new DOMException(`Diorama load superseded: ${id}`, 'AbortError');
       if (generation !== request) throw superseded();
-      const models = await loadModels(manifest, kind => {
+      const models = await loadModels(manifest, (kind, opts) => {
         if (generation !== request) throw superseded();
+        const materials = opts?.inner ? innerMaterials : outerMaterials;
         let material = materials.get(kind);
         if (!material) {
-          material = look.material(kind);
+          material = look.material(kind, opts);
           materials.set(kind, material);
         }
         return material;
@@ -92,8 +93,7 @@ function install(ctx: GameContext) {
         active.models.dispose();
         active = null;
       }
-      for (const material of materials.values()) material.dispose();
-      materials.clear();
+      for (const material of [...outerMaterials.values(), ...innerMaterials.values()]) material.dispose();
     },
   };
 }
