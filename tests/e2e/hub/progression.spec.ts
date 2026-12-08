@@ -24,6 +24,26 @@ test('Start opens the salt works, where solving case 1 unlocks case 2', async ({
   await solveCaseFromHub(page, info);
 });
 
+test('a case that fails after leaving the hub offers a retry and a way back', async ({ page }) => {
+  const manifest = (url: URL) => url.pathname.endsWith('/content/dioramas/pump-house.json') && !url.searchParams.has('import');
+  await page.route(manifest, route => route.fulfill({ status: 503 }));
+  await openTitle(page);
+  await page.getByRole('button', { name: 'Start', exact: true }).click();
+  await page.getByRole('button', { name: /^The pump house/ }).click();
+  await expect(page.getByRole('alert')).toHaveText('The case could not be opened.', { timeout: 90_000 });
+  await expect(page.locator('#state')).toHaveText('caseIntro');
+  await page.getByRole('button', { name: 'Return to salt works' }).click();
+  await expect(page.getByRole('heading', { name: 'The salt works' })).toBeVisible();
+  await expect(page.locator('#state')).toHaveText('hub');
+
+  // Fail once more, then let the manifest load: Try again opens the case.
+  await page.getByRole('button', { name: /^The pump house/ }).click();
+  await expect(page.getByRole('alert')).toHaveText('The case could not be opened.', { timeout: 90_000 });
+  await page.unroute(manifest);
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.locator('#state')).toHaveText('storm', { timeout: 90_000 });
+});
+
 async function solveCaseFromHub(page: Page, info: TestInfo) {
   const button = (name: string | RegExp) => page.getByRole('button', { name });
   const pump = button(/The pump house.*Open/i);

@@ -179,11 +179,12 @@ export function Overlay({ ctx }: { ctx: GameContext }) {
       // A runtime may accept the case while leaving its intro transition to the caller.
       if (ctx.state.state === 'hub') ctx.state.goto('caseIntro', { caseId });
       if (runtime.view().caseId) return true;
-      if (!fromHub) setFailure({ resume: continueFrom, caseId });
+      // The hub reports a failure only while it is still on screen.
+      if (!fromHub || ctx.state.state !== 'hub') setFailure({ resume: continueFrom, caseId });
       return false;
     } catch {
       savedDestination.current = undefined;
-      if (!fromHub) setFailure({ resume: continueFrom, caseId });
+      if (!fromHub || ctx.state.state !== 'hub') setFailure({ resume: continueFrom, caseId });
       return false;
     } finally {
       setOpening(false);
@@ -239,9 +240,15 @@ export function Overlay({ ctx }: { ctx: GameContext }) {
           }} />
         </div>;
       }
-      heading = screen === 'hub' ? ui.hub : failure ? ui.caseOne : ui.loading;
+      heading = screen === 'hub' ? ui.hub : ui.loading;
       body = failure && <><p role="alert">{ui.loadError}</p>
-        {action(ui.retry, () => void start(failure.resume, failure.caseId))}</>;
+        <div class="salt-menu">
+          {action(ui.retry, () => void start(failure.resume, failure.caseId), 'retry', true)}
+          {screen === 'caseIntro' && action(ui.returnHub, () => {
+            setFailure(null);
+            ctx.state.goto('hub');
+          }, 'return')}
+        </div></>;
       break;
     case 'storm':
     case 'investigate': {

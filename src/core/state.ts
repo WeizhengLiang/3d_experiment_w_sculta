@@ -9,7 +9,7 @@ const moves: Record<GameStateId, readonly GameStateId[]> = {
   boot: ['title'],
   title: ['hub'],
   hub: ['caseIntro', 'credits'],
-  caseIntro: ['storm'],
+  caseIntro: ['storm', 'hub'], // A case that fails to open returns to the hub.
   storm: ['investigate', 'pause'],
   investigate: ['deduce', 'pause'],
   deduce: ['investigate', 'caseResult', 'pause'],

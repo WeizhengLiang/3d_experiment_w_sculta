@@ -18,6 +18,12 @@ describe('state machine', () => {
     expect(machine.goto('caseIntro')).toBe(false);
   });
 
+  it('returns to the hub from a case that failed to open', () => {
+    const machine = new StateMachine(new EventBus());
+    follow(machine, 'title', 'hub', 'caseIntro', 'hub', 'caseIntro', 'storm');
+    expect(machine.goto('hub')).toBe(false);
+  });
+
   it('pauses and resumes only the interrupted state', () => {
     const machine = new StateMachine(new EventBus());
     follow(machine, 'title', 'hub', 'caseIntro');
