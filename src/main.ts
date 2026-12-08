@@ -14,10 +14,13 @@ import { requestedTier, resolveTier } from './core/tier';
 import titlePoster from './core/title-poster.webp';
 
 async function boot() {
+  // The look suite imports this module with its own query to measure a fixed material sample.
+  const lookFixture = import.meta.env.DEV && import.meta.env.VITE_TEST_HOOKS === '1' &&
+    new URL(import.meta.url).searchParams.has('look-test');
   const canvas = document.querySelector<HTMLCanvasElement>('#scene')!;
   canvas.setAttribute('aria-label', 'Salt works diorama');
   // A still of the same camera frame covers the first paint and slow model transfers.
-  canvas.style.background = `center / cover url("${titlePoster}")`;
+  if (!lookFixture) canvas.style.background = `center / cover url("${titlePoster}")`;
   const hud = document.getElementById('hud')!;
   const uiRoot = document.createElement('div');
   uiRoot.id = 'ui';
@@ -61,6 +64,10 @@ async function boot() {
   renderer.shadowMap.enabled = true;
 
   const scene = new Scene();
+  if (lookFixture) {
+    const { addClaySample } = await import('../tests/e2e/title/look-fixture');
+    addClaySample(scene);
+  }
   const key = new DirectionalLight(0xffe8c9, 2.5);
   key.position.set(-4, 7, 5);
   key.castShadow = true;
@@ -73,10 +80,11 @@ async function boot() {
   const target = new Vector3(0, 0.8, 0);
   camera.lookAt(target);
   const defaultDistance = camera.position.distanceTo(target);
+  const showingTitleDiorama = () => machine.state === 'title' && !lookFixture;
   function resize() {
     const { clientWidth: width, clientHeight: height } = canvas;
     camera.aspect = width / height;
-    if (machine.state === 'title') camera.setFocalLength(58);
+    if (showingTitleDiorama()) camera.setFocalLength(58);
     else {
       const halfHeight = Math.max(3, 3 / camera.aspect);
       camera.fov = MathUtils.radToDeg(2 * Math.atan(halfHeight / defaultDistance));
@@ -110,7 +118,7 @@ async function boot() {
   let frameDrawn: (() => void) | undefined;
   let titleLoaded = false;
   function renderFrame(alpha: number) {
-    if (machine.state === 'title' && !titleLoaded) return;
+    if (showingTitleDiorama() && !titleLoaded) return;
     systems.frame(alpha);
     renderer.render(scene, camera);
     frameDrawn?.();
@@ -122,7 +130,7 @@ async function boot() {
   }
   machine.goto('title');
   async function loadTitle() {
-    if (machine.state !== 'title') return;
+    if (!showingTitleDiorama()) return;
     try {
       await ctx.services.get('diorama').load('title');
       titleLoaded = true;

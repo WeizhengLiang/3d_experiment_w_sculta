@@ -12,7 +12,7 @@ export default defineConfig({
   outputDir: './captures',
   snapshotPathTemplate: '{testDir}/proof/{arg}{ext}',
   workers: 1,
-  use: { launchOptions, reuseContext: restrictedMac, deviceScaleFactor: 1 },
+  use: { launchOptions, reuseContext: restrictedMac, deviceScaleFactor: 1, screenshot: 'on' },
   webServer: [
     {
       cwd: process.cwd(), command: preview('release'), env: { VITE_TEST_HOOKS: '0' },
