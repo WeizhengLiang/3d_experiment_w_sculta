@@ -93,9 +93,44 @@ for (const tier of qualityTiers) {
       const { clay: [red, , blue] } = await page.evaluate(analyzeImage, swatch.toString('base64'));
       expect(blue).toBeGreaterThan(red + 10);
     }
-    // lookProbe.measure() renders GPU-synchronised frames inside one evaluate call. On a software
-    // renderer that holds the main thread past the stability watchdog's 10 s limit (#29), so the
-    // watchdog reports a hang the probe caused. Every other error still fails the test.
-    expect(errors.filter(error => !/^\[game-error\] \S+ \S+ hang Error No game frame for \d+ ms/.test(error))).toEqual([]);
+    expect(errors).toEqual([]);
   });
 }
+
+test('time the look probe holds the main thread is not reported as a hang', async ({ page }) => {
+  test.setTimeout(150_000);
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('console', message => {
+    if (message.type() === 'error') errors.push(message.text());
+  });
+  await page.addInitScript(() => {
+    // Stall the probe's last GPU-synchronised read for 11 s. No hook step follows it,
+    // so only the bracket around measure() keeps the watchdog from counting this time.
+    const flags = window as unknown as { stallProbe?: boolean; probeStalled?: boolean };
+    const readPixels = WebGL2RenderingContext.prototype.readPixels;
+    let reads = 0;
+    WebGL2RenderingContext.prototype.readPixels = function (this: WebGL2RenderingContext, ...args: unknown[]) {
+      Reflect.apply(readPixels, this, args);
+      // The probe reads one pixel into an array; three's own reads go to a pixel buffer.
+      if (!flags.stallProbe || !(args[6] instanceof Uint8Array) || ++reads !== 26) return;
+      const end = performance.now() + 11_000;
+      while (performance.now() < end) { /* A slow software GPU. */ }
+      flags.probeStalled = true;
+    } as typeof readPixels;
+  });
+  await page.route('**/src/main.ts', route => route.fulfill({
+    contentType: 'text/javascript',
+    body: 'import "/tests/e2e/look/probe.ts"; import "/src/main.ts?look-test";',
+  }));
+  await page.goto('/?tier=webgl2');
+  await page.waitForFunction(() => window.__salt?.ready());
+  await page.evaluate(() => {
+    (window as unknown as { stallProbe: boolean }).stallProbe = true;
+    return window.lookProbe.measure();
+  });
+  expect(await page.evaluate(() => (window as unknown as { probeStalled?: boolean }).probeStalled)).toBe(true);
+  // Give the watchdog's 1 s check time to run after the probe returns.
+  await page.waitForTimeout(2_000);
+  expect(errors).toEqual([]);
+});

@@ -1,7 +1,12 @@
 import type { GameStateId } from './state';
 
-type ErrorKind = 'error' | 'unhandledrejection' | 'startup' | 'hang';
+type ErrorKind = 'error' | 'unhandledrejection' | 'startup' | 'hang' | 'contextlost';
 const crashKey = 'salt.lastCrash';
+// A fault in the frame loop repeats every frame. Each distinct fault is reported once,
+// only the first few go to the server, and the session keeps a bounded list of them.
+const maxRemoteReports = 10;
+const maxDistinctReports = 100;
+let crashMarked = false;
 
 export function takeCrashNote(): boolean {
   try {
@@ -13,8 +18,15 @@ export function takeCrashNote(): boolean {
   }
 }
 
+function markCrash() {
+  if (crashMarked) return;
+  crashMarked = true;
+  try { localStorage.setItem(crashKey, '1'); } catch { /* Storage can be disabled. */ }
+}
+
 /** The session kept running after an error, so the next load needs no crash note. */
 export function clearCrashNote() {
+  crashMarked = false;
   try { localStorage.removeItem(crashKey); } catch { /* Storage can be disabled. */ }
 }
 
@@ -34,17 +46,22 @@ async function openReporter(dsn: string) {
 
 export function installErrorReporter(build: string, getState: () => GameStateId, dsn?: string) {
   const remote = dsn?.trim() ? openReporter(dsn.trim()).catch(() => undefined) : undefined;
+  const reported = new Set<string>();
+  let remoteReports = 0;
 
   function report(kind: ErrorKind, cause: unknown) {
-    const state = getState();
-    if (kind !== 'hang') {
-      try { localStorage.setItem(crashKey, '1'); } catch { /* Storage can be disabled. */ }
-    }
+    if (kind !== 'hang') markCrash();
     const name = cause instanceof Error ? cause.name : kind === 'unhandledrejection' ? 'UnhandledRejection' : 'Error';
     const message = cause instanceof Error ? cause.message :
       typeof cause === 'object' && cause !== null ? 'Non-Error object' : String(cause);
+    const key = JSON.stringify([kind, name, message]);
+    if (reported.has(key) || reported.size >= maxDistinctReports) return;
+    reported.add(key);
+    const state = getState();
     console.error('[game-error]', build, state, kind, name, message);
-    void remote?.then(sdk => {
+    if (!remote || remoteReports >= maxRemoteReports) return;
+    remoteReports++;
+    void remote.then(sdk => {
       if (!sdk) return;
       const frames = cause instanceof Error && cause.stack ? sdk.defaultStackParser(cause.stack).map(frame => ({
         function: frame.function, lineno: frame.lineno, colno: frame.colno,

@@ -168,3 +168,108 @@ test('a slow hub scene load is quiet and a later hub frame gap is reported', asy
   await t.waitFor(() => assert.equal(hangs.length, 1), { timeout: browserTimeout });
   assert.match(hangs[0], /hub hang .*No game frame for \d+ ms/);
 });
+
+test('a main-thread stall that starts in a non-loading transition is reported once', async t => {
+  const preview = await startPreview();
+  t.after(() => preview.close());
+  const browser = await chromium.launch(launchOptions);
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  page.setDefaultTimeout(browserTimeout);
+  const hangs = [];
+  page.on('console', msg => {
+    if (msg.type() === 'error' && msg.text().includes('[game-error]')) hangs.push(msg.text());
+  });
+  await page.goto(preview.url + '?tier=webgl2');
+  await page.getByRole('button', { name: 'Start', exact: true }).click();
+  await page.getByRole('button', { name: /^The pump house/ }).click();
+  await landmarks.storm(page).waitFor({ timeout: 90_000 });
+  await page.locator('.salt-loading').waitFor({ state: 'hidden' });
+  await page.getByRole('button', { name: 'Pause', exact: true }).click();
+  const resume = page.getByRole('button', { name: 'Resume', exact: true });
+  await resume.waitFor();
+  // Let the paused game draw ordinary frames so the watchdog is watching.
+  await page.waitForTimeout(1_000);
+  assert.deepEqual(hangs, []);
+  // Resume and hold the main thread for 11 s in the same task, before any frame is drawn.
+  await resume.evaluate(button => {
+    button.click();
+    const end = performance.now() + 11_000;
+    while (performance.now() < end) { /* A stalled transition. */ }
+  });
+  await t.waitFor(() => assert.equal(hangs.length, 1), { timeout: browserTimeout });
+  // The resumed state is the one paused from; the storm can end before Pause is pressed.
+  assert.match(hangs[0], / (storm|investigate) hang Error No game frame for \d+ ms$/);
+  await page.waitForTimeout(2_000);
+  assert.equal(hangs.length, 1);
+});
+
+test('a fault that repeats every frame is reported once, and at most ten reports are sent', async t => {
+  const envelopes = [];
+  const collector = createServer(async (req, res) => {
+    const body = await text(req);
+    envelopes.push(body.trim().split('\n').map(JSON.parse));
+    res.writeHead(200, { 'access-control-allow-origin': '*' }).end('{}');
+  });
+  collector.listen(0, '127.0.0.1');
+  await once(collector, 'listening');
+  t.after(() => collector[Symbol.asyncDispose]());
+  const preview = await startPreview(`http://test@127.0.0.1:${collector.address().port}/29`);
+  t.after(() => preview.close());
+  const browser = await chromium.launch(launchOptions);
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  page.setDefaultTimeout(browserTimeout);
+  const reports = [];
+  page.on('console', message => {
+    if (message.type() === 'error' && message.text().startsWith('[game-error] ')) reports.push(message.text());
+  });
+  await page.goto(preview.url + '?tier=webgl2');
+  await landmarks.title(page).waitFor();
+  // The same fault on 30 frames in a row, then 15 different faults.
+  await page.route('**/flood-proof.js', route => route.fulfill({
+    contentType: 'text/javascript',
+    body: `window.floodFrames = 0;
+      requestAnimationFrame(function floodProof() {
+        if (++window.floodFrames < 30) requestAnimationFrame(floodProof);
+        else for (let i = 0; i < 15; i++) setTimeout(() => { throw new Error('distinct proof ' + i); });
+        throw new Error('flood proof');
+      });`,
+  }));
+  await page.addScriptTag({ url: './flood-proof.js' });
+  await page.waitForFunction(() => window.floodFrames === 30, undefined, { timeout: 60_000 });
+  await t.waitFor(() => assert.equal(reports.length, 16), { timeout: browserTimeout });
+  await t.waitFor(() => assert.equal(envelopes.length, 10), { timeout: browserTimeout });
+  await page.waitForTimeout(2_000);
+  assert.equal(reports.filter(line => line.endsWith(' title error Error flood proof')).length, 1);
+  assert.equal(reports.length, 16);
+  assert.equal(envelopes.length, 10);
+  const sent = envelopes.map(([, , event]) => event.exception.values[0].value);
+  assert.equal(new Set(sent).size, 10);
+  assert.ok(sent.includes('flood proof'));
+});
+
+test('a lost WebGL context is reported and its crash note outlives later state changes', async t => {
+  const preview = await startPreview();
+  t.after(() => preview.close());
+  const browser = await chromium.launch(launchOptions);
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  page.setDefaultTimeout(browserTimeout);
+  const reports = [];
+  page.on('console', message => {
+    if (message.type() === 'error' && message.text().startsWith('[game-error] ')) reports.push(message.text());
+  });
+  await page.goto(preview.url + '?tier=webgl2');
+  await landmarks.title(page).waitFor();
+  await page.locator('#scene').evaluate(canvas =>
+    canvas.getContext('webgl2').getExtension('WEBGL_lose_context').loseContext());
+  await t.waitFor(() => assert.ok(reports.some(line => line.endsWith(' title contextlost Error WebGL context lost'))),
+    { timeout: browserTimeout });
+  // The canvas stays dead, so a state change does not mean the game recovered.
+  await page.getByRole('button', { name: 'Start', exact: true }).click();
+  await landmarks.hub(page).waitFor();
+  await page.reload();
+  await landmarks.title(page).waitFor();
+  await page.getByRole('alert').filter({ hasText: /stopped unexpectedly/ }).waitFor();
+});

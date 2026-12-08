@@ -44,6 +44,13 @@ async function boot() {
     new URL(import.meta.url).searchParams.has('look-test');
   const canvas = document.querySelector<HTMLCanvasElement>('#scene')!;
   canvas.setAttribute('aria-label', 'Salt works diorama');
+  // A lost context leaves a dead canvas, so later state changes keep the crash note.
+  let contextLost = false;
+  canvas.addEventListener('webglcontextlost', () => {
+    contextLost = true;
+    report('contextlost', new Error('WebGL context lost'));
+  });
+  canvas.addEventListener('webglcontextrestored', () => { contextLost = false; });
   // A still of the same camera frame covers the first paint and slow model transfers.
   if (!lookFixture) canvas.style.background = `center / cover url("${titlePoster}")`;
   const hud = document.getElementById('hud')!;
@@ -80,18 +87,15 @@ async function boot() {
   // Loading covers boot, the case intro, any visible loading screen, every scene load
   // and the first frames after one, when the new diorama's shaders compile. The
   // watchdog stands down while loading and re-arms on the next ordinary frame.
+  // A state change alone does not stand it down: a stall in any other transition is a hang.
   let sceneLoads = 0;
   let settleFrames = 0;
   const loadingNow = () => currentState === 'boot' || currentState === 'caseIntro' ||
     sceneLoads > 0 || settleFrames > 0 || !!loadingScreen?.visible();
-  function watchVisiblePlay() {
-    watchdog.reset();
-  }
   bus.on('state:change', ({ to }) => {
     currentState = to;
-    watchVisiblePlay();
     // The game moved on after any earlier error, so it did not crash.
-    clearCrashNote();
+    if (!contextLost) clearCrashNote();
     drawHud();
   });
   drawHud();
@@ -156,6 +160,20 @@ async function boot() {
     showNotice(`System ${id} failed to initialize: ${error instanceof Error ? error.message : String(error)}`);
   });
   console.info(`Systems: ${ids.join(', ')}`);
+  const lookProbe = lookFixture ? window.lookProbe : undefined;
+  if (lookProbe) {
+    // The look probe stops the loop and draws GPU-synchronised frames itself. Like a hook
+    // step, that time is the test's: the watchdog stands down and re-arms when it returns.
+    const measure = lookProbe.measure;
+    lookProbe.measure = async () => {
+      watchdog.reset();
+      try {
+        return await measure();
+      } finally {
+        watchdog.reset(performance.now());
+      }
+    };
+  }
   const diorama = ctx.services.get('diorama');
   const loadScene = diorama.load.bind(diorama);
   diorama.load = async id => {
@@ -208,9 +226,11 @@ async function boot() {
   let previous: number | undefined;
   document.addEventListener('visibilitychange', () => {
     previous = undefined;
-    watchVisiblePlay();
+    watchdog.reset();
   });
-  window.setInterval(() => watchdog.check(performance.now()), 1000);
+  window.setInterval(() => {
+    if (!document.hidden && !loadingNow()) watchdog.check(performance.now());
+  }, 1000);
   await renderer.setAnimationLoop(now => {
     const time = performance.now();
     if (document.hidden || loadingNow()) watchdog.reset();

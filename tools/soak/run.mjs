@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { writeFile } from 'node:fs/promises';
 import { parseArgs } from 'node:util';
 import { chromium } from '@playwright/test';
@@ -18,6 +19,13 @@ async function playCase(page, first) {
   const button = name => page.getByRole('button', { name, exact: true });
   // Start opens the salt works (#65); the pump-house marker opens case 1 when open or solved.
   if (first) await button('Start').click();
+  // Forget case 1's clues so every cycle finds them all again by keyboard.
+  await page.evaluate(caseId => {
+    const save = JSON.parse(localStorage.getItem('salt.save') ?? 'null');
+    if (!save?.cluesFound?.[caseId]) return;
+    delete save.cluesFound[caseId];
+    localStorage.setItem('salt.save', JSON.stringify(save));
+  }, caseOne.id);
   await page.getByRole('button', { name: /^The pump house/ }).click();
   // Release builds have no state label (#64): the storm toolbar holds only Pause.
   await page.getByRole('navigation', { name: 'Investigation' })
@@ -25,7 +33,8 @@ async function playCase(page, first) {
   await button('Explore scene').waitFor({ timeout: 180_000 });
   await button('Pause').click();
   await button('Resume').click();
-  if (first) await examineClues(page);
+  assert.deepEqual(await foundClues(page), [], 'Clues found before the keyboard sweep');
+  const cluesFound = await examineClues(page);
   for (const { id } of caseOne.characters) {
     await page.locator(`button[data-action="talk-${id}"]`).click();
     const lines = caseOne.statements.filter(line => line.characterId === id);
@@ -42,18 +51,19 @@ async function playCase(page, first) {
   await button('Submit deduction').click();
   await button('Return to salt works').click();
   await page.getByRole('button', { name: /^The pump house/ }).waitFor();
+  return { cluesFound };
 }
 
 // Release builds have no test hook, so read the scene's live region. Tab through
 // the canvas both ways and press Enter on every object except the villagers; the
 // recorded collapse decides where each piece lands (#71), so no pixel positions.
 const villagers = new Set(caseOne.characters.flatMap(c => [strings[c.nameId], c.id.replace(/[-_]+/g, ' ')]));
-const foundClues = page => page.evaluate(() =>
-  JSON.parse(localStorage.getItem('salt.save') ?? '{}').cluesFound?.['pump-house'] ?? []);
+const foundClues = page => page.evaluate(caseId =>
+  JSON.parse(localStorage.getItem('salt.save') ?? '{}').cluesFound?.[caseId] ?? [], caseOne.id);
 async function examineClues(page) {
   const canvas = page.locator('#scene');
   const live = page.locator('#scene + [aria-live]');
-  for (const key of ['Tab', 'Shift+Tab']) {
+  sweep: for (const key of ['Tab', 'Shift+Tab']) {
     await page.getByRole('button', { name: 'Explore scene', exact: true }).click();
     const seen = new Set();
     while (await canvas.evaluate(el => el === document.activeElement)) {
@@ -61,16 +71,20 @@ async function examineClues(page) {
       if (!name || seen.has(name)) break;
       seen.add(name);
       if (!villagers.has(name)) await page.keyboard.press('Enter');
-      if ((await foundClues(page)).length === caseOne.clues.length) return;
+      if ((await foundClues(page)).length === caseOne.clues.length) break sweep;
       await page.keyboard.press(key);
     }
   }
   const found = await foundClues(page);
   assert.deepEqual(found.toSorted(), caseOne.clues.map(clue => clue.id).toSorted(), 'Clues found by keyboard');
+  return found.length;
 }
 
+const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim();
 const report = {
   startedAt: new Date().toISOString(), targetMinutes: minutes, passed: false,
+  // The preview is built from the working tree, so a dirty tree is not the named commit.
+  commit: git('rev-parse', 'HEAD'), dirty: git('status', '--porcelain') !== '',
   memoryMetric: 'Chromium CDP Runtime.getHeapUsage usedSize + backingStorageSize, after GC at the hub',
   memoryLimitBytes: 50_000_000,
   errors: [], samples: [],
@@ -141,17 +155,17 @@ try {
 
   // Load the case assets and solve the case once. Compare subsequent retained
   // memory at the same checkpoint in the same page, with its real animation clock.
-  await playCase(page, true);
-  report.warmup = await sample();
+  const warmup = await playCase(page, true);
+  report.warmup = { ...warmup, ...await sample() };
   const started = performance.now();
   console.info('Warm-up case complete');
   while (performance.now() - started < minutes * 60_000 && !report.errors.length) {
-    await playCase(page, false);
+    const played = await playCase(page, false);
     const metrics = await sample();
     const elapsedSeconds = (performance.now() - started) / 1000;
     const cycle = report.samples.length + 1;
-    report.samples.push({ cycle, elapsedSeconds, ...metrics });
-    console.info(`Cycle ${cycle}, ${elapsedSeconds.toFixed(1)} s, ${(metrics.memoryBytes / 1e6).toFixed(1)} MB`);
+    report.samples.push({ cycle, elapsedSeconds, ...played, ...metrics });
+    console.info(`Cycle ${cycle}, ${elapsedSeconds.toFixed(1)} s, ${played.cluesFound} clues, ${(metrics.memoryBytes / 1e6).toFixed(1)} MB`);
   }
   report.elapsedSeconds = (performance.now() - started) / 1000;
   const memory = [report.warmup.memoryBytes, ...report.samples.map(row => row.memoryBytes)];
