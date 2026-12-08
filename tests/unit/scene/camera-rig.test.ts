@@ -14,12 +14,15 @@ it('damps focus over game ticks and settles on the manifest target when cleared'
   expect(camera.position.x).toBeCloseTo(11);
   rig.focus(new Vector3(5, 2, 3));
   rig.step(1 / 60);
+  rig.draw(1);
   expect(camera.position.x).toBeGreaterThan(11);
   expect(camera.position.x).toBeLessThan(15);
   rig.step(5);
+  rig.draw(1);
   expect(camera.position.x).toBeCloseTo(15);
   rig.focus(null);
   rig.step(5);
+  rig.draw(1);
   expect(camera.position.x).toBeCloseTo(11);
 });
 
@@ -38,5 +41,6 @@ it('applies bounded orbit and zoom immediately with reduced motion, with no drif
   expect(camera.position.distanceTo(new Vector3(...orbit.target))).toBeCloseTo(12);
   const before = camera.position.clone();
   rig.step(1);
+  rig.draw(0.5);
   expect(camera.position.equals(before)).toBe(true);
 });

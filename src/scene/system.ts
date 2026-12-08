@@ -1,8 +1,8 @@
-import { Vector3 } from 'three/webgpu';
-import type { Diorama, GameContext, GameSystem } from '../core/system';
+import { Vector3, type Material } from 'three/webgpu';
+import type { Diorama, GameContext, GameSystem, MaterialKind } from '../core/system';
 import { rigFor } from './camera-rig';
 import type { loadModels } from './load-models';
-import { dioramaSchema } from './manifest';
+import { loadManifest } from './manifest';
 
 // Vite emits source-tree manifests as assets in a production build.
 const manifestUrls = import.meta.glob<string>('../../content/dioramas/*.json', {
@@ -26,6 +26,8 @@ function install(ctx: GameContext) {
   }
 
   let active: { manifest: Diorama; models: Awaited<ReturnType<typeof loadModels>> } | null = null;
+  // Manifest models use the default look options for their material kind.
+  const materials = new Map<MaterialKind, Material>();
   let generation = 0;
   const rig = rigFor(ctx.camera);
   const lastFocus = new Vector3();
@@ -39,16 +41,21 @@ function install(ctx: GameContext) {
       const request = ++generation;
       const url = manifestUrls[`../../content/dioramas/${id}.json`]
         ?? `${import.meta.env.BASE_URL}content/dioramas/${encodeURIComponent(id)}.json`;
-      const response = await fetch(url);
-      if (!response.ok) throw new Error(`Could not load diorama ${id} (HTTP ${response.status})`);
-      const manifest = dioramaSchema.parse(await response.json());
-      if (manifest.id !== id) throw new Error(`Expected diorama ${id}, received ${manifest.id}`);
+      const manifest = await loadManifest(id, url);
       const picking = ctx.services.get('picking');
       const look = ctx.services.get('look');
       const { loadModels } = await import('./load-models');
       const superseded = () => new DOMException(`Diorama load superseded: ${id}`, 'AbortError');
       if (generation !== request) throw superseded();
-      const models = await loadModels(manifest, look);
+      const models = await loadModels(manifest, kind => {
+        if (generation !== request) throw superseded();
+        let material = materials.get(kind);
+        if (!material) {
+          material = look.material(kind);
+          materials.set(kind, material);
+        }
+        return material;
+      });
       if (generation !== request) {
         models.dispose();
         throw superseded();
@@ -57,7 +64,7 @@ function install(ctx: GameContext) {
       const previous = active;
       active = { manifest, models };
       ctx.scene.add(models.root);
-      rig.configure(manifest.camera);
+      rig.configure(manifest.camera, [...models.objects.values()]);
       picking.setClickable(manifest.models.filter(model => model.clickable).map(model => model.id));
       previous?.models.dispose();
       look.setLight(manifest.light);
@@ -67,9 +74,10 @@ function install(ctx: GameContext) {
     },
   });
   return {
-    step(seconds: number) {
+    rig,
+    draw(alpha: number) {
       if (!active) return;
-      rig.step(seconds);
+      rig.draw(alpha);
       if (!lastFocus.equals(rig.target)) {
         ctx.services.get('look').setFocus(rig.target.toArray());
         lastFocus.copy(rig.target);
@@ -84,6 +92,8 @@ function install(ctx: GameContext) {
         active.models.dispose();
         active = null;
       }
+      for (const material of materials.values()) material.dispose();
+      materials.clear();
     },
   };
 }
@@ -92,6 +102,7 @@ let scene: ReturnType<typeof install> | undefined;
 export default {
   id: 'scene', order: 60,
   init(ctx) { scene = install(ctx); },
-  fixedUpdate(_ctx, seconds) { scene?.step(seconds); },
+  fixedUpdate(_ctx, seconds) { scene?.rig.step(seconds); },
+  frame(_ctx, alpha) { scene?.draw(alpha); },
   dispose() { scene?.dispose(); scene = undefined; },
 } satisfies GameSystem;
