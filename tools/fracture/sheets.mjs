@@ -1,0 +1,51 @@
+// Assemble the Cycles proof renders outside the shipped asset bundle.
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import sharp from 'sharp';
+
+const tiles = process.argv[2];
+const output = fileURLToPath(new URL('../../assets/fracture/', import.meta.url));
+const track = JSON.parse(await readFile(new URL('../../public/assets/tracks/case1.json', import.meta.url)));
+const paper = '#f5efe3', ink = '#382d25';
+function sheet(width, height) {
+  const images = [], labels = [];
+  return {
+    label(x, y, title, size, bold = false) {
+      labels.push(`<text x="${x}" y="${y}" font-size="${size}" font-weight="${bold ? 700 : 400}">${title}</text>`);
+    },
+    tile(name, left, top) { images.push({ input: join(tiles, name + '.png'), left, top }); },
+    async save(name) {
+      const svg = `<svg width="${width}" height="${height}"><g font-family="sans-serif" fill="${ink}">${labels.join('')}</g></svg>`;
+      await sharp({ create: { width, height, channels: 3, background: paper } })
+        .composite([...images, { input: Buffer.from(svg), top: 0, left: 0 }]).webp({ quality: 90 }).toFile(join(output, name));
+    },
+  };
+}
+
+const house = sheet(2028, 750);
+house.label(26, 52, 'Case 1   /   Pump house', 34, true);
+house.label(26, 106, 'Before the east bolt plate gives way', 23);
+house.label(1026, 106, 'After the recorded collapse', 23);
+house.tile('intact', 18, 121);
+house.tile('settled', 1018, 121);
+await house.save('pump-house.webp');
+
+const groups = track.breaks;
+const members = sheet(2070, 106 + Math.ceil(groups.length / 2) * 243);
+members.label(22, 40, 'Case 1   /   Fractured members and released fittings', 29, true);
+for (const column of [0, 1]) {
+  const x = 20 + column * 1030;
+  for (const [i, label] of ['Intact', 'Fracture surfaces', 'Recorded landing'].entries()) members.label(x + i * 330, 86, label, 19);
+}
+for (const [i, group] of groups.entries()) {
+  const x = 20 + Math.floor(i / Math.ceil(groups.length / 2)) * 1030;
+  const y = 118 + i % Math.ceil(groups.length / 2) * 243;
+  const n = group.pieces.length;
+  members.label(x, y + 8, `${group.objectId}   ·   ${n} ${n === 1 ? 'piece' : 'pieces'}`, 16, true);
+  members.tile(group.objectId + '-intact', x, y + 19);
+  if (n > 1) members.tile(group.objectId + '-faces', x + 330, y + 19);
+  else members.label(x + 405, y + 124, 'Released whole', 16);
+  members.tile(group.objectId + '-settled', x + 660, y + 19);
+}
+await members.save('members.webp');
