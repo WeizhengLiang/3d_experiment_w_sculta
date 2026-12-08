@@ -64,3 +64,18 @@ for (const [i, group] of groups.entries()) {
   members.tile(group.objectId + '-settled', x + 660, y + 19);
 }
 await members.save('members.webp');
+
+const spins = JSON.parse(await readFile(join(tiles, 'spin.json')));
+const height = spin => 56 + Math.ceil(spin.frames.length / 5) * 226;
+const strip = sheet(5 * 330, spins.reduce((total, spin) => total + height(spin), 0));
+let y = 0;
+for (const [index, spin] of spins.entries()) {
+  strip.label(18, y + 34, `${spin.label}   ·   ${spin.id}   ·   Peak at frame ${spin.peak}`, 22, true);
+  for (const [i, frame] of spin.frames.entries()) {
+    const left = i % 5 * 330, top = y + 56 + Math.floor(i / 5) * 226;
+    strip.tile(`spin-${index}-${frame}`, left, top);
+    strip.label(left + 12, top + 218, String(frame), 16, frame === spin.peak);
+  }
+  y += height(spin);
+}
+await strip.save('case1-spin.webp');
