@@ -15,7 +15,10 @@ for (const tier of qualityTiers) {
     await page.goto(`/?tier=${tier}&readback=${Number(restrictedMac)}`);
     await page.waitForFunction(() => window.__salt?.ready());
     test.skip(tier !== 'webgl2' && await page.evaluate(() => window.__salt?.tier === 'webgl2'), 'WebGPU unavailable');
-    await page.locator('#hud').evaluate(hud => { hud.setAttribute('hidden', ''); });
+    // Measure the 3D scene only: the HUD and the UI overlay draw sharp text over the canvas.
+    for (const layer of ['#hud', '#ui']) {
+      await page.locator(layer).evaluate(el => { el.setAttribute('hidden', ''); });
+    }
     const gpuMs = await page.evaluate(() => window.lookProbe.gpuFrameMs());
     console.info(`${tier} 1280×720 dusk, median GPU render time: ${gpuMs ?? 'timestamp unavailable'} ms`);
     const capture = async (name: string) => {
