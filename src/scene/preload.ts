@@ -3,6 +3,9 @@ import { dioramaSchema } from './manifest';
 const manifests = import.meta.glob<string>('../../content/dioramas/*.json', {
   eager: true, import: 'default', query: '?url&no-inline',
 });
+const caseIds = new Set(Object.values(import.meta.glob<string>('/content/cases/**/*.json', {
+  eager: true, import: 'id',
+})));
 
 export interface AssetProgress {
   loaded: number;
@@ -12,6 +15,8 @@ export interface AssetProgress {
 /** Warm the HTTP cache used by the scene and physics loaders without installing a scene in the hub. */
 export async function preloadCase(id: string, signal: AbortSignal, progress: (bytes: AssetProgress) => void) {
   signal.throwIfAborted();
+  // The hub can unlock a marker before its case ships.
+  if (!caseIds.has(id)) throw new Error(`Unknown case "${id}".`);
   let scriptBytes = 0;
   let scriptsReady = false;
   const files = new Map<string, { bytes: AssetProgress; body: Promise<Blob> }>();
@@ -84,7 +89,6 @@ export async function preloadCase(id: string, signal: AbortSignal, progress: (by
         catalog,
         import('./load-models'),
         import('@dimforge/rapier3d-deterministic-compat'),
-        import('tone'),
         import('../audio/score'),
       ]);
       signal.throwIfAborted();

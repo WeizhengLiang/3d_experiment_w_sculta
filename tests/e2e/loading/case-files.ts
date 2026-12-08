@@ -33,7 +33,7 @@ export function caseFiles(target: 'release' | 'fixture') {
     return files;
   }
   const boot = importsOf(Object.keys(build).filter(key => build[key].isEntry));
-  const roots = ['node_modules/@dimforge/rapier3d-deterministic-compat/', 'node_modules/tone/',
+  const roots = ['node_modules/@dimforge/rapier3d-deterministic-compat/',
     'src/scene/load-models.ts', 'src/case/lib/catalog.ts', 'src/audio/score.ts'];
   const caseModules = roots.flatMap(root => {
     const keys = Object.keys(build).filter(key => key.startsWith(root));

@@ -3,20 +3,7 @@ import type { GameStateId } from '../../core/state';
 import { preloadCase, type AssetProgress } from '../../scene/preload';
 import './loading.css';
 
-const caseIds = import.meta.glob<string>('/content/cases/**/*.json', { eager: true, import: 'id' });
-const orderedIds = Object.keys(caseIds).sort((a, b) => a.localeCompare(b, 'en', { numeric: true }))
-  .map(path => caseIds[path]);
-
-function nextUnsolvedCase(save: GameContext['save']) {
-  const { casesSolved } = save.load().save;
-  return orderedIds.find(id => !casesSolved.includes(id));
-}
-
-/** Mount beside the UI system's Preact root. Returns its teardown function. */
-export function installLoading(
-  { events, renderer, uiRoot, save }: Pick<GameContext, 'events' | 'renderer' | 'uiRoot' | 'save'>,
-  nextCase = () => nextUnsolvedCase(save),
-) {
+export function installLoading({ events, uiRoot }: Pick<GameContext, 'events' | 'uiRoot'>) {
   const screen = document.createElement('aside');
   screen.className = 'salt-loading';
   const caption = document.createElement('div');
@@ -28,6 +15,17 @@ export function installLoading(
   uiRoot.after(screen);
   // This hook runs after the entry bundle and renderer have loaded.
   caption.textContent = 'Preparing the title…';
+  // Include the entry bundle as well as the title assets that finish after UI startup.
+  let titleBytes = 0;
+  const titleResources = new PerformanceObserver(list => {
+    for (const entry of list.getEntries()) {
+      if (entry instanceof PerformanceResourceTiming && new URL(entry.name).origin === location.origin) {
+        titleBytes += entry.encodedBodySize;
+      }
+    }
+    count.textContent = titleBytes.toLocaleString() + ' bytes';
+  });
+  titleResources.observe({ type: 'resource', buffered: true });
 
   let state: GameStateId = 'boot';
   let bytes: AssetProgress = { loaded: 0 };
@@ -50,19 +48,15 @@ export function installLoading(
     }
   }
 
-  function finishAfterDraw() {
-    const before = renderer.info.render.calls;
-    function afterDraw() {
-      if (renderer.info.render.calls === before) {
-        frame = requestAnimationFrame(afterDraw);
-        return;
-      }
-      bar.value = 100;
-      caption.textContent = 'Ready';
-      count.textContent = '100%';
-      frame = requestAnimationFrame(() => { screen.hidden = true; });
-    }
-    frame = requestAnimationFrame(afterDraw);
+  function frameDrawn() {
+    if (screen.hidden || bar.value === 100) return;
+    if (state !== 'title' && !(state === 'storm' && received)) return;
+    titleResources.disconnect();
+    bar.value = 100;
+    caption.textContent = 'Ready';
+    count.textContent = '100%';
+    performance.mark('drawn-' + state);
+    frame = requestAnimationFrame(() => { screen.hidden = true; });
   }
 
   function warm(id: string | undefined) {
@@ -82,7 +76,6 @@ export function installLoading(
       if (request.signal.aborted) return;
       received = true;
       if (state === 'caseIntro' || state === 'storm') showCase();
-      if (state === 'storm') finishAfterDraw();
     }).catch(() => {
       if (request.signal.aborted) return;
       request.abort();
@@ -95,16 +88,10 @@ export function installLoading(
   const offState = events.on('state:change', ({ from, to }) => {
     state = to;
     cancelAnimationFrame(frame);
-    if (to === 'hub') {
-      screen.hidden = true;
-      warm(nextCase());
-    } else if (to === 'caseIntro') {
+    if (from === 'title') titleResources.disconnect();
+    if (to === 'caseIntro') {
       showCase();
-    } else if (from === 'caseIntro' && to === 'storm') {
-      if (received) finishAfterDraw();
-    } else if (to === 'title') {
-      finishAfterDraw();
-    } else {
+    } else if (to !== 'title' && !(from === 'caseIntro' && to === 'storm')) {
       screen.hidden = true;
     }
   });
@@ -112,11 +99,20 @@ export function installLoading(
     warm(caseId);
     showCase();
   });
-  return () => {
-    offState();
-    offStart();
-    cancelAnimationFrame(frame);
-    active?.request.abort();
-    screen.remove();
+  return {
+    warm, frameDrawn,
+    dismiss() {
+      titleResources.disconnect();
+      warm(undefined);
+      screen.hidden = true;
+    },
+    dispose() {
+      offState();
+      offStart();
+      titleResources.disconnect();
+      cancelAnimationFrame(frame);
+      active?.request.abort();
+      screen.remove();
+    },
   };
 }

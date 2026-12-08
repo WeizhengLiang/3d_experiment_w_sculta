@@ -7,22 +7,6 @@ import { launchOptions } from '../../tests/e2e/smoke/chromium.ts';
 import { byteFailures, readLimits } from './limits.mjs';
 import { recordTransfers } from './transfer.mjs';
 
-// Observe a real WebGL draw on the release build. Mark the end of the JS turn
-// which submitted that frame, including the lens pass.
-function markFirstFrames() {
-  const draw = WebGL2RenderingContext.prototype.drawElements;
-  let lastMark;
-  WebGL2RenderingContext.prototype.drawElements = function (...args) {
-    draw.apply(this, args);
-    if (this.canvas.id !== 'scene') return;
-    const state = document.getElementById('state')?.textContent;
-    if (lastMark === state || (state !== 'title' && state !== 'storm')) return;
-    lastMark = state;
-    queueMicrotask(() => performance.mark('drawn-' + state));
-    if (state === 'storm') WebGL2RenderingContext.prototype.drawElements = draw;
-  };
-}
-
 async function visit(context, url, mbps) {
   const page = await context.newPage();
   try {
@@ -33,15 +17,18 @@ async function visit(context, url, mbps) {
     await session.send('Network.emulateNetworkConditions', {
       offline: false, latency: 0, downloadThroughput: mbps * 1_000_000 / 8, uploadThroughput: -1,
     });
-    await page.addInitScript(markFirstFrames);
     await page.goto(url, { waitUntil: 'commit' });
     async function milestone(state) {
-      const handle = await page.waitForFunction(state => performance.getEntriesByName('drawn-' + state)[0]?.startTime,
-        state, { timeout: 90_000 });
+      const handle = await page.waitForFunction(state => {
+        const error = document.querySelector('[role="alert"]')?.textContent;
+        if (error) throw new Error(`Waiting for the first ${state} frame: ${error}`);
+        return performance.getEntriesByName('drawn-' + state, 'mark')[0]?.startTime;
+      }, state, { timeout: 90_000 });
       return handle.jsonValue();
     }
     const titleMs = await milestone('title');
     await page.getByRole('button', { name: 'Start', exact: true }).click({ force: true });
+    await page.getByRole('button', { name: /^The pump house.*Open/i }).click({ force: true });
     const caseMs = await milestone('storm');
     const { metrics } = await session.send('Performance.getMetrics');
     const origin = metrics.find(metric => metric.name === 'NavigationStart')?.value;

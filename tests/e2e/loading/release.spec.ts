@@ -1,24 +1,25 @@
 import { expect, test, type Page } from '@playwright/test';
-import { caseFiles } from './case-files';
+import { caseFiles, track } from './case-files';
 import { freshSave } from '../../../src/core/save';
 
 // These visits can compile the release shaders and prepare Rapier on a software renderer.
 test.describe.configure({ timeout: 150_000 });
 
-async function waitForHubPreload(page: Page, paths: string[], entered: number) {
-  await expect.poll(() => page.evaluate(({ paths, entered }) => paths.filter(path =>
-    !performance.getEntriesByName(new URL(path, location.origin).href)
-      .some(entry => entry.startTime >= entered)), { paths, entered }),
-  { message: 'The hub must warm every case file before it opens' }).toEqual([]);
+async function waitForHubPreload(page: Page, paths: string[]) {
+  // Intact models and their loader can already be cached from the title.
+  await expect.poll(() => page.evaluate(paths => paths.filter(path =>
+    !performance.getEntriesByName(new URL(path, location.origin).href).length), paths),
+  { message: 'The hub must warm every case file before it opens', timeout: 30_000 }).toEqual([]);
 }
 
-async function expectCachedCase(page: Page, paths: string[], button: string) {
+async function expectCachedCase(page: Page, paths: string[]) {
   const opened = await page.evaluate(() => performance.now());
-  await page.getByRole('button', { name: button, exact: true }).click();
-  const storm = page.locator('#state').filter({ hasText: /^storm$/ });
-  const outcome = storm.or(page.getByRole('alert')).first();
+  await page.getByRole('button', { name: /^The pump house.*Open/i }).click();
+  const pause = page.getByRole('button', { name: 'Pause', exact: true });
+  const outcome = pause.or(page.getByRole('alert')).first();
   await outcome.waitFor({ state: 'visible', timeout: 90_000 });
-  expect(await outcome.innerText(), 'Opening the cached case').toBe('storm');
+  expect(await outcome.innerText(), 'Opening the cached case').toBe('Pause');
+  await expect(page.locator('progress')).toHaveJSProperty('value', 100, { timeout: 30_000 });
   const loads = await page.evaluate(({ paths, opened }) => paths.map(path => {
     const entries = performance.getEntriesByName(new URL(path, location.origin).href)
       .filter((entry): entry is PerformanceResourceTiming => entry instanceof PerformanceResourceTiming
@@ -32,25 +33,43 @@ async function expectCachedCase(page: Page, paths: string[], button: string) {
   expect(loads).toEqual(paths.map(path => ({ path, loadedByGame: true, transferred: 0 })));
 }
 
+test('the release title reports downloaded bytes and waits for its live frame', async ({ page }) => {
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  await page.route('**/models/pump-house.glb', async route => { await gate; await route.continue(); });
+  try {
+    await page.goto('/?tier=webgl2', { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('#state')).toHaveCount(0);
+    await expect(page.getByText('Preparing the title…')).toBeVisible();
+    await expect(page.locator('.salt-loading span')).toHaveText(/[1-9][\d,]* bytes/);
+    await expect(page.getByRole('progressbar')).not.toHaveJSProperty('value', 100);
+    release();
+    await expect(page.locator('progress')).toHaveJSProperty('value', 100, { timeout: 30_000 });
+    await expect(page.getByRole('img', { name: 'Pump-house diorama at dusk' })).toBeVisible();
+  } finally {
+    release();
+  }
+});
+
 test('release hub warms case files before the player opens the case', async ({ page }) => {
   const { data, scripts } = caseFiles('release');
   const save = { ...freshSave(), currentState: 'hub' };
   await page.addInitScript(save => localStorage.setItem('salt.save', JSON.stringify(save)), save);
   await page.goto('/?tier=webgl2');
-  const entered = await page.evaluate(() => performance.now());
+  await expect(page.locator('progress')).toHaveJSProperty('value', 100, { timeout: 30_000 });
+  expect(await page.evaluate(track => performance.getEntriesByName(new URL(track, location.origin).href).length, track)).toBe(0);
   await page.getByRole('button', { name: 'Continue' }).click();
-  await expect(page.locator('#state')).toHaveText('hub');
-  await waitForHubPreload(page, [...data, ...scripts], entered);
-  await expectCachedCase(page, data, 'Open case one');
-  await expect(page.getByRole('progressbar', { name: 'Loading progress', includeHidden: true })).toHaveJSProperty('value', 100);
+  await expect(page.getByRole('heading', { name: 'The salt works' })).toBeVisible();
+  await waitForHubPreload(page, [...data, ...scripts]);
+  await expectCachedCase(page, data);
 });
 
 test('release scene and collapse loaders reuse files warmed by the loading component', async ({ page }) => {
   const { data, scripts } = caseFiles('fixture');
   await page.goto('/tests/e2e/loading/fixture.html');
-  const entered = await page.evaluate(() => performance.now());
   await page.getByText('Enter hub').click();
-  await waitForHubPreload(page, [...data, ...scripts], entered);
+  await waitForHubPreload(page, [...data, ...scripts]);
   await page.goto('/?tier=webgl2');
-  await expectCachedCase(page, data, 'Start');
+  await page.getByRole('button', { name: 'Start', exact: true }).click();
+  await expectCachedCase(page, data);
 });
