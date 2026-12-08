@@ -16,6 +16,7 @@ async function boot() {
   const canvas = document.querySelector<HTMLCanvasElement>('#scene')!;
   const hud = document.getElementById('hud')!;
   const uiRoot = document.createElement('div');
+  uiRoot.id = 'ui';
   hud.before(uiRoot);
   const bus = new EventBus();
   const clock = new GameClock(stepS => systems.fixedUpdate(stepS));
