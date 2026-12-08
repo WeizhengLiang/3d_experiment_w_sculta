@@ -78,18 +78,21 @@ async function watchFall(page: Page, info: TestInfo) {
   expect(released['stall-lintel-west']).toBeCloseTo(2);
   await step(page, 140); // Frame 275, during the fall.
   const falling = await heights(pieces);
-  expect(falling['cart-bed']).toBeLessThan(0.6);
-  expect(falling['stall-canopy']).toBeCloseTo(1.25, 1);
-  expect(falling['stall-lintel-west']).toBeCloseTo(1, 1);
+  for (const id of pieces) {
+    expect(released[id] - falling[id], `${id} drop from frame 135 to 275 (m)`).toBeGreaterThan(0.5);
+  }
   await capture(page, info, 'storm');
-  await step(page, 119); // Frame 394, after these pieces settle.
+  await step(page, 69); // Frame 344, when the canopy has settled.
   const settled = await heights(pieces);
   expect(settled['stall-canopy']).toBeCloseTo(0.89, 2);
-  await step(page, 86); // Frame 480, still before the peak at 810.
-  expect(await heights(pieces)).toEqual(settled);
   expect(await page.evaluate(() => window.__salt!.events.filter(e => e.type === 'storm:phase').at(-1)?.payload.phase))
     .toBe('build');
-  await step(page, 1320);
+  await step(page, 466); // Frame 810, as the peak arrives.
+  expect(await page.evaluate(() => window.__salt!.events.filter(e => e.type === 'storm:phase').at(-1)?.payload.phase))
+    .toBe('peak');
+  const atPeak = await heights(pieces);
+  for (const id of pieces) expect(atPeak[id], `${id} at peak`).toBeCloseTo(settled[id], 2);
+  await step(page, 990);
 }
 
 async function examineByPointer(page: Page) {
@@ -105,6 +108,22 @@ async function examineByPointer(page: Page) {
   await examine('six-seals', 329, 323);
   await examine('trough-grit', 976, 309);
 }
+
+test('the stall pieces move in view between storm frames 394 and 480 (issue #24)', async ({ page }) => {
+  await openCaravan(page);
+  await step(page, 393);
+  const pieces = ['stall-canopy', 'stall-lintel-west'];
+  const frames = await page.evaluate(ids => Array.from({ length: 480 - 394 + 1 }, () => {
+    window.__salt!.step(1);
+    return window.drawnHeights(ids);
+  }), pieces);
+
+  for (const id of pieces) {
+    const heights = frames.map(frame => frame[id]).filter(Number.isFinite);
+    expect(heights.length, `${id} drawn in the issue window`).toBeGreaterThan(1);
+    expect.soft(Math.max(...heights) - Math.min(...heights), `${id} vertical travel in metres`).toBeGreaterThan(0.01);
+  }
+});
 
 for (const retry of [false, true]) {
   test(retry ? 'the trader’s gust explanation gets a retry before the correct result' : 'the player solves the caravan stop from the hub', async ({ page }, info) => {

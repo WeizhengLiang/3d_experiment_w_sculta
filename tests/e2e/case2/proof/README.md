@@ -8,26 +8,35 @@ The position of the sand settles Rafi’s claim that the gust tipped his cart on
 | --- | --- | --- |
 | [![The awning falling beside the tipped cart](storm.webp)](storm.webp) | [![Sand on the settled cart and awning](investigate.webp)](investigate.webp) | [![Rafi crosses the cargo off his list of losses](result.webp)](result.webp) |
 
-## Timing
+## Open timing decision for issue #24
 
-The shipped recording releases the cart bearing at frame 120, the cart frame at 121, and the stall frame and lintel at 135. The test samples meshes drawn by the game camera. From frame 135 to 275, the canopy drops from 2.17 m to 1.25 m and the west lintel from 2.00 m to 1.00 m. At both frames named in the issue, 394 and 480, the canopy is already at 0.89 m. The peak is frame 810 and the two sand deposits arrive at 1,260. [Fracture proof](../../../../assets/fracture/caravan-beacon-proof.md)
+**Check 6 is open.** Issue #24 requires visible stall motion between storm frames 394 and 480. All 12 stall pieces have identical recorded positions and rotations throughout those 87 frames. The coordinator can accept the shipped timing or retain 394–480 for a separate rebake. The track and bake inputs are outside this issue’s allowed paths.
+
+The shipped recording releases the cart bearing at frame 120, the cart frame at 121, and the stall frame and lintel at 135. Playwright samples meshes drawn by the game camera. Between frames 135 and 275, the bed drops 0.54 m, the canopy 0.93 m and the west lintel 1.00 m. The canopy settles by frame 344. The test compares the three pieces’ heights at 344 with their heights at the peak, frame 810. The two sand deposits arrive at 1,260. [Fracture proof](../../../../assets/fracture/caravan-beacon-proof.md)
+
+A separate Playwright test checks the original window on every frame. The rendered canopy and west lintel each travelled 0 m vertically. To run just this requirement, use `npx playwright test -c tests/e2e/case2/playwright.config.ts --grep 'issue #24'`.
 
 ## Reproduce
 
 ```sh
-npm test -- tests/unit/case/caravan.test.ts
+npm test -- tests/unit/case/caravan.test.ts tests/unit/case/caravan-clues.test.ts
 npx playwright test -c tests/e2e/case2/playwright.config.ts --reporter=list
 ```
 
-Both browser runs start with only the pump house solved and enter the caravan stop through its hub marker. The first clicks each clue in the scene. The second collects them by keyboard and submits Rafi’s gust explanation before correcting it. Each verifies the notebook, witness statements, result and newly open beacon route.
+The three mesh checks rebuild the inline glTF descriptions from the shipped cart and sand GLBs. In a temporary copy, shifting the first buffer view of each clue by four bytes made all three checks fail.
+
+Both playthroughs start with only the pump house solved and enter the caravan stop through its hub marker. The first clicks each clue in the scene. The second collects them by keyboard and submits Rafi’s gust explanation before correcting it. Each verifies the notebook, witness statements, result and newly open beacon route.
 
 ```text
 solveCase(caravan-stop) = []; unique cause = unloaded-before-storm
-Tests  1 passed (1)
+Tests  4 passed (4)
 
-✓ the player solves the caravan stop from the hub (6.9s)
-✓ the trader’s gust explanation gets a retry before the correct result (5.1s)
-2 passed (13.1s)
+✘ the stall pieces move in view between storm frames 394 and 480 (issue #24)
+  stall-canopy vertical travel in metres: expected > 0.01, received 0
+  stall-lintel-west vertical travel in metres: expected > 0.01, received 0
+✓ the player solves the caravan stop from the hub (8.0s)
+✓ the trader’s gust explanation gets a retry before the correct result (5.8s)
+1 failed, 2 passed (25.7s)
 ```
 
-The project typecheck passed. Vitest reported 181 passes and two skips (the optional case 1 rebake and the future beacon manifest). All 60 browser tests across the 11 stream suites passed, as did the four release smoke tests. The asset checks and cold-transfer budgets also passed.
+The project typecheck passed. Vitest reported 184 passes and two skips (the optional case 1 rebake and the future beacon manifest). Across the 11 Playwright stream suites, 60 tests passed and the issue #24 motion check failed. All four smoke tests, the asset checks and the cold-transfer budgets passed.
