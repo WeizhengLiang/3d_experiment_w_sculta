@@ -132,7 +132,8 @@ export function story(track: CollapseTrack, mesh: Object3D, intact: Object3D) {
     const i = p.frames.findIndex(pose => verticesAt(local, pose).some(v => v.y <= 0.002));
     return i < 0 ? null : groups.find(g => g.pieces.includes(p))!.breakFrame + i;
   };
-  return { edgeDistance, planDistance, covered: [...covered], boltX: piece('keeperBolt-03').frames.at(-1)![0],
+  return { edgeDistance, planDistance, covered: [...covered], boltX: piece('keeperBolt-03').frames.at(-1)![0], boltZ: piece('keeperBolt-03').frames.at(-1)![2],
+    postWest: post.min.x,
     plateZ: plate[2], postEast: post.max.x, postFront: post.max.z, plateGround: groundFrame('boltPlate-01'),
     roofGround: roofs.map(p => groundFrame(p.id)) };
 }
