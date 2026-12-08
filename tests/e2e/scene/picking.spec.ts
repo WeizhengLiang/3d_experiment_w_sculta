@@ -275,6 +275,7 @@ test('pointer hover and keyboard focus outline and announce the object', async (
   await expect(canvas).toHaveAttribute('data-hover', 'middle');
   const live = page.locator('[aria-live="polite"]');
   await expect.soft(live).toHaveText('Broken beam end');
+  expect(await canvas.getAttribute('title')).toBeNull();
   // The outline adds rendered line segments independently of the material colour.
   const lines = () => page.evaluate(() => window.sceneFixture.renderer.info.render.lines);
   await expect.poll(lines).toBeGreaterThan(0);

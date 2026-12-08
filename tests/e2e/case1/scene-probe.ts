@@ -1,22 +1,25 @@
 import type { Page } from '@playwright/test';
-import type { BufferGeometry, Camera, Color, Material, Mesh, Object3D, Scene } from 'three/webgpu';
+import type { BufferGeometry, Camera, Color, Material, Mesh, Object3D, PerspectiveCamera, Scene } from 'three/webgpu';
 
 declare global {
   interface Window {
-    pumpView: { scene: Scene; camera: Camera };
+    pumpView: { scene: Scene; camera: PerspectiveCamera };
   }
 }
 
 // Observe the scene and camera Chromium actually draws, including camera rig changes.
 export async function observeView(page: Page) {
   await page.addInitScript(() => {
+    function isPerspective(camera: Camera): camera is PerspectiveCamera {
+      return 'isPerspectiveCamera' in camera && camera.isPerspectiveCamera === true;
+    }
     const devtools = new EventTarget();
     Object.assign(window, { __THREE_DEVTOOLS__: devtools });
     devtools.addEventListener('observe', event => {
       const scene: Scene = (event as CustomEvent).detail;
       if (!scene.isScene) return;
       scene.onBeforeRender = (_renderer, _scene, camera) => {
-        if ('isPerspectiveCamera' in camera && scene.getObjectByName('pump-house')) window.pumpView = { scene, camera };
+        if (isPerspective(camera) && scene.getObjectByName('pump-house')) window.pumpView = { scene, camera };
       };
     });
   });

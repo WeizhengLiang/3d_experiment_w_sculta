@@ -6,14 +6,12 @@ import { Picking } from './picking';
 function listen(ctx: GameContext) {
   const canvas = ctx.renderer.domElement;
   const originalTabIndex = canvas.getAttribute('tabindex');
-  const originalTitle = canvas.title;
   const status = document.createElement('span');
   status.setAttribute('aria-live', 'polite');
   status.setAttribute('aria-atomic', 'true');
   status.style.cssText = 'position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap';
   canvas.after(status);
   const picking = new Picking(ctx, name => {
-    canvas.title = name;
     if (status.textContent !== name) status.textContent = name;
   }, enabled => { canvas.tabIndex = enabled ? 0 : -1; });
   ctx.services.provide('picking', picking);
@@ -136,7 +134,6 @@ function listen(ctx: GameContext) {
       offPanel();
       picking.setClickable([]);
       status.remove();
-      canvas.title = originalTitle;
       if (originalTabIndex === null) canvas.removeAttribute('tabindex');
       else canvas.setAttribute('tabindex', originalTabIndex);
     },

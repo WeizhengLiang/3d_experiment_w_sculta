@@ -36,9 +36,7 @@ Two acceptance tests still fail. The three upwind landings beyond 0.1 m are `kin
 
 In the opening camera the ridge separates after the first fasteners release. The east sheet tips onto the apron and the west sheet settles across the front. The wheel stays visible between them. The east and back walls remain standing. The debris silhouette holds through frame 1799. In the consecutive-frame crops, `braceEast-01` rotates through horizontal around frame 1002 and continues onto its other face. The rust-coloured face of `keeperBolt-01` comes into view over frames 903–906. Both sequences turn continuously.
 
-The storm moves all five clue proxies with their pieces. Four clues can be selected from the opening camera. The keeper bolt can be picked by orbiting east and lowering the camera to look along the apron.
-
-Clue pieces are picked straight from the pieces GLB by their shard ids, which `content/dioramas/pump-house.json` lists as clickable pieces. A rebake must keep the 38 piece ids; the case 1 playthrough fails if a clue piece is missing.
+The storm attaches the five clue shards from the pieces GLB at their recorded break ticks. The `clickablePieces` map in `content/dioramas/pump-house.json` names each shard. All five can be picked from the default investigation camera, including the keeper bolt beside the plate. A rebake must preserve the 38 piece IDs. The case 1 pointer playthrough projects each clue from its recorded position and checks its spoken name before selecting it. [Hover areas and break-frame captures](../../tests/e2e/case1/proof/README.md#clue-picking)
 
 The audit measures the rendered vertices and the cooked convex cells at every track sample. A diagnostic replay checks the closing speed at the contact point, counts impacts for each physical pair and identifies the incoming body at a wake. A collision can transmit through an intervening shard in the same solver substep. The report includes those contacts, the still-air control and the case measurements on main.
 

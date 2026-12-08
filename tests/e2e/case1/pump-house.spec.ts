@@ -91,6 +91,7 @@ async function startCase(page: Page, action: 'Start' | 'Continue', pictures?: Te
 
 async function examineWithPointer(page: Page) {
   const canvas = page.locator('#scene');
+  const live = page.locator('#scene + [aria-live]');
   for (const clue of data.clues) {
     const centre = await projectedPiece(page, clue.objectId);
     // The plate can cover the bolt's centre. Approach its projection from each side.
@@ -98,7 +99,7 @@ async function examineWithPointer(page: Page) {
     for (const [dx, dy] of offsets) {
       const position = { x: centre.x + dx, y: centre.y + dy };
       await canvas.hover({ position });
-      if (await canvas.getAttribute('title') === names[clue.objectId]) {
+      if (await live.textContent() === names[clue.objectId]) {
         await canvas.click({ position });
         break;
       }
@@ -224,14 +225,49 @@ test('the storm exposes only drawn objects to Tab and loads the fracture GLB onc
   expect(requests).toHaveLength(1);
 });
 
-test('the beam keeps its exterior at the break and all clues have a darker fracture face', async ({ page }, info) => {
+test('the plate and bolt keep their materials beside their siblings at frame 820', async ({ page }, info) => {
+  await openStorm(page, 'Start');
+  await page.evaluate(() => window.__salt!.step(819));
+  const intact = await materials(page, ['boltPlate', 'keeperBolt']);
+  await page.evaluate(() => window.__salt!.step(1));
+  for (const [member, ids] of Object.entries({
+    boltPlate: ['boltPlate-01', 'boltPlate-02'],
+    keeperBolt: ['keeperBolt-01', 'keeperBolt-02', 'keeperBolt-03'],
+  })) {
+    expect(intact[member]).toHaveLength(1);
+    const palettes = await materials(page, ids);
+    for (const id of ids) {
+      expect(palettes[id], id).toContainEqual(intact[member][0]);
+      expect(palettes[id].some(face => face.luminance < intact[member][0].luminance), id).toBe(true);
+      expect(palettes[id], id).toEqual(palettes[ids[0]]);
+    }
+  }
+
+  const centre = await projectedPiece(page, 'boltPlate-02');
+  await page.evaluate(({ x, y }) => {
+    const { camera } = window.pumpView;
+    const canvas = document.querySelector('canvas')!;
+    // Render a close crop of the paused frame at full resolution.
+    camera.setViewOffset(canvas.clientWidth, canvas.clientHeight, x - 48, y - 27, 96, 54);
+    window.__salt!.step(0);
+  }, centre);
+  await capture(page, info, 'fasteners-break-820');
+  await page.evaluate(() => {
+    // Freeze the same frame and expose the joint underneath its two impact dust bursts.
+    for (const burst of window.pumpView.scene.getObjectsByProperty('name', 'Impact dust')) burst.visible = false;
+    window.__salt!.step(0);
+  });
+  await capture(page, info, 'fasteners-break-820-materials');
+});
+
+test('the beam keeps its exterior at frame 843 and both clues match the third shard', async ({ page }, info) => {
   await openStorm(page, 'Start');
   await page.evaluate(() => window.__salt!.step(842));
   const intact = (await materials(page, ['mainBeam'])).mainBeam;
   expect(intact).toHaveLength(1);
   await page.evaluate(() => window.__salt!.step(1));
   await capture(page, info, 'beam-break-843');
-  const ids = [...data.clues.map(clue => clue.objectId), 'mainBeam-03', 'keeperBolt-01'];
+  const ids = ['mainBeam-01', 'mainBeam-02', 'mainBeam-03'];
   const palettes = await materials(page, ids);
   for (const id of ids) {
     const palette = palettes[id];
@@ -240,7 +276,6 @@ test('the beam keeps its exterior at the break and all clues have a darker fract
   }
   expect.soft(palettes['mainBeam-01']).toEqual(palettes['mainBeam-03']);
   expect.soft(palettes['mainBeam-02']).toEqual(palettes['mainBeam-03']);
-  expect(palettes['keeperBolt-03']).toEqual(palettes['keeperBolt-01']);
 });
 
 test('default investigation pointer targets and spoken names on a four-pixel grid', async ({ page }, info) => {

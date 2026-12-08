@@ -1,4 +1,4 @@
-import type { Material, Object3D, PerspectiveCamera, Scene, WebGPURenderer } from 'three/webgpu';
+import type { Color, Material, Object3D, PerspectiveCamera, Scene, WebGPURenderer } from 'three/webgpu';
 import type { CaseView, DeductionResult, Link } from '../case/schema';
 import type { GameClock } from './clock';
 import type { EventBus, GameEvents, Vec3 } from './events';
@@ -106,7 +106,7 @@ export interface CollapseService {
 export interface LookService {
   setLight(preset: 'calm' | 'storm' | 'dusk', blendS?: number): void;
   setFocus(target: Vec3): void;
-  material(kind: MaterialKind, opts?: { color?: string; inner?: boolean }): Material;
+  material(kind: MaterialKind, opts?: { color?: string; inner?: boolean } | { inner: 'baked'; color: Color }): Material;
 }
 
 export interface AudioService {

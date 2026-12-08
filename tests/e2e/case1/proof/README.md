@@ -20,7 +20,7 @@ The original case-content screenshots cover three stages of the investigation.
 
 ## Clue picking
 
-The sweep covers the 1280 × 720 viewport at frame 1,800 from the default investigation camera. Starting at (0, 0), it dispatches a pointer move every 4 CSS pixels on both axes wherever the canvas receives input. Each hover counts for 16 px². The baseline ran on the unmodified game at `cb25612` using the same browser test and collapse recording.
+The sweep covers the 1280 × 720 viewport at frame 1,800 from the default investigation camera. Starting at (0, 0), it dispatches a pointer move every 4 CSS pixels on both axes wherever the canvas receives input. Each hover counts for 16 px². Both columns use the same Chromium sweep and collapse recording. The baseline is an unmodified build of local main (`3c5a51e`). The “After” column uses this fix on `b7bce95`. A zero means the grid missed every targetable position for that object.
 
 | Clickable | Before (px²) | After (px²) | Live-region text after the fix |
 | --- | ---: | ---: | --- |
@@ -32,14 +32,26 @@ The sweep covers the 1280 × 720 viewport at frame 1,800 from the default invest
 | `pump-keeper` | 3,824 | 4,592 | Ivo |
 | `neighbour` | 4,576 | 5,776 | Nell |
 
+The original review at `a06ee29` reported 12 px² for the first plate, 52 px² for the bolt and 248 px² for the second plate. That build predates the collider and track rebake at `cb25612`. Each of those reported areas falls between multiples of 16 px², so the original figures and this grid use different counting or sampling conventions.
+
 Before the first break, Tab announces only Ivo and Nell. At frame 820 it also reaches the plate and bolt fragments. The beam becomes available at frame 843. The pieces GLB produces one network request, including across diorama reloads on the same page.
+
+At frame 820 the two plate shards and three keeper-bolt shards still meet at the joint. The left crop shows the break as drawn. The right crop hides the impact dust at the same paused frame so the bolt head and plate are visible. The browser test checks that every shard retains its member’s frame-819 exterior material and shares its darker inner material with its siblings.
+
+![Frame 820 at the joint, with the storm dust on the left and the material inspection on the right](fasteners-break-820.webp)
 
 At frame 843 the three shards form the horizontal beam just below the front gable. The left end and middle section are clickable. The material test compares their exterior material with the intact beam at frame 842, checks the darker fracture faces and compares both clue shards with the third shard.
 
 ![The horizontal front beam at its break tick, frame 843](beam-break-843.webp)
 
+The scene material test reads every baked inner face from the shipped pieces GLB and compares its linear RGB channels with the material used for drawing. This covers clay wall pieces as well as wood and metal. For example, the first clay wall shard previously rendered its red channel at 0.173. It now retains the baked value of 0.332.
+
 The case title and introduction resolve in the English catalog. The current intro screen displays a loading heading while the diorama opens. [Case intro](../../../../src/ui/overlay.tsx)
 
 ## Project checks
 
-On macOS with Chromium and SwiftShader, `CI=1 npm run check` passed typechecking, 151 unit tests and all 60 stream and smoke browser tests. These include eight case 1 tests and 19 scene tests. The optional Blender rebake was skipped. The separate asset command, `node --test assets/dioramas.test.mjs tools/assets/*.test.mjs`, passed all 11 checks. The project defines no lint script.
+On macOS with Chromium and SwiftShader, `CI=1 npm run check` passed typechecking and 162 tests in the unit suite, with the optional Blender rebake skipped. The stream and smoke suites had 68 passes, including all nine case 1 tests and all 19 scene tests. The remaining suites ran separately after the check stopped at the loading suite.
+
+Two release-loading tests fail at the same assertion. They require a new fetch timing entry for every file when the case opens. The scene uses the pieces GLB already downloaded in the hub, so its row has zero transferred bytes and no second fetch. [Release-loading assertion](../../loading/release.spec.ts#L33)
+
+`node --test assets/dioramas.test.mjs tools/assets/*.test.mjs tools/budgets/*.test.mjs` passed all 14 checks. Both cold byte budgets passed. The project defines no lint script.

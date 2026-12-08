@@ -5,30 +5,25 @@ import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import type { Diorama, LookService } from '../core/system';
 import { materialKind } from './manifest';
+import { discardPieceFile, pieceFile } from './piece-file';
 
 type LoadGLB = (loader: GLTFLoader, url: string) => Promise<GLTF>;
 
-// Cache bytes, so each diorama still owns and disposes its own meshes and geometry.
-export function cachedPieceLoader(): LoadGLB {
-  const files = new Map<string, Promise<ArrayBuffer>>();
-  return async (loader, url) => {
-    const absolute = new URL(url, document.baseURI);
-    let file = files.get(absolute.href);
-    if (!file) {
-      file = fetch(absolute).then(response => {
-        if (!response.ok) throw new Error(`Loading ${absolute.href} failed: HTTP ${response.status}`);
-        return response.arrayBuffer();
-      });
-      files.set(absolute.href, file);
-    }
-    try {
-      return await loader.parseAsync(await file, LoaderUtils.extractUrlBase(absolute.href));
-    } catch (error) {
-      if (files.get(absolute.href) === file) files.delete(absolute.href);
-      throw error;
-    }
-  };
-}
+export const loadPieceGLB: LoadGLB = async (loader, path) => {
+  const url = new URL(path, document.baseURI).href;
+  const file = pieceFile(url, async () => {
+    const response = await fetch(url);
+    if (!response.ok) throw new Error(`Loading ${url} failed: HTTP ${response.status}`);
+    return response.blob();
+  });
+  try {
+    const bytes = await (await file).arrayBuffer();
+    return await loader.parseAsync(bytes, LoaderUtils.extractUrlBase(url));
+  } catch (error) {
+    discardPieceFile(url, file);
+    throw error;
+  }
+};
 
 export async function loadModels(
   manifest: Diorama, materialFor: LookService['material'],
@@ -62,8 +57,10 @@ export async function loadModels(
     const outer = materialFor(model.material);
     function replace(source: Material) {
       if (!pieces || source.userData.inner !== true) return outer;
-      const color = 'color' in source && source.color instanceof Color ? '#' + source.color.getHexString() : undefined;
-      return materialFor(materialKind.parse(source.userData.kind), { inner: true, color });
+      const kind = materialKind.parse(source.userData.kind);
+      return 'color' in source && source.color instanceof Color
+        ? materialFor(kind, { inner: 'baked', color: source.color })
+        : materialFor(kind, { inner: true });
     }
     scene.traverse(node => {
       if (!(node instanceof Mesh)) return;
