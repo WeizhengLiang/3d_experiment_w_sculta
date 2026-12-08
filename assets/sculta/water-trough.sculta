@@ -1,0 +1,9 @@
+# Hewn sandstone with a rounded oblong lip and a low surface under it.
+def blank(w,d,h) = box(w,d,h) | bevel(all,0.12,3)
+sleepers = box(0.33,0.93,0.21) | bevel(all,0.045) | array(2,(1.71,0,0)) | move(-0.855,0,0.105) | color(0.58,0.41,0.29)
+basin = blank(2.52,0.94,0.55) | cut(blank(2.26,0.69,0.62),at=(0,0,0.18)) | move(0,0,0.455)
+  | mat("ochre sandstone",color=(0.76,0.58,0.41),roughness=1)
+water = box(2.24,0.67,0.10) | bevel(all,0.048,2) | move(0,0,0.589) | mat("still water",color=(0.34,0.61,0.58),roughness=0.25)
+inletPost = box(0.21,0.21,0.98) | bevel(all,0.035) | move(-1.37,0.18,0.49) | color(0.50,0.34,0.22)
+spout = tube([(-1.37,0.18,0.85),(-1.30,0.18,0.95),(-1.21,0.18,1.00),(-1.04,0.18,1.00),(-0.99,0.18,0.94)],r=0.052)
+  | mat("old copper",color=(0.34,0.44,0.36),roughness=0.87)

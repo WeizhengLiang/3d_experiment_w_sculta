@@ -1,0 +1,12 @@
+# Route stone 3. The sculpted finial and three studs identify the case by touch.
+def stone(w,d,h) = box(w,d,h) | bevel(all,0.048,2) | mat("salt glazed clay",color=(0.82,0.68,0.49),roughness=1)
+foot = stone(0.62,0.52,0.16) | align_z0(0)
+pillar = stone(0.46,0.38,0.69) | move(0,0,0.46)
+collar = stone(0.57,0.47,0.115) | move(0,0,0.81) | color(0.35,0.45,0.39)
+face = box(0.35,0.053,0.22) | bevel(all,0.019) | move(0,-0.201,0.53) | color(0.51,0.32,0.19)
+studs = cyl(0.035,0.028,segs=10) | rot(90,0,0) | array(3,(0.090,0,0)) | move(-0.09,-0.237,0.53) | color(0.94,0.77,0.49)
+base = cyl(0.16,0.095,segs=8) | move(0,0,0.90) | color(0.38,0.34,0.27)
+lens = revolve([(0.11,0),(0.155,0.05),(0.155,0.19),(0.11,0.25)],segs=8) | move(0,0,0.94) | color(0.98,0.64,0.20)
+cage = cyl(0.020,0.255,segs=8) | array(2,(0.21,0,0)) | array(2,(0,0.21,0)) | move(-0.105,-0.105,1.06) | color(0.32,0.43,0.37)
+cap = cone(0.215,0.06,0.13,segs=8) | move(0,0,1.24) | color(0.24,0.45,0.41)
+finial = sphere(0.055,segs=10) | move(0,0,1.32) | color(0.59,0.38,0.20)

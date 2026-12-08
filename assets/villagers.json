@@ -1,0 +1,14 @@
+{
+  "trader": {
+    "modelUrl": "./assets/models/trader.glb",
+    "color": "#c9853d",
+    "voice": { "pitch": 0.94, "timbre": "bright" },
+    "idle": "fidget"
+  },
+  "beacon-keeper": {
+    "modelUrl": "./assets/models/beacon-keeper.glb",
+    "color": "#4a7a70",
+    "voice": { "pitch": 1.08, "timbre": "reedy" },
+    "idle": "still"
+  }
+}
