@@ -1,0 +1,11 @@
+# Portable trestle with aired gaps below two shallow salt sieves.
+def spar(w,d,h) = box(w,d,h) | bevel(all,0.014) | mat("sun bleached pine",color=(0.65,0.46,0.27),roughness=1)
+westFeet = spar(0.12,0.12,1.01) | rot(14,0,0) | array(2,(1.88,0,0)) | move(-0.94,0.42,0) | align_z0(0)
+eastFeet = spar(0.12,0.12,1.01) | rot(-14,0,0) | array(2,(1.88,0,0)) | move(-0.94,-0.42,0) | align_z0(0)
+stretchers = spar(2.25,0.076,0.11) | array(2,(0,0.96,0)) | move(0,-0.48,0.28)
+bearers = spar(0.13,1.04,0.14) | array(2,(1.88,0,0)) | move(-0.94,0,0.98)
+traySlats = spar(0.113,1.0,0.065) | array(16,(0.146,0,0)) | move(-1.095,0,1.066)
+longLips = spar(2.42,0.086,0.13) | array(2,(0,1.04,0)) | move(0,-0.52,1.12)
+shortLips = spar(0.073,1.0,0.13) | array(3,(1.17,0,0)) | move(-1.17,0,1.12)
+salt = loft([(0,[(-0.48,-0.26),(0.34,-0.36),(0.49,-0.02),(0.36,0.30),(-0.35,0.33),(-0.51,0.11)]),(0.11,[(-0.29,-0.13),(0.20,-0.14),(0.32,-0.01),(0.16,0.16),(-0.20,0.16),(-0.30,0.03)])])
+  | move(-0.57,0,1.10) | mat("flaked salt",color=(0.97,0.92,0.78),roughness=1)
