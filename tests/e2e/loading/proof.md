@@ -1,6 +1,6 @@
 # Issue 27 loading proof
 
-**Release status at `707797f` with these changes.** Both cold byte budgets pass. Done checks 1 and 2 remain blocked on player-facing integration.
+**Release status at `495f7a4`.** Both cold byte budgets pass. The release hub does not yet mount the loading component.
 
 ## Release measurements
 
@@ -12,10 +12,10 @@ Loading budget at 50 Mbps, WebGL 2, identity encoding. Both milestones are cumul
 
 | Visit | Milestone | Transferred | Time | Cold byte cap |
 | --- | --- | ---: | ---: | ---: |
-| cold | Title | 1086792 B | 0.616 s | 3000000 B |
-| cold | Case 1 | 11649934 B | 4.205 s | 12000000 B |
-| warm | Title | 357 B | 0.508 s | — |
-| warm | Case 1 | 357 B | 3.467 s | — |
+| cold | Title | 1064327 B | 0.651 s | 3000000 B |
+| cold | Case 1 | 11649934 B | 4.212 s | 12000000 B |
+| warm | Title | 357 B | 0.524 s | — |
+| warm | Case 1 | 357 B | 3.386 s | — |
 
 PASS — both cold byte budgets met.
 
@@ -25,6 +25,7 @@ PASS — both cold byte budgets met.
 
 - The component's byte count matched the built case modules, manifest, GLBs and collapse track. Holding Rapier open kept the indicator below completion through a storm draw. Releasing Rapier and drawing again allowed 100%.
 - After the component warmed the cache in a fixture document, Playwright navigated to the normal release on the same origin. The real scene and collapse loaders read all 17 case data files. Each foreground fetch reported a nonempty body and zero transfer bytes.
+- In a separate run, Playwright delayed the foreground track's JSON read by 31 seconds. The cache-reuse test reached the storm and passed all 17 transfer assertions in 36.2 seconds. The timings in the table came from the unmodified release run.
 - The independent release test used Continue with an unsolved case and a save at the hub. The hub requested none of the 17 data files. The test remains a failing CI check until player-facing preloading works.
 
 ## Dependencies for closing #27

@@ -2,6 +2,9 @@ import { expect, test, type Page } from '@playwright/test';
 import { caseFiles } from './case-files';
 import { freshSave } from '../../../src/core/save';
 
+// These visits can compile the release shaders and prepare Rapier on a software renderer.
+test.describe.configure({ timeout: 150_000 });
+
 async function waitForHubPreload(page: Page, paths: string[], entered: number) {
   await expect.poll(() => page.evaluate(({ paths, entered }) => paths.filter(path =>
     !performance.getEntriesByName(new URL(path, location.origin).href)
@@ -12,7 +15,10 @@ async function waitForHubPreload(page: Page, paths: string[], entered: number) {
 async function expectCachedCase(page: Page, paths: string[], button: string) {
   const opened = await page.evaluate(() => performance.now());
   await page.getByRole('button', { name: button, exact: true }).click();
-  await expect(page.locator('#state')).toHaveText('storm', { timeout: 30_000 });
+  const storm = page.locator('#state').filter({ hasText: /^storm$/ });
+  const outcome = storm.or(page.getByRole('alert')).first();
+  await outcome.waitFor({ state: 'visible', timeout: 90_000 });
+  expect(await outcome.innerText(), 'Opening the cached case').toBe('storm');
   const loads = await page.evaluate(({ paths, opened }) => paths.map(path => {
     const entries = performance.getEntriesByName(new URL(path, location.origin).href)
       .filter((entry): entry is PerformanceResourceTiming => entry instanceof PerformanceResourceTiming
