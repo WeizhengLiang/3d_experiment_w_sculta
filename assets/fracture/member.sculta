@@ -1,0 +1,4 @@
+# The input is a member in cut coordinates. Its joint is the XY plane at Z=0.
+_stock = load("member.obj")
+jointLow = _stock | bisect(normal=(0,0,1),offset=0,clear_inner=false)
+jointHigh = _stock | bisect(normal=(0,0,-1),offset=0,clear_inner=false)

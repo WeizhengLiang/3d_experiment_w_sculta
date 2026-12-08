@@ -56,3 +56,21 @@ The step-by-step face comparison also accepts two GLBs rendered with the same li
 ```sh
 blender -b --python-exit-code 1 -P tools/fracture/proof.py -- /path/to/previous/pump-house.glb public/assets/pieces/pump-house.glb
 ```
+
+## Caravan stop and beacon tower
+
+Build the named intact rigs, fracture libraries and compound colliders from the shipped Sculta models. Each command runs from the project root with the same dependencies as case 1. The Blender script accepts either case number independently.
+
+```sh
+OPENBLAS_NUM_THREADS=1 blender -b -t 1 --python-exit-code 1 -P tools/fracture/caravan_beacon.py -- 2 3
+node tools/fracture/record.mjs assets/bake/case2.json public/assets/tracks/case2.json
+node tools/fracture/record.mjs assets/bake/case3.json public/assets/tracks/case3.json
+blender -b -t 4 --python-exit-code 1 -P tools/fracture/case_proof.py -- 2 3
+npm test -- tests/unit/fracture/{caravan-beacon,film-caravan-beacon}.test.ts
+```
+
+The recorder accepts finite tension loads with world-space attachment and anchor positions in metres, a peak force in newtons and an interval in 60 Hz frames. The force ramps in and out over a half sine wave and acts at the moving attachment point. An anchored fragment stays fixed. A group with `arrives` first enters the collision world on its release frame. Case 2 uses this for the sand. The builder runs a dry recording, fits a windrow to each exposed surface, then records the deposits falling onto the settled wreck. Each deposit has the friction of salt from its first frame. The recorder sets linear and angular damping once per body, from its material and shape. The solver uses a fixed contact frequency for the entire recording. It uses 150 Hz for the caravan’s narrow axle journals and 600 Hz for the beacon and pump house.
+
+Use the positions and Y-axis rotations in each bake input’s `models` array for the diorama placements. Each model uses `public/assets/pieces/<id>-rig.glb` for the intact geometry and `public/assets/pieces/<id>.glb` for the shard library. The empty `storm-sand` rig uses the salt material. The track stores shard poses in world coordinates.
+
+[Before and after renders, counts and bake hashes](../../assets/fracture/caravan-beacon-proof.md)

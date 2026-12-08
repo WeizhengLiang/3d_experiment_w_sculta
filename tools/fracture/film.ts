@@ -19,15 +19,17 @@ export async function film(track: CollapseTrack, input: unknown, meshes: Object3
   await rapier.init();
   const world = new rapier.World({ x: 0, y: 0, z: 0 });
   const cook = (hulls: number[][]) => hulls.map(h => polytope(world, h));
+  const arrivals = new Map(scene.breaks.filter(g => g.arrives).map(g => [g.objectId, g.breakFrame]));
   const pieces = track.breaks.flatMap(g => g.pieces.map(p => {
     const body = scene.breaks.flatMap(b => b.pieces).find(b => b.id === p.id)!;
     const vertices = localVertices(meshes.getObjectByName(p.id)!);
     const parts = cook(body.hulls);
-    return { id: p.id, parts, vertices, piece: p, release: g.breakFrame, pose: p.frames[0],
+    return { id: p.id, parts, vertices, piece: p, presentFrom: arrivals.get(g.objectId) ?? 0,
+      release: g.breakFrame, pose: p.frames[0],
       shape: place(parts, p.frames[0]), meshBounds: new Box3().setFromPoints(verticesAt(vertices, p.frames[0])),
       supported: [] as { pose: Pose; travelled: number }[], travelled: 0, quiet: 0, groundRun: 0 };
   }));
-  const fixed = scene.solids.map(s => ({ id: s.id, shape: place(cook(s.hulls), [0, 0, 0, 0, 0, 0, 1]) }));
+  const fixed = scene.solids.map(s => ({ id: s.id, presentFrom: 0, shape: place(cook(s.hulls), [0, 0, 0, 0, 0, 0, 1]) }));
   world.free();
   const pairs = pieces.flatMap((a, i) => [...pieces.slice(i + 1), ...fixed].map(b =>
     ({ a, b, prevA: a.shape, prevB: b.shape, penetration: depth(a.shape, b.shape), run: 0 })));
@@ -39,6 +41,7 @@ export async function film(track: CollapseTrack, input: unknown, meshes: Object3
   const orientation = (pose: Pose) => new Quaternion().fromArray(pose, 3).normalize();
   for (let frame = 0; frame < track.frameCount; frame++) {
     for (const p of pieces) {
+      if (frame < p.presentFrom) continue;
       const pose = p.piece.frames[Math.max(0, frame - p.release)], old = p.pose;
       let speed = 0, angular = 0;
       const changed = pose.some((v, i) => v !== old[i]);
@@ -95,6 +98,7 @@ export async function film(track: CollapseTrack, input: unknown, meshes: Object3
     }
     for (const contact of pairs) {
       const { a, b } = contact;
+      if (frame < a.presentFrom || frame < b.presentFrom) continue;
       if (contact.prevA !== a.shape || contact.prevB !== b.shape) {
         contact.penetration = depth(a.shape, b.shape);
         contact.prevA = a.shape;
