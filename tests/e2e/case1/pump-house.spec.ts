@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import { z } from 'zod';
@@ -34,6 +35,9 @@ test('five recorded clues give one fair answer', () => {
   expect(scene.models.find(model => model.id === 'pump-house')).toMatchObject({
     at: [0, 0, 0], rotDeg: [0, 0, 0], breakable: { piecesUrl: './assets/pieces/pump-house.glb' },
   });
+  const clueModels = data.clues.map(clue => scene.models.find(model => model.id === clue.objectId));
+  const fromShards = execFileSync(process.execPath, ['content/dioramas/build-pump-clues.mjs'], { encoding: 'utf8' });
+  expect(clueModels, 'Clue models must match the shipped fracture mesh').toEqual(JSON.parse(fromShards));
   for (const actor of data.characters) {
     expect(scene.models.find(model => model.id === actor.id)).toMatchObject({ url: actor.figure.modelUrl, clickable: true });
   }
@@ -51,7 +55,11 @@ async function startCase(page: Page, action: 'Start' | 'Continue', pictures?: Te
   await page.waitForFunction(() => window.__salt?.ready() && window.__salt.state() === 'title');
   await page.evaluate(() => window.__salt!.pauseClock());
   await button(page, action).click();
-  await expect(page.locator('#state')).toHaveText('storm');
+  // A cold start fetches the diorama, decodes its meshes and prepares Rapier and the track.
+  const storm = page.locator('#state').filter({ hasText: /^storm$/ });
+  const outcome = storm.or(page.getByRole('alert')).first();
+  await outcome.waitFor({ state: 'visible', timeout: 90_000 });
+  expect(await outcome.innerText(), 'Case load').toBe('storm');
   await page.evaluate(() => window.__salt!.step(850));
   expect(await page.evaluate(() => window.__salt!.events.filter(e => e.type === 'break').map(e => e.payload.objectId)))
     .toEqual(expect.arrayContaining(['keeperBolt', 'boltPlate', 'mainBeam']));
@@ -62,7 +70,23 @@ async function startCase(page: Page, action: 'Start' | 'Continue', pictures?: Te
   if (pictures) await capture(page, pictures, 'investigate');
 }
 
-async function examineWreck(page: Page) {
+async function examineWithPointer(page: Page) {
+  // Exposed faces on the front apron in the starting 1280 × 720 view.
+  const hits = [
+    { id: 'beam-drift', x: 613, y: 528 },
+    { id: 'splinters', x: 641, y: 522 },
+    { id: 'salt-line', x: 763, y: 552 },
+    { id: 'plate-seat', x: 788, y: 507 },
+    { id: 'bolt-core', x: 841, y: 579 },
+  ];
+  for (const { id, x, y } of hits) {
+    await page.locator('#scene').click({ position: { x, y } });
+    const found = await page.evaluate(() => window.__salt!.events.filter(e => e.type === 'clue:found').at(-1));
+    expect(found?.payload.clueId, `Click at (${x}, ${y})`).toBe(id);
+  }
+}
+
+async function examineWithKeyboard(page: Page) {
   const { clues } = data;
   const pieces = new Set(clues.map(clue => clue.objectId));
   const canvas = page.locator('#scene');
@@ -127,7 +151,8 @@ async function finishCase(page: Page, retry: boolean) {
 for (const retry of [false, true]) {
   test(retry ? 'a wrong submission gives feedback, then the player solves the case' : 'a new player solves the pump house from Start', async ({ page }, info) => {
     await startCase(page, 'Start', retry ? undefined : info);
-    await examineWreck(page);
+    if (retry) await examineWithKeyboard(page);
+    else await examineWithPointer(page);
     await finishCase(page, retry);
     if (!retry) await capture(page, info, 'result');
   });

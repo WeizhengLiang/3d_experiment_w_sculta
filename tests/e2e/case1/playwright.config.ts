@@ -1,14 +1,15 @@
 import { defineConfig } from '@playwright/test';
 import { launchOptions, restrictedMac } from '../smoke/chromium';
 
-const buildDir = 'tests/e2e/case1/captures/game';
+const buildDir = 'tests/e2e/case1/.vite/preview';
 
 export default defineConfig({
   testDir: '.',
   testMatch: '*.spec.ts',
   outputDir: './captures/runs',
   workers: 1,
-  timeout: 120_000,
+  // Each run includes a cold load and a complete investigation on software WebGL.
+  timeout: 300_000,
   expect: { timeout: 15_000 },
   use: {
     launchOptions, reuseContext: restrictedMac, reducedMotion: 'reduce',
