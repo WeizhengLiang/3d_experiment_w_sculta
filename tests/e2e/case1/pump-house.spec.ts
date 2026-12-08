@@ -78,11 +78,11 @@ async function startCase(page: Page, action: 'Start' | 'Continue', pictures?: Te
 async function examineWithPointer(page: Page) {
   // Exposed faces on the front apron in the starting 1280 × 720 view.
   const hits = [
-    { id: 'beam-drift', x: 613, y: 528 },
-    { id: 'splinters', x: 641, y: 522 },
-    { id: 'salt-line', x: 763, y: 552 },
-    { id: 'plate-seat', x: 788, y: 507 },
-    { id: 'bolt-core', x: 841, y: 579 },
+    { id: 'beam-drift', x: 676, y: 590 },
+    { id: 'splinters', x: 833, y: 578 },
+    { id: 'salt-line', x: 889, y: 566 },
+    { id: 'plate-seat', x: 922, y: 584 },
+    { id: 'bolt-core', x: 919, y: 594 },
   ];
   for (const { id, x, y } of hits) {
     await page.locator('#scene').click({ position: { x, y } });
