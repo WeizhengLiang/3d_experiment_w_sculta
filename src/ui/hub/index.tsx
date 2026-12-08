@@ -1,17 +1,17 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import strings from '../../../content/strings/en.json';
-import { loadHub } from '../../case/hub';
+import { hubCases, loadHub } from '../../case/hub';
 import type { GameContext } from '../../core/system';
 import ui from '../strings.en.json';
 import './hub.css';
 
 const text: Record<string, string> = strings;
-type Markers = Awaited<ReturnType<typeof loadHub>>;
 
 export function Hub({ ctx, startCase }: { ctx: GameContext; startCase: (caseId: string) => Promise<void> }) {
-  const [markers, setMarkers] = useState<Markers>([]);
+  const [progress] = useState(() => ctx.save.load().save);
+  const markers = useMemo(() => hubCases(progress), [progress]);
   const [attempt, setAttempt] = useState(0);
-  const [loadError, setLoadError] = useState(false);
+  const [sceneState, setSceneState] = useState<'loading' | 'ready' | 'error'>('loading');
   const [caseError, setCaseError] = useState(false);
   const [opening, setOpening] = useState(false);
   const [textSize] = useState(() => Math.min(2, Math.max(1, ctx.settings.load().textSize)));
@@ -28,17 +28,17 @@ export function Hub({ ctx, startCase }: { ctx: GameContext; startCase: (caseId: 
       else canvas.setAttribute('aria-label', original);
     };
   }, [ctx]);
-  useEffect(() => {
+  useLayoutEffect(() => {
     let active = true;
-    setLoadError(false);
-    loadHub(ctx.services.get('diorama'), ctx.save.load().save).then(
-      next => { if (active) setMarkers(next); },
-      () => { if (active) setLoadError(true); },
+    setSceneState('loading');
+    loadHub(ctx.services.get('diorama'), progress).then(
+      () => { if (active) setSceneState('ready'); },
+      () => { if (active) setSceneState('error'); },
     );
     return () => { active = false; };
-  }, [ctx, attempt]);
+  }, [ctx, progress, attempt]);
 
-  async function select(marker: Markers[number]) {
+  async function select(marker: (typeof markers)[number]) {
     if (ctx.state.state !== 'hub' || pending.current || marker.state === 'locked') return;
     pending.current = true;
     setOpening(true);
@@ -65,18 +65,18 @@ export function Hub({ ctx, startCase }: { ctx: GameContext; startCase: (caseId: 
       {latestChange && <p>{text[latestChange.changeTextId]}</p>}
     </header>
     <div class="works-routes">
-      {loadError ? <div><p role="alert">{strings['hub.loadError']}</p>
+      {sceneState === 'loading' && <p role="status">{strings['hub.loading']}</p>}
+      {sceneState === 'error' && <div><p role="alert">{strings['hub.loadError']}</p>
         <button onClick={() => setAttempt(n => n + 1)}>{ui.retry}</button>
-      </div> : !markers.length ? <p role="status">{strings['hub.loading']}</p> : <>
-        {caseError && <p role="alert">{ui.loadError}</p>}
-        <div class="works-markers">
-          {markers.map(marker => <button key={marker.caseId} data-state={marker.state}
-            aria-disabled={marker.state === 'locked' || opening} onClick={() => void select(marker)}>
-            <strong>{text[marker.titleId]}</strong>{' '}
-            <span>{text['hub.' + marker.state]}</span>
-          </button>)}
-        </div>
-      </>}
+      </div>}
+      {caseError && <p role="alert">{ui.loadError}</p>}
+      <div class="works-markers">
+        {markers.map(marker => <button key={marker.caseId} data-state={marker.state}
+          aria-disabled={marker.state === 'locked' || opening} onClick={() => void select(marker)}>
+          <strong>{text[marker.titleId]}</strong>{' '}
+          <span>{text['hub.' + marker.state]}</span>
+        </button>)}
+      </div>
     </div>
   </section>;
 }

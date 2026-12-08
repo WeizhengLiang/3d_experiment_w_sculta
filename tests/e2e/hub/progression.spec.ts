@@ -3,6 +3,8 @@ import puzzle from '../../../content/cases/case1.json' with { type: 'json' };
 import strings from '../../../content/strings/en.json' with { type: 'json' };
 
 async function captureHub(page: Page, info: TestInfo, name: string) {
+  await expect(page.getByText(strings['hub.loading'], { exact: true })).toBeHidden({ timeout: 90_000 });
+  await expect(page.getByRole('alert')).toHaveCount(0);
   await page.evaluate(() => window.__salt!.step(0));
   const path = info.outputPath(name + '.png');
   await page.screenshot({ path });
@@ -74,10 +76,24 @@ test('hub fixture: solving the pump house changes the works and opens the carava
   await button('Submit deduction').click();
   await expect(page.locator('#state')).toHaveText('caseResult');
   await page.clock.resume();
+  // Keep the 3D scene loading while we check the route labels from the saved result.
+  const asset = '**/assets/models/family-house.glb';
+  const requested = page.waitForRequest(asset);
+  let release!: () => void;
+  const canLoad = new Promise<void>(resolve => { release = resolve; });
+  await page.route(asset, async route => {
+    await canLoad;
+    await route.continue();
+  });
   await button('Return to salt works').click();
-  await expect(button(/The pump house.*Solved/i)).toBeEnabled();
-  await expect(button(/The caravan stop.*Open/i)).toBeEnabled();
-  await expect(beacon).toBeDisabled();
-  await expect(page.getByText(strings['hub.pump.change'])).toBeVisible();
+  try {
+    await requested;
+    await expect(button(/The pump house.*Solved/i)).toBeEnabled();
+    await expect(button(/The caravan stop.*Open/i)).toBeEnabled();
+    await expect(beacon).toBeDisabled();
+    await expect(page.getByText(strings['hub.pump.change'])).toBeVisible();
+  } finally {
+    release();
+  }
   await captureHub(page, info, 'hub-after');
 });
