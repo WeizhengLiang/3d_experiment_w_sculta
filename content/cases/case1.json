@@ -1,0 +1,65 @@
+{
+  "id": "pump-house",
+  "title": "pump.title",
+  "dioramaId": "pump-house",
+  "introTextId": "pump.intro",
+  "storm": { "durationS": 30, "windDir": [1, 0, 0], "strength": 1, "trackUrl": "./assets/tracks/case1.json" },
+  "clues": [
+    {
+      "id": "beam-drift", "objectId": "mainBeam-01", "kind": "fall",
+      "titleId": "pump.clue.drift.title", "textId": "pump.clue.drift.text"
+    },
+    {
+      "id": "splinters", "objectId": "mainBeam-02", "kind": "break",
+      "titleId": "pump.clue.splinters.title", "textId": "pump.clue.splinters.text"
+    },
+    {
+      "id": "salt-line", "objectId": "boltPlate-01", "kind": "layer",
+      "titleId": "pump.clue.salt.title", "textId": "pump.clue.salt.text"
+    },
+    {
+      "id": "plate-seat", "objectId": "boltPlate-02", "kind": "object",
+      "titleId": "pump.clue.seat.title", "textId": "pump.clue.seat.text"
+    },
+    {
+      "id": "bolt-core", "objectId": "keeperBolt-03", "kind": "break",
+      "titleId": "pump.clue.core.title", "textId": "pump.clue.core.text"
+    }
+  ],
+  "characters": [
+    {
+      "id": "pump-keeper", "nameId": "pump.keeper.name",
+      "figure": { "modelUrl": "./assets/models/pump-keeper.glb", "color": "#586e71", "voice": { "pitch": 0.85, "timbre": "gravel" }, "idle": "still" }
+    },
+    {
+      "id": "neighbour", "nameId": "pump.neighbour.name",
+      "figure": { "modelUrl": "./assets/models/neighbour.glb", "color": "#bc894e", "voice": { "pitch": 1.15, "timbre": "round" }, "idle": "sway" }
+    }
+  ],
+  "statements": [
+    { "id": "at-the-wheel", "characterId": "pump-keeper", "textId": "pump.keeper.wheel" },
+    { "id": "old-fitting", "characterId": "pump-keeper", "textId": "pump.keeper.fitting", "unlockedBy": ["plate-seat"] },
+    { "id": "roof-first", "characterId": "pump-keeper", "textId": "pump.keeper.roof", "unlockedBy": ["plate-seat", "bolt-core"], "contradictedBy": ["salt-line"] },
+    { "id": "westward", "characterId": "neighbour", "textId": "pump.neighbour.west", "contradictedBy": ["beam-drift"] },
+    { "id": "sawn", "characterId": "neighbour", "textId": "pump.neighbour.saw", "contradictedBy": ["splinters"] },
+    { "id": "ridge-seam", "characterId": "neighbour", "textId": "pump.neighbour.seam", "unlockedBy": ["splinters"] }
+  ],
+  "causes": [
+    { "id": "roof-first-gust", "textId": "pump.cause.roof", "supportedBy": ["beam-drift"], "ruledOutBy": ["salt-line"] },
+    { "id": "rusted-bolt", "textId": "pump.cause.bolt", "supportedBy": ["bolt-core", "plate-seat", "salt-line"], "ruledOutBy": [] },
+    { "id": "sawn-beam", "textId": "pump.cause.saw", "supportedBy": [], "ruledOutBy": ["splinters"] },
+    { "id": "westward-push", "textId": "pump.cause.push", "supportedBy": [], "ruledOutBy": ["beam-drift"] }
+  ],
+  "answer": {
+    "causeId": "rusted-bolt",
+    "links": [
+      { "statementId": "westward", "clueId": "beam-drift" },
+      { "statementId": "sawn", "clueId": "splinters" },
+      { "statementId": "roof-first", "clueId": "salt-line" }
+    ]
+  },
+  "feedback": [
+    { "id": "retry", "textId": "pump.feedback.retry" },
+    { "id": "correct", "textId": "pump.feedback.correct" }
+  ]
+}

@@ -1,0 +1,93 @@
+{
+  "id": "pump-house",
+  "sizeM": [16.5, 13],
+  "models": [
+    {
+      "id": "pump-house", "url": "./assets/models/pump-house.glb",
+      "at": [0, 0, 0], "rotDeg": [0, 0, 0], "material": "clay",
+      "breakable": { "piecesUrl": "./assets/pieces/pump-house.glb", "kind": "snap" }
+    },
+    {
+      "id": "mainBeam-01",
+      "url": "data:,%7B%22asset%22%3A%7B%22version%22%3A%222.0%22%7D%2C%22scene%22%3A0%2C%22scenes%22%3A%5B%7B%22nodes%22%3A%5B0%5D%7D%5D%2C%22nodes%22%3A%5B%7B%22mesh%22%3A0%7D%5D%2C%22meshes%22%3A%5B%7B%22name%22%3A%22mainBeam-01%22%2C%22primitives%22%3A%5B%7B%22attributes%22%3A%7B%22POSITION%22%3A0%2C%22NORMAL%22%3A1%7D%2C%22indices%22%3A2%7D%2C%7B%22attributes%22%3A%7B%22POSITION%22%3A3%2C%22NORMAL%22%3A4%7D%2C%22indices%22%3A5%7D%5D%7D%5D%2C%22accessors%22%3A%5B%7B%22bufferView%22%3A0%2C%22componentType%22%3A5126%2C%22count%22%3A88%2C%22max%22%3A%5B0.8281838297843933%2C0.15989136695861816%2C0.06239140033721924%5D%2C%22min%22%3A%5B-0.7492722272872925%2C-0.15989136695861816%2C-0.2573913335800171%5D%2C%22type%22%3A%22VEC3%22%7D%2C%7B%22bufferView%22%3A1%2C%22componentType%22%3A5126%2C%22count%22%3A88%2C%22type%22%3A%22VEC3%22%7D%2C%7B%22bufferView%22%3A2%2C%22componentType%22%3A5123%2C%22count%22%3A150%2C%22type%22%3A%22SCALAR%22%7D%2C%7B%22bufferView%22%3A3%2C%22componentType%22%3A5126%2C%22count%22%3A132%2C%22max%22%3A%5B0.8441038131713867%2C0.15989136695861816%2C0.06239140033721924%5D%2C%22min%22%3A%5B0.660568356513977%2C-0.15989136695861816%2C-0.2573913335800171%5D%2C%22type%22%3A%22VEC3%22%7D%2C%7B%22bufferView%22%3A4%2C%22componentType%22%3A5126%2C%22count%22%3A132%2C%22type%22%3A%22VEC3%22%7D%2C%7B%22bufferView%22%3A5%2C%22componentType%22%3A5123%2C%22count%22%3A180%2C%22type%22%3A%22SCALAR%22%7D%5D%2C%22bufferViews%22%3A%5B%7B%22buffer%22%3A0%2C%22byteLength%22%3A1056%2C%22byteOffset%22%3A136244%2C%22target%22%3A34962%7D%2C%7B%22buffer%22%3A0%2C%22byteLength%22%3A1056%2C%22byteOffset%22%3A137300%2C%22target%22%3A34962%7D%2C%7B%22buffer%22%3A0%2C%22byteLength%22%3A300%2C%22byteOffset%22%3A138356%2C%22target%22%3A34963%7D%2C%7B%22buffer%22%3A0%2C%22byteLength%22%3A1584%2C%22byteOffset%22%3A138656%2C%22target%22%3A34962%7D%2C%7B%22buffer%22%3A0%2C%22byteLength%22%3A1584%2C%22byteOffset%22%3A140240%2C%22target%22%3A34962%7D%2C%7B%22buffer%22%3A0%2C%22byteLength%22%3A360%2C%22byteOffset%22%3A141824%2C%22target%22%3A34963%7D%5D%2C%22buffers%22%3A%5B%7B%22uri%22%3A%22.%2Fassets%2Fpieces%2Fpump-house.glb%22%2C%22byteLength%22%3A328052%7D%5D%7D",
+      "at": [0, -10000, 0], "rotDeg": [0, 0, 0], "material": "wood", "clickable": true
+    },
+    {
+      "id": "mainBeam-02",
+      "url": "data:,%7B%22asset%22%3A%7B%22version%22%3A%222.0%22%7D%2C%22scene%22%3A0%2C%22scenes%22%3A%5B%7B%22nodes%22%3A%5B0%5D%7D%5D%2C%22nodes%22%3A%5B%7B%22mesh%22%3A0%7D%5D%2C%22meshes%22%3A%5B%7B%22name%22%3A%22mainBeam-02%22%2C%22primitives%22%3A%5B%7B%22attributes%22%3A%7B%22POSITION%22%3A0%2C%22NORMAL%22%3A1%7D%2C%22indices%22%3A2%7D%2C%7B%22attributes%22%3A%7B%22POSITION%22%3A3%2C%22NORMAL%22%3A4%7D%2C%22indices%22%3A5%7D%5D%7D%5D%2C%22accessors%22%3A%5B%7B%22bufferView%22%3A0%2C%22componentType%22%3A5126%2C%22count%22%3A80%2C%22max%22%3A%5B0.9227060079574585%2C0.15989136695861816%2C0.06239140033721924%5D%2C%22min%22%3A%5B-0.8865869641304016%2C-0.15989136695861816%2C-0.2573913335800171%5D%2C%22type%22%3A%22VEC3%22%7D%2C%7B%22bufferView%22%3A1%2C%22componentType%22%3A5126%2C%22count%22%3A80%2C%22type%22%3A%22VEC3%22%7D%2C%7B%22bufferView%22%3A2%2C%22componentType%22%3A5123%2C%22count%22%3A168%2C%22type%22%3A%22SCALAR%22%7D%2C%7B%22bufferView%22%3A3%2C%22componentType%22%3A5126%2C%22count%22%3A264%2C%22max%22%3A%5B0.9337331056594849%2C0.15989136695861816%2C0.06239140033721924%5D%2C%22min%22%3A%5B-0.9026211500167847%2C-0.15989136695861816%2C-0.2573913335800171%5D%2C%22type%22%3A%22VEC3%22%7D%2C%7B%22bufferView%22%3A4%2C%22componentType%22%3A5126%2C%22count%22%3A264%2C%22type%22%3A%22VEC3%22%7D%2C%7B%22bufferView%22%3A5%2C%22componentType%22%3A5123%2C%22count%22%3A360%2C%22type%22%3A%22SCALAR%22%7D%5D%2C%22bufferViews%22%3A%5B%7B%22buffer%22%3A0%2C%22byteLength%22%3A960%2C%22byteOffset%22%3A142184%2C%22target%22%3A34962%7D%2C%7B%22buffer%22%3A0%2C%22byteLength%22%3A960%2C%22byteOffset%22%3A143144%2C%22target%22%3A34962%7D%2C%7B%22buffer%22%3A0%2C%22byteLength%22%3A336%2C%22byteOffset%22%3A144104%2C%22target%22%3A34963%7D%2C%7B%22buffer%22%3A0%2C%22byteLength%22%3A3168%2C%22byteOffset%22%3A144440%2C%22target%22%3A34962%7D%2C%7B%22buffer%22%3A0%2C%22byteLength%22%3A3168%2C%22byteOffset%22%3A147608%2C%22target%22%3A34962%7D%2C%7B%22buffer%22%3A0%2C%22byteLength%22%3A720%2C%22byteOffset%22%3A150776%2C%22target%22%3A34963%7D%5D%2C%22buffers%22%3A%5B%7B%22uri%22%3A%22.%2Fassets%2Fpieces%2Fpump-house.glb%22%2C%22byteLength%22%3A328052%7D%5D%7D",
+      "at": [0, -10000, 0], "rotDeg": [0, 0, 0], "material": "wood", "clickable": true
+    },
+    {
+      "id": "boltPlate-01",
+      "url": "data:,%7B%22asset%22%3A%7B%22version%22%3A%222.0%22%7D%2C%22scene%22%3A0%2C%22scenes%22%3A%5B%7B%22nodes%22%3A%5B0%5D%7D%5D%2C%22nodes%22%3A%5B%7B%22mesh%22%3A0%7D%5D%2C%22meshes%22%3A%5B%7B%22name%22%3A%22boltPlate-01%22%2C%22primitives%22%3A%5B%7B%22attributes%22%3A%7B%22POSITION%22%3A0%2C%22NORMAL%22%3A1%7D%2C%22indices%22%3A2%7D%2C%7B%22attributes%22%3A%7B%22POSITION%22%3A3%2C%22NORMAL%22%3A4%7D%2C%22indices%22%3A5%7D%5D%7D%5D%2C%22accessors%22%3A%5B%7B%22bufferView%22%3A0%2C%22componentType%22%3A5126%2C%22count%22%3A88%2C%22max%22%3A%5B0.1549990177154541%2C0.23957324028015137%2C0.03651022911071777%5D%2C%22min%22%3A%5B-0.15499889850616455%2C-0.13650727272033691%2C-0.028510093688964844%5D%2C%22type%22%3A%22VEC3%22%7D%2C%7B%22bufferView%22%3A1%2C%22componentType%22%3A5126%2C%22count%22%3A88%2C%22type%22%3A%22VEC3%22%7D%2C%7B%22bufferView%22%3A2%2C%22componentType%22%3A5123%2C%22count%22%3A150%2C%22type%22%3A%22SCALAR%22%7D%2C%7B%22bufferView%22%3A3%2C%22componentType%22%3A5126%2C%22count%22%3A132%2C%22max%22%3A%5B0.1549990177154541%2C0.23957324028015137%2C0.03651022911071777%5D%2C%22min%22%3A%5B-0.15499889850616455%2C-0.0050160884857177734%2C-0.028510093688964844%5D%2C%22type%22%3A%22VEC3%22%7D%2C%7B%22bufferView%22%3A4%2C%22componentType%22%3A5126%2C%22count%22%3A132%2C%22type%22%3A%22VEC3%22%7D%2C%7B%22bufferView%22%3A5%2C%22componentType%22%3A5123%2C%22count%22%3A180%2C%22type%22%3A%22SCALAR%22%7D%5D%2C%22bufferViews%22%3A%5B%7B%22buffer%22%3A0%2C%22byteLength%22%3A1056%2C%22byteOffset%22%3A55192%2C%22target%22%3A34962%7D%2C%7B%22buffer%22%3A0%2C%22byteLength%22%3A1056%2C%22byteOffset%22%3A56248%2C%22target%22%3A34962%7D%2C%7B%22buffer%22%3A0%2C%22byteLength%22%3A300%2C%22byteOffset%22%3A57304%2C%22target%22%3A34963%7D%2C%7B%22buffer%22%3A0%2C%22byteLength%22%3A1584%2C%22byteOffset%22%3A57604%2C%22target%22%3A34962%7D%2C%7B%22buffer%22%3A0%2C%22byteLength%22%3A1584%2C%22byteOffset%22%3A59188%2C%22target%22%3A34962%7D%2C%7B%22buffer%22%3A0%2C%22byteLength%22%3A360%2C%22byteOffset%22%3A60772%2C%22target%22%3A34963%7D%5D%2C%22buffers%22%3A%5B%7B%22uri%22%3A%22.%2Fassets%2Fpieces%2Fpump-house.glb%22%2C%22byteLength%22%3A328052%7D%5D%7D",
+      "at": [0, -10000, 0], "rotDeg": [0, 0, 0], "material": "metal", "clickable": true
+    },
+    {
+      "id": "boltPlate-02",
+      "url": "data:,%7B%22asset%22%3A%7B%22version%22%3A%222.0%22%7D%2C%22scene%22%3A0%2C%22scenes%22%3A%5B%7B%22nodes%22%3A%5B0%5D%7D%5D%2C%22nodes%22%3A%5B%7B%22mesh%22%3A0%7D%5D%2C%22meshes%22%3A%5B%7B%22name%22%3A%22boltPlate-02%22%2C%22primitives%22%3A%5B%7B%22attributes%22%3A%7B%22POSITION%22%3A0%2C%22NORMAL%22%3A1%7D%2C%22indices%22%3A2%7D%2C%7B%22attributes%22%3A%7B%22POSITION%22%3A3%2C%22NORMAL%22%3A4%7D%2C%22indices%22%3A5%7D%5D%7D%5D%2C%22accessors%22%3A%5B%7B%22bufferView%22%3A0%2C%22componentType%22%3A5126%2C%22count%22%3A88%2C%22max%22%3A%5B0.1549990177154541%2C0.12990498542785645%2C0.03651022911071777%5D%2C%22min%22%3A%5B-0.15499889850616455%2C-0.22860360145568848%2C-0.028510093688964844%5D%2C%22type%22%3A%22VEC3%22%7D%2C%7B%22bufferView%22%3A1%2C%22componentType%22%3A5126%2C%22count%22%3A88%2C%22type%22%3A%22VEC3%22%7D%2C%7B%22bufferView%22%3A2%2C%22componentType%22%3A5123%2C%22count%22%3A150%2C%22type%22%3A%22SCALAR%22%7D%2C%7B%22bufferView%22%3A3%2C%22componentType%22%3A5126%2C%22count%22%3A132%2C%22max%22%3A%5B0.1549990177154541%2C0.015985727310180664%2C0.03651022911071777%5D%2C%22min%22%3A%5B-0.15499889850616455%2C-0.22860360145568848%2C-0.028510093688964844%5D%2C%22type%22%3A%22VEC3%22%7D%2C%7B%22bufferView%22%3A4%2C%22componentType%22%3A5126%2C%22count%22%3A132%2C%22type%22%3A%22VEC3%22%7D%2C%7B%22bufferView%22%3A5%2C%22componentType%22%3A5123%2C%22count%22%3A180%2C%22type%22%3A%22SCALAR%22%7D%5D%2C%22bufferViews%22%3A%5B%7B%22buffer%22%3A0%2C%22byteLength%22%3A1056%2C%22byteOffset%22%3A61132%2C%22target%22%3A34962%7D%2C%7B%22buffer%22%3A0%2C%22byteLength%22%3A1056%2C%22byteOffset%22%3A62188%2C%22target%22%3A34962%7D%2C%7B%22buffer%22%3A0%2C%22byteLength%22%3A300%2C%22byteOffset%22%3A63244%2C%22target%22%3A34963%7D%2C%7B%22buffer%22%3A0%2C%22byteLength%22%3A1584%2C%22byteOffset%22%3A63544%2C%22target%22%3A34962%7D%2C%7B%22buffer%22%3A0%2C%22byteLength%22%3A1584%2C%22byteOffset%22%3A65128%2C%22target%22%3A34962%7D%2C%7B%22buffer%22%3A0%2C%22byteLength%22%3A360%2C%22byteOffset%22%3A66712%2C%22target%22%3A34963%7D%5D%2C%22buffers%22%3A%5B%7B%22uri%22%3A%22.%2Fassets%2Fpieces%2Fpump-house.glb%22%2C%22byteLength%22%3A328052%7D%5D%7D",
+      "at": [0, -10000, 0], "rotDeg": [0, 0, 0], "material": "metal", "clickable": true
+    },
+    {
+      "id": "keeperBolt-03",
+      "url": "data:,%7B%22asset%22%3A%7B%22version%22%3A%222.0%22%7D%2C%22scene%22%3A0%2C%22scenes%22%3A%5B%7B%22nodes%22%3A%5B0%5D%7D%5D%2C%22nodes%22%3A%5B%7B%22mesh%22%3A0%7D%5D%2C%22meshes%22%3A%5B%7B%22name%22%3A%22keeperBolt-03%22%2C%22primitives%22%3A%5B%7B%22attributes%22%3A%7B%22POSITION%22%3A0%2C%22NORMAL%22%3A1%7D%2C%22indices%22%3A2%7D%2C%7B%22attributes%22%3A%7B%22POSITION%22%3A3%2C%22NORMAL%22%3A4%7D%2C%22indices%22%3A5%7D%5D%7D%5D%2C%22accessors%22%3A%5B%7B%22bufferView%22%3A0%2C%22componentType%22%3A5126%2C%22count%22%3A89%2C%22max%22%3A%5B0.06248319149017334%2C0.027555227279663086%2C0.027437448501586914%5D%2C%22min%22%3A%5B-0.07188642024993896%2C-0.05491495132446289%2C-0.05828452110290527%5D%2C%22type%22%3A%22VEC3%22%7D%2C%7B%22bufferView%22%3A1%2C%22componentType%22%3A5126%2C%22count%22%3A89%2C%22type%22%3A%22VEC3%22%7D%2C%7B%22bufferView%22%3A2%2C%22componentType%22%3A5123%2C%22count%22%3A222%2C%22type%22%3A%22SCALAR%22%7D%2C%7B%22bufferView%22%3A3%2C%22componentType%22%3A5126%2C%22count%22%3A206%2C%22max%22%3A%5B0.06248319149017334%2C0.013720989227294922%2C0.027437448501586914%5D%2C%22min%22%3A%5B-0.07188642024993896%2C-0.05491495132446289%2C-0.05828452110290527%5D%2C%22type%22%3A%22VEC3%22%7D%2C%7B%22bufferView%22%3A4%2C%22componentType%22%3A5126%2C%22count%22%3A206%2C%22type%22%3A%22VEC3%22%7D%2C%7B%22bufferView%22%3A5%2C%22componentType%22%3A5123%2C%22count%22%3A282%2C%22type%22%3A%22SCALAR%22%7D%5D%2C%22bufferViews%22%3A%5B%7B%22buffer%22%3A0%2C%22byteLength%22%3A1068%2C%22byteOffset%22%3A106572%2C%22target%22%3A34962%7D%2C%7B%22buffer%22%3A0%2C%22byteLength%22%3A1068%2C%22byteOffset%22%3A107640%2C%22target%22%3A34962%7D%2C%7B%22buffer%22%3A0%2C%22byteLength%22%3A444%2C%22byteOffset%22%3A108708%2C%22target%22%3A34963%7D%2C%7B%22buffer%22%3A0%2C%22byteLength%22%3A2472%2C%22byteOffset%22%3A109152%2C%22target%22%3A34962%7D%2C%7B%22buffer%22%3A0%2C%22byteLength%22%3A2472%2C%22byteOffset%22%3A111624%2C%22target%22%3A34962%7D%2C%7B%22buffer%22%3A0%2C%22byteLength%22%3A564%2C%22byteOffset%22%3A114096%2C%22target%22%3A34963%7D%5D%2C%22buffers%22%3A%5B%7B%22uri%22%3A%22.%2Fassets%2Fpieces%2Fpump-house.glb%22%2C%22byteLength%22%3A328052%7D%5D%7D",
+      "at": [0, -10000, 0], "rotDeg": [0, 0, 0], "material": "metal", "clickable": true
+    },
+    {
+      "id": "boardwalk", "url": "./assets/models/boardwalk.glb",
+      "at": [-4.3, 0, 1.05], "rotDeg": [0, -8, 0], "material": "wood"
+    },
+    {
+      "id": "cistern", "url": "./assets/models/brine-cistern.glb",
+      "at": [5.5, 0, -2.8], "rotDeg": [0, -15, 0], "material": "metal"
+    },
+    {
+      "id": "drying-shed", "url": "./assets/models/drying-shed.glb",
+      "at": [-3.9, 0, -4.6], "rotDeg": [0, 5, 0], "material": "wood"
+    },
+    {
+      "id": "tool-shed", "url": "./assets/models/tool-shed.glb",
+      "at": [-6.35, 0, -1.8], "rotDeg": [0, 10, 0], "material": "clay"
+    },
+    {
+      "id": "settling-vat", "url": "./assets/models/settling-vat.glb",
+      "at": [2.7, 0, -5.0], "rotDeg": [0, -20, 0], "material": "wood"
+    },
+    {
+      "id": "salt-heap", "url": "./assets/models/salt-heap.glb",
+      "at": [-0.9, 0, -5.25], "rotDeg": [0, 12, 0], "material": "salt"
+    },
+    {
+      "id": "scraper-rake", "url": "./assets/models/scraper-rake.glb",
+      "at": [-6.65, 0, -0.22], "rotDeg": [0, 160, 0], "material": "wood"
+    },
+    {
+      "id": "tined-rake", "url": "./assets/models/tined-rake.glb",
+      "at": [-5.65, 0, -0.20], "rotDeg": [0, 160, 0], "material": "wood"
+    },
+    {
+      "id": "fence", "url": "./assets/models/fence.glb",
+      "at": [6.05, 0, -5.25], "rotDeg": [0, 5, 0], "material": "wood"
+    },
+    {
+      "id": "salt-windrow", "url": "./assets/models/salt-windrow.glb",
+      "at": [3.59, -0.17, 1.72], "rotDeg": [0, 8, 0], "material": "salt"
+    },
+    {
+      "id": "pump-keeper", "url": "./assets/models/pump-keeper.glb",
+      "at": [4.9, 0, 3.2], "rotDeg": [0, -62, 0], "material": "clay", "clickable": true
+    },
+    {
+      "id": "neighbour", "url": "./assets/models/neighbour.glb",
+      "at": [-4.5, 0.53, 1.02], "rotDeg": [0, 58, 0], "material": "cloth", "clickable": true
+    },
+    {
+      "id": "harvester", "url": "./assets/models/harvester.glb",
+      "at": [-2.7, 0, 3.1], "rotDeg": [0, 124, 0], "material": "cloth"
+    }
+  ],
+  "camera": {
+    "target": [0.4, 1.0, -0.2], "distance": 21.5, "pitchDeg": 35, "yawDeg": 12,
+    "orbitLimitDeg": 60, "zoom": [6, 24]
+  },
+  "light": "calm"
+}
