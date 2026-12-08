@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { resolve } from 'node:path';
+import type { Mesh } from 'three/webgpu';
+import pump from '../../../content/dioramas/pump-house.json' with { type: 'json' };
 import fixture from '../../unit/scene/fixtures/three-boxes.json' with { type: 'json' };
 
 test.beforeEach(async ({ page }) => {
@@ -272,7 +274,7 @@ test('pointer hover and keyboard focus outline and announce the object', async (
   await canvas.hover();
   await expect(canvas).toHaveAttribute('data-hover', 'middle');
   const live = page.locator('[aria-live="polite"]');
-  await expect.soft(live).toHaveText(/middle/i);
+  await expect.soft(live).toHaveText('Broken beam end');
   // The outline adds rendered line segments independently of the material colour.
   const lines = () => page.evaluate(() => window.sceneFixture.renderer.info.render.lines);
   await expect.poll(lines).toBeGreaterThan(0);
@@ -283,6 +285,106 @@ test('pointer hover and keyboard focus outline and announce the object', async (
   await expect(live).toHaveText('');
   await expect.poll(lines).toBe(0);
   await page.keyboard.press('Tab');
-  await expect(live).toHaveText(/left/i);
+  await expect(live).toHaveText('Ivo');
   await expect.poll(lines).toBeGreaterThan(0);
+});
+
+test('detaching or hiding a focused object clears its hover, speech and selection', async ({ page }) => {
+  await page.keyboard.press('Tab');
+  const canvas = page.locator('canvas');
+  await expect(canvas).toHaveAttribute('data-hover', 'left');
+  const live = page.locator('[aria-live]');
+  await page.evaluate(() => {
+    const { services } = window.sceneFixture;
+    services.get('diorama').object('left')!.removeFromParent();
+    services.get('picking').focus('left');
+    window.sceneProbe.draw(1);
+  });
+  expect.soft(await live.textContent()).toBe('');
+  await page.keyboard.press('Enter');
+  expect.soft(await canvas.getAttribute('data-select')).toBeNull();
+  await page.evaluate(() => {
+    const { services } = window.sceneFixture;
+    const middle = services.get('diorama').object('middle')!;
+    for (const child of middle.children) child.visible = false;
+    services.get('diorama').object('right')!.position.y = -10000;
+    window.sceneProbe.draw(1);
+  });
+  expect(await canvas.evaluate(el => el.tabIndex)).toBe(-1);
+});
+
+test('small target assistance yields to a direct hit on the neighbouring box', async ({ page }) => {
+  const { x, y } = await page.evaluate(() => {
+    const { camera, services, renderer } = window.sceneFixture;
+    const canvas = renderer.domElement;
+    const middle = services.get('diorama').object('middle')!;
+    const left = services.get('diorama').object('left')!;
+    const centre = middle.getWorldPosition(middle.position.clone()).project(camera);
+    const y = Math.round((1 - centre.y) * canvas.clientHeight / 2);
+    let x = Math.round((1 + centre.x) * canvas.clientWidth / 2);
+    // Find the silhouette at this height, then place a tiny box eight pixels outside it.
+    do {
+      canvas.dispatchEvent(new PointerEvent('pointermove', { clientX: x++, clientY: y, isPrimary: true }));
+    } while (canvas.dataset.hover === 'middle');
+    const target = centre.set(2 * (x + 8) / canvas.clientWidth - 1, 1 - 2 * y / canvas.clientHeight, centre.z);
+    left.position.copy(target.unproject(camera));
+    left.scale.setScalar(0.01);
+    window.sceneProbe.draw(1);
+    return { x, y };
+  });
+  await page.mouse.move(x + 16, y);
+  await expect(page.locator('canvas')).toHaveAttribute('data-hover', 'left', { timeout: 1000 });
+  await page.mouse.move(x - 4, y);
+  await expect(page.locator('canvas')).toHaveAttribute('data-hover', 'middle');
+});
+
+test('a named piece resolves to the detached GLB shard and reloads without a second transfer', async ({ page }) => {
+  const requests: string[] = [];
+  page.on('request', request => {
+    if (new URL(request.url()).pathname.endsWith('/assets/pieces/pump-house.glb')) requests.push(request.url());
+  });
+  const model = { ...pump.models[0], breakable: { ...pump.models[0].breakable,
+    clickablePieces: { 'mainBeam-01': 'pump.object.beamEnd' } } };
+  await page.route('**/content/dioramas/shards.json', route => route.fulfill({
+    json: { ...fixture, id: 'shards', models: [model] },
+  }));
+  await page.evaluate(async () => {
+    const { services, scene } = window.sceneFixture;
+    const diorama = services.get('diorama');
+    await diorama.load('shards');
+    await diorama.load('shards');
+    const shard = diorama.object('mainBeam-01')!;
+    if (shard.parent) throw new Error('Clue attached before its break');
+    diorama.object('pump-house')!.add(shard);
+    window.sceneProbe.draw(1);
+    if (scene.getObjectByName('mainBeam-01') !== shard) throw new Error('Clue lookup changed');
+  });
+  const faceMaterials = () => page.evaluate(() => {
+    const shard = window.sceneFixture.services.get('diorama').object('mainBeam-01')!;
+    const faces: string[] = [];
+    shard.traverse(node => {
+      if ('isMesh' in node) faces.push(...[(node as Mesh).material].flat().map(material => material.uuid));
+    });
+    return faces;
+  });
+  const beforeFocus = await faceMaterials();
+  await page.keyboard.press('Tab');
+  await expect(page.locator('canvas')).toHaveAttribute('data-hover', 'mainBeam-01', { timeout: 1000 });
+  expect(beforeFocus.length).toBeGreaterThan(1);
+  expect(await faceMaterials()).toEqual(beforeFocus);
+  expect(requests).toHaveLength(1);
+});
+
+test('a foreground model still blocks a larger clickable behind it', async ({ page }) => {
+  await page.evaluate(() => {
+    const { camera, services } = window.sceneFixture;
+    const diorama = services.get('diorama');
+    const occluder = diorama.object('right')!;
+    occluder.position.copy(diorama.object('middle')!.position).lerp(camera.position, 0.3);
+    occluder.scale.setScalar(2);
+    services.get('picking').setClickable(['middle']);
+    window.sceneProbe.draw(1);
+  });
+  await page.locator('canvas').hover();
+  await expect(page.locator('[aria-live]')).toHaveText('', { timeout: 1000 });
 });

@@ -68,8 +68,8 @@ export interface Diorama {
   sizeM: [width: number, depth: number];
   models: {
     id: string; url: string; at: Vec3; rotDeg: Vec3; material: MaterialKind;
-    breakable?: { piecesUrl: string; kind: 'snap' | 'cut' };
-    clickable?: boolean;
+    breakable?: { piecesUrl: string; kind: 'snap' | 'cut'; clickablePieces?: Record<string, string> };
+    clickable?: boolean; nameId?: string;
   }[];
   camera: {
     target: Vec3; distance: number; pitchDeg: number; yawDeg: number;
@@ -85,7 +85,7 @@ export interface DioramaService {
 }
 
 export interface PickingService {
-  setClickable(ids: string[]): void;
+  setClickable(ids?: string[]): void;
   focus(id: string | null): void;
 }
 

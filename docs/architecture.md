@@ -234,3 +234,26 @@ Each stream also owns its tests: `tests/unit/<stream>/**` and `tests/e2e/<stream
 - The game boots at every commit on main. CI runs type check, unit tests, build and the smoke test.
 - New dependencies go through a foundation issue, so `package.json` has one owner.
 - No secrets, personal data or raw captures in the repository.
+
+### Clickable fracture pieces and object names
+
+A clickable model declares `"clickable": true` and a `nameId` from
+`content/strings/en.json`. Use the character’s name for a villager and an object
+description the player could give before examining a clue.
+
+A breakable can declare a `clickablePieces` map inside `breakable`. Each key is
+the name of a direct child of the pieces GLB and each value is a catalog name ID.
+
+```json
+{
+  "piecesUrl": "./assets/pieces/pump-house.glb",
+  "kind": "snap",
+  "clickablePieces": { "mainBeam-01": "pump.object.beamEnd" }
+}
+```
+
+Model and shard IDs share a namespace. The loader resolves each piece ID against
+its own GLB. Replay attaches that same object at its break tick. Calling
+`picking.setClickable()` registers all declared targets. An explicit ID list
+enables a subset, and an empty list clears the targets. Hover, Tab and selection
+use the visible meshes attached to the current scene and inside the camera view.

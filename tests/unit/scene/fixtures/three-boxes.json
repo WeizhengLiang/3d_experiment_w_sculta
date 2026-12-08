@@ -2,9 +2,9 @@
   "id": "three-boxes",
   "sizeM": [10, 5],
   "models": [
-    {"id": "right", "url": "./tests/unit/scene/fixtures/box.glb", "at": [2.6, 0.75, 0], "rotDeg": [0, -16, 0], "material": "salt", "clickable": true},
-    {"id": "left", "url": "./tests/unit/scene/fixtures/box.glb", "at": [-2.6, 0.75, 0], "rotDeg": [0, 12, 0], "material": "wood", "clickable": true},
-    {"id": "middle", "url": "./tests/unit/scene/fixtures/box.glb", "at": [0, 0.75, 0], "rotDeg": [0, -9, 0], "material": "clay", "clickable": true}
+    {"id": "right", "url": "./tests/unit/scene/fixtures/box.glb", "at": [2.6, 0.75, 0], "rotDeg": [0, -16, 0], "material": "salt", "clickable": true, "nameId": "pump.object.plate"},
+    {"id": "left", "url": "./tests/unit/scene/fixtures/box.glb", "at": [-2.6, 0.75, 0], "rotDeg": [0, 12, 0], "material": "wood", "clickable": true, "nameId": "pump.keeper.name"},
+    {"id": "middle", "url": "./tests/unit/scene/fixtures/box.glb", "at": [0, 0.75, 0], "rotDeg": [0, -9, 0], "material": "clay", "clickable": true, "nameId": "pump.object.beamEnd"}
   ],
   "camera": {"target": [0, 0.75, 0], "distance": 11, "pitchDeg": 24, "yawDeg": 0, "orbitLimitDeg": 60, "zoom": [6, 16]},
   "light": "calm"

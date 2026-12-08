@@ -1,7 +1,7 @@
 import { Vector3, type Material } from 'three/webgpu';
-import type { Diorama, GameContext, GameSystem, MaterialKind } from '../core/system';
+import type { Diorama, GameContext, GameSystem } from '../core/system';
 import { rigFor } from './camera-rig';
-import type { loadModels } from './load-models';
+import type { cachedPieceLoader, loadModels } from './load-models';
 import { loadManifest } from './manifest';
 
 // Vite emits source-tree manifests as assets in a production build.
@@ -26,8 +26,8 @@ function install(ctx: GameContext) {
   }
 
   let active: { manifest: Diorama; models: Awaited<ReturnType<typeof loadModels>> } | null = null;
-  const outerMaterials = new Map<MaterialKind, Material>();
-  const innerMaterials = new Map<MaterialKind, Material>();
+  const materials = new Map<string, Material>();
+  let loadPieces: ReturnType<typeof cachedPieceLoader> | undefined;
   let generation = 0;
   const rig = rigFor(ctx.camera);
   const lastFocus = new Vector3();
@@ -44,19 +44,19 @@ function install(ctx: GameContext) {
       const manifest = await loadManifest(id, url);
       const picking = ctx.services.get('picking');
       const look = ctx.services.get('look');
-      const { loadModels } = await import('./load-models');
+      const { loadModels, cachedPieceLoader } = await import('./load-models');
       const superseded = () => new DOMException(`Diorama load superseded: ${id}`, 'AbortError');
       if (generation !== request) throw superseded();
       const models = await loadModels(manifest, (kind, opts) => {
         if (generation !== request) throw superseded();
-        const materials = opts?.inner ? innerMaterials : outerMaterials;
-        let material = materials.get(kind);
+        const key = opts?.inner ? `${kind}.inner.${opts.color ?? ''}` : kind;
+        let material = materials.get(key);
         if (!material) {
           material = look.material(kind, opts);
-          materials.set(kind, material);
+          materials.set(key, material);
         }
         return material;
-      });
+      }, loadPieces ??= cachedPieceLoader());
       if (generation !== request) {
         models.dispose();
         throw superseded();
@@ -66,7 +66,7 @@ function install(ctx: GameContext) {
       active = { manifest, models };
       ctx.scene.add(models.root);
       rig.configure(manifest.camera, [...models.objects.values()]);
-      picking.setClickable(manifest.models.filter(model => model.clickable).map(model => model.id));
+      picking.setClickable();
       previous?.models.dispose();
       look.setLight(manifest.light);
       look.setFocus(manifest.camera.target);
@@ -93,7 +93,7 @@ function install(ctx: GameContext) {
         active.models.dispose();
         active = null;
       }
-      for (const material of [...outerMaterials.values(), ...innerMaterials.values()]) material.dispose();
+      for (const material of materials.values()) material.dispose();
     },
   };
 }

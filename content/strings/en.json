@@ -1,6 +1,11 @@
 {
   "pump.title": "The pump house",
   "pump.intro": "The pump sends brine to every family's drying pans. You know its beat well enough to work by it. This morning the wheel misses a beat, then another. Across the flats a curtain of salt is coming. Watch the joint above the wheel.",
+  "pump.object.beamEnd": "Broken beam end",
+  "pump.object.beamSection": "Beam section",
+  "pump.object.plate": "Iron plate",
+  "pump.object.plateFragment": "Plate fragment",
+  "pump.object.bolt": "Bolt fragment",
   "pump.clue.drift.title": "The wandering beam end",
   "pump.clue.drift.text": "From the boardwalk the dust streamed east, toward the cistern. This end of the beam used to sit on the west post. It has landed a long stride east of its foot. A fall against those dust trails would take a shove. This timber travelled with them.",
   "pump.clue.splinters.title": "Two torn faces",

@@ -10,34 +10,36 @@ Run `npx playwright test -c tests/e2e/case1/playwright.config.ts --reporter=list
 
 Once the storm has loaded, Playwright pauses browser timers. The game hook draws the storm, the settled wreck and the result on demand. A local diagnostic counted WebGL `drawElements` calls from the first interview through the third board link. The count fell from 90,009 to zero on the fresh pointer run.
 
-```text
-solveCase(pump-house) = []; unique cause = rusted-bolt
-  ✓  1 tests/e2e/case1/pump-house.spec.ts:18:1 › five recorded clues give one fair answer (110ms)
-  ✓  2 tests/e2e/case1/pump-house.spec.ts:158:3 › a new player solves the pump house from Start (7.7s)
-  ✓  3 tests/e2e/case1/pump-house.spec.ts:158:3 › a wrong submission gives feedback, then the player solves the case (7.0s)
-  ✓  4 tests/e2e/case1/pump-house.spec.ts:167:1 › a returning player with all five clues can hear both witnesses, retry and solve (7.0s)
+The pointer playthrough projects each shard’s world position through the camera that rendered the frame. It checks the hover name before clicking. Where the bolt and plate overlap, it tries nearby points around the projection. A second run resizes the viewport to 1024 × 768 before collecting the same five clues. On the original game the fixed first click at that size selected the middle beam instead of the end.
 
-  4 passed (23.2s)
-```
-
-The screenshots are from a fresh pointer playthrough during `npm run check`.
+The original case-content screenshots cover three stages of the investigation.
 
 - [Storm at frame 850](storm.webp)
 - [Investigation at frame 1,800](investigate.webp)
 - [Solved result](result.webp)
 
-## Recorded clue models
+## Clue picking
 
-The picker registers top-level manifest models. Each clue has a model with its recorded piece ID. Its glTF descriptor reads the positions, normals and triangle indices for that fragment from the shipped pump-house fracture GLB. The manifest assigns wood to the beam pieces and metal to the fastener and plate. The models start outside the camera’s range. At the break tick, replay attaches each model and moves it through the recorded poses. A click on the settled mesh therefore identifies the same fragment the player saw fall.
+The sweep covers the 1280 × 720 viewport at frame 1,800 from the default investigation camera. Starting at (0, 0), it dispatches a pointer move every 4 CSS pixels on both axes wherever the canvas receives input. Each hover counts for 16 px². The baseline ran on the unmodified game at `cb25612` using the same browser test and collapse recording.
 
-After a fracture rebake, run `node content/dioramas/build-pump-clues.mjs` to print the five model entries for the manifest. The case test compares them with the current entries. [Generator](../../../../content/dioramas/build-pump-clues.mjs) · [Diorama](../../../../content/dioramas/pump-house.json)
+| Clickable | Before (px²) | After (px²) | Live-region text after the fix |
+| --- | ---: | ---: | --- |
+| `mainBeam-01` | 48 | 4,096 | Broken beam end |
+| `mainBeam-02` | 2,448 | 5,200 | Beam section |
+| `boltPlate-01` | 480 | 2,912 | Iron plate |
+| `boltPlate-02` | 480 | 2,048 | Plate fragment |
+| `keeperBolt-03` | 0 | 1,184 | Bolt fragment |
+| `pump-keeper` | 3,824 | 4,592 | Ivo |
+| `neighbour` | 4,576 | 5,776 | Nell |
+
+Before the first break, Tab announces only Ivo and Nell. At frame 820 it also reaches the plate and bolt fragments. The beam becomes available at frame 843. The pieces GLB produces one network request, including across diorama reloads on the same page.
+
+At frame 843 the three shards form the horizontal beam just below the front gable. The left end and middle section are clickable. The material test compares their exterior material with the intact beam at frame 842, checks the darker fracture faces and compares both clue shards with the third shard.
+
+![The horizontal front beam at its break tick, frame 843](beam-break-843.webp)
 
 The case title and introduction resolve in the English catalog. The current intro screen displays a loading heading while the diorama opens. [Case intro](../../../../src/ui/overlay.tsx)
 
 ## Project checks
 
-On macOS with Chromium and SwiftShader, `CI=1 npm run check` passed typechecking, 133 unit tests, and the audio, case 1, look, physics, scene and storm suites. The optional Blender rebake was skipped.
-
-One UI test failed and 11 passed. The keyboard fixture intercepts `pump-house.json` exactly. Vite emits `pump-house.json?no-inline`, so Enter selects the authored neighbour and the test times out waiting for its fixture witness, Mara. The route matcher belongs to the UI suite, outside the case 1 paths. [UI fixture](../../../../tests/e2e/ui/panels.spec.ts)
-
-`npm run test:smoke` passed its release check and all four browser tests. `node --test assets/dioramas.test.mjs tools/assets/*.test.mjs` passed all 11 asset checks. The project defines no lint script.
+On macOS with Chromium and SwiftShader, `CI=1 npm run check` passed typechecking, 151 unit tests and all 60 stream and smoke browser tests. These include eight case 1 tests and 19 scene tests. The optional Blender rebake was skipped. The separate asset command, `node --test assets/dioramas.test.mjs tools/assets/*.test.mjs`, passed all 11 checks. The project defines no lint script.
