@@ -14,7 +14,10 @@ const landmarks = {
   title: page => page.getByRole('heading', { name: 'After the Salt Storm' }),
   hub: page => page.getByRole('heading', { name: 'The salt works' }),
   caseIntro: page => page.getByRole('heading', { name: 'Opening the case…' }),
-  storm: page => page.getByRole('button', { name: 'Pause', exact: true }),
+  // The storm toolbar holds only Pause; investigation adds the scene and evidence tools.
+  storm: page => page.getByRole('navigation', { name: 'Investigation' })
+    .filter({ has: page.getByRole('button', { name: 'Pause', exact: true }) })
+    .filter({ hasNot: page.getByRole('button', { name: 'Explore scene', exact: true }) }),
 };
 
 for (const enabled of [false, true]) {

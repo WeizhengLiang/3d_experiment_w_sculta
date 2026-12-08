@@ -3,6 +3,7 @@ import { writeFile } from 'node:fs/promises';
 import { parseArgs } from 'node:util';
 import { chromium } from '@playwright/test';
 import caseOne from '../../content/cases/case1.json' with { type: 'json' };
+import strings from '../../content/strings/en.json' with { type: 'json' };
 import { launchOptions } from '../../tests/e2e/smoke/chromium.ts';
 import { startPreview } from './preview.mjs';
 
@@ -19,10 +20,12 @@ async function playCase(page, first) {
   if (first) await button('Start').click();
   await page.getByRole('button', { name: /^The pump house/ }).click();
   // Release builds have no state label (#64): the storm toolbar holds only Pause.
-  await button('Pause').waitFor({ timeout: 90_000 });
+  await page.getByRole('navigation', { name: 'Investigation' })
+    .filter({ has: button('Pause') }).filter({ hasNot: button('Explore scene') }).waitFor({ timeout: 90_000 });
   await button('Explore scene').waitFor({ timeout: 180_000 });
   await button('Pause').click();
   await button('Resume').click();
+  if (first) await examineClues(page);
   for (const { id } of caseOne.characters) {
     await page.locator(`button[data-action="talk-${id}"]`).click();
     const lines = caseOne.statements.filter(line => line.characterId === id);
@@ -39,6 +42,31 @@ async function playCase(page, first) {
   await button('Submit deduction').click();
   await button('Return to salt works').click();
   await page.getByRole('button', { name: /^The pump house/ }).waitFor();
+}
+
+// Release builds have no test hook, so read the scene's live region. Tab through
+// the canvas both ways and press Enter on every object except the villagers; the
+// recorded collapse decides where each piece lands (#71), so no pixel positions.
+const villagers = new Set(caseOne.characters.flatMap(c => [strings[c.nameId], c.id.replace(/[-_]+/g, ' ')]));
+const foundClues = page => page.evaluate(() =>
+  JSON.parse(localStorage.getItem('salt.save') ?? '{}').cluesFound?.['pump-house'] ?? []);
+async function examineClues(page) {
+  const canvas = page.locator('#scene');
+  const live = page.locator('#scene + [aria-live]');
+  for (const key of ['Tab', 'Shift+Tab']) {
+    await page.getByRole('button', { name: 'Explore scene', exact: true }).click();
+    const seen = new Set();
+    while (await canvas.evaluate(el => el === document.activeElement)) {
+      const name = (await live.textContent())?.trim();
+      if (!name || seen.has(name)) break;
+      seen.add(name);
+      if (!villagers.has(name)) await page.keyboard.press('Enter');
+      if ((await foundClues(page)).length === caseOne.clues.length) return;
+      await page.keyboard.press(key);
+    }
+  }
+  const found = await foundClues(page);
+  assert.deepEqual(found.toSorted(), caseOne.clues.map(clue => clue.id).toSorted(), 'Clues found by keyboard');
 }
 
 const report = {
@@ -113,11 +141,6 @@ try {
 
   // Load the case assets and solve the case once. Compare subsequent retained
   // memory at the same checkpoint in the same page, with its real animation clock.
-  // The soak measures long sessions, not clue hunting: start with case 1's clues in the save,
-  // so the run does not depend on where the recorded collapse leaves each piece (#71).
-  await page.evaluate(clues => localStorage.setItem('salt.save', JSON.stringify({
-    version: 1, currentState: 'title', casesSolved: [], cluesFound: { 'pump-house': clues }, statementsHeard: {},
-  })), caseOne.clues.map(clue => clue.id));
   await playCase(page, true);
   report.warmup = await sample();
   const started = performance.now();
