@@ -9,6 +9,14 @@ import { startPreview } from '../../tools/soak/preview.mjs';
 
 const browserTimeout = 20_000;
 
+// Release builds have no state label (#64). Wait for what the player sees.
+const landmarks = {
+  title: page => page.getByRole('heading', { name: 'After the Salt Storm' }),
+  hub: page => page.getByRole('heading', { name: 'The salt works' }),
+  caseIntro: page => page.getByRole('heading', { name: 'Opening the case…' }),
+  storm: page => page.getByRole('button', { name: 'Pause', exact: true }),
+};
+
 for (const enabled of [false, true]) {
   test(`crash survives reload and restores saved progress (DSN ${enabled ? 'set' : 'unset'})`, async t => {
     const envelopes = [];
@@ -33,7 +41,7 @@ for (const enabled of [false, true]) {
       if (message.type() === 'error' && message.text().startsWith('[game-error] ')) reports.push(message.text());
     });
     await page.goto(preview.url + '?tier=webgl2');
-    const state = name => page.locator('#state').filter({ hasText: new RegExp('^' + name + '$') }).waitFor();
+    const state = name => landmarks[name](page).waitFor();
     await state('title');
     const build = (await page.locator('#build').innerText()).slice('build '.length);
     const saved = { version: 1, currentState: 'hub', casesSolved: ['pump-house'], cluesFound: {}, statementsHeard: {} };
@@ -112,11 +120,12 @@ test('a delayed case load is quiet and a subsequent gameplay frame gap is report
   });
   await page.goto(preview.url + '?tier=webgl2');
   await page.getByRole('button', { name: 'Start', exact: true }).click();
-  const state = page.locator('#state');
-  await state.filter({ hasText: /^caseIntro$/ }).waitFor();
+  // Start opens the salt works (#65); its pump-house marker opens case 1.
+  await page.getByRole('button', { name: /^The pump house/ }).click();
+  await landmarks.caseIntro(page).waitFor();
   await page.clock.fastForward(12_000);
   track.resolve();
-  await state.filter({ hasText: /^storm$/ }).waitFor();
+  await landmarks.storm(page).waitFor();
   assert.deepEqual(hangs, []);
   await page.clock.fastForward(12_000);
   await t.waitFor(() => assert.equal(hangs.length, 1), { timeout: browserTimeout });

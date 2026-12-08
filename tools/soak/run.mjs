@@ -15,17 +15,14 @@ assert.ok(Number.isFinite(minutes) && minutes > 0, '--minutes must be a positive
 
 async function playCase(page, first) {
   const button = name => page.getByRole('button', { name, exact: true });
-  await button(first ? 'Start' : 'Open case one').click();
-  await page.locator('#state').filter({ hasText: /^storm$/ }).waitFor({ timeout: 90_000 });
+  // Start opens the salt works (#65); the pump-house marker opens case 1 when open or solved.
+  if (first) await button('Start').click();
+  await page.getByRole('button', { name: /^The pump house/ }).click();
+  // Release builds have no state label (#64): the storm toolbar holds only Pause.
+  await button('Pause').waitFor({ timeout: 90_000 });
   await button('Explore scene').waitFor({ timeout: 180_000 });
   await button('Pause').click();
   await button('Resume').click();
-  if (first) {
-    // Front-apron evidence in the default 1280 x 720 camera view.
-    for (const [x, y] of [[613, 528], [641, 522], [763, 552], [788, 507], [841, 579]]) {
-      await page.locator('#scene').click({ position: { x, y } });
-    }
-  }
   for (const { id } of caseOne.characters) {
     await page.locator(`button[data-action="talk-${id}"]`).click();
     const lines = caseOne.statements.filter(line => line.characterId === id);
@@ -41,7 +38,7 @@ async function playCase(page, first) {
   await page.locator(`input[value="${caseOne.answer.causeId}"]`).check();
   await button('Submit deduction').click();
   await button('Return to salt works').click();
-  await button('Open case one').waitFor();
+  await page.getByRole('button', { name: /^The pump house/ }).waitFor();
 }
 
 const report = {
@@ -91,7 +88,7 @@ try {
     window.addEventListener('webglcontextlost', () => console.error('WebGL context lost'), true);
   });
   await page.goto(server.url + '?tier=webgl2');
-  await page.locator('#state').filter({ hasText: /^title$/ }).waitFor();
+  await page.getByRole('heading', { name: 'After the Salt Storm' }).waitFor();
   page.on('framenavigated', frame => { if (frame === page.mainFrame()) fail('navigation', 'Unexpected game reload'); });
   const backend = await page.locator('#scene').evaluate(canvas => {
     const gl = canvas.getContext('webgl2');
@@ -116,6 +113,11 @@ try {
 
   // Load the case assets and solve the case once. Compare subsequent retained
   // memory at the same checkpoint in the same page, with its real animation clock.
+  // The soak measures long sessions, not clue hunting: start with case 1's clues in the save,
+  // so the run does not depend on where the recorded collapse leaves each piece (#71).
+  await page.evaluate(clues => localStorage.setItem('salt.save', JSON.stringify({
+    version: 1, currentState: 'title', casesSolved: [], cluesFound: { 'pump-house': clues }, statementsHeard: {},
+  })), caseOne.clues.map(clue => clue.id));
   await playCase(page, true);
   report.warmup = await sample();
   const started = performance.now();
