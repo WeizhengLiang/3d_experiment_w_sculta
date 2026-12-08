@@ -2,7 +2,7 @@
 
 The final 60 Hz sample uses the authored shard meshes. The ground plane is at Y = 0. [Assembled and settled pump house](pump-house.webp) · [Individual members](members.webp)
 
-**1 of 8 clue pieces rest inside their required footprints.** [Measured endpoints and limits](#clue-footprints)
+**8 of 8 clue pieces rest inside their required footprints.** [Measured endpoints and limits](#clue-footprints)
 
 ## Volume
 
@@ -54,8 +54,8 @@ Mesh volume is the signed tetrahedron sum over the triangles in the shipped GLB.
 | Frame | Body pairs including ground and fixed solids | Deepest pair | Depth (mm) |
 | ---: | ---: | --- | ---: |
 | 820 | 1235 | wallBack-03 / wallBack-04 | 0.182 |
-| 835 | 1235 | keeperBolt-02 / keeperBolt-03 | 0.790 |
-| 836 | 1235 | keeperBolt-02 / keeperBolt-03 | 0.811 |
+| 835 | 1235 | keeperBolt-02 / keeperBolt-03 | 1.060 |
+| 836 | 1235 | keeperBolt-02 / keeperBolt-03 | 1.010 |
 
 ## Rest penetration
 
@@ -63,44 +63,44 @@ Ground depth uses every rendered vertex. Piece and fixed-solid depths use the se
 
 | Piece | Ground (mm) | Other piece (mm) | Neighbour | Fixed solid (mm) | Solid |
 | --- | ---: | ---: | --- | ---: | --- |
-| boltPlate-01 | 0.032 | 0.017 | postEast-01 | 0.000 | — |
-| boltPlate-02 | 0.000 | 0.071 | mainBeam-02 | 0.000 | — |
-| keeperBolt-01 | 0.086 | 0.000 | — | 0.000 | — |
-| keeperBolt-02 | 0.000 | 0.000 | boltPlate-02 | 0.000 | — |
-| keeperBolt-03 | 0.396 | 0.284 | postEast-01 | 0.000 | — |
-| lowerPin-01 | 0.015 | 0.000 | — | 0.000 | — |
-| lowerPin-02 | 0.025 | 0.000 | — | 0.000 | — |
-| mainBeam-01 | 0.000 | 0.861 | postWest-02 | 0.000 | — |
-| mainBeam-02 | 0.000 | 0.273 | kingPost-01 | 0.000 | — |
-| mainBeam-03 | 0.000 | 0.400 | braceEast-01 | 0.000 | — |
-| postEast-01 | 0.065 | 0.284 | keeperBolt-03 | 0.000 | — |
-| postEast-02 | 0.000 | 0.273 | wallEast-01 | 0.000 | — |
-| postWest-01 | 0.079 | 0.000 | — | 0.000 | — |
-| postWest-02 | 0.000 | 0.861 | mainBeam-01 | 0.238 | pedestal |
-| braceEast-01 | 0.000 | 0.400 | mainBeam-03 | 0.000 | — |
-| braceEast-02 | 0.000 | 0.000 | — | 0.000 | — |
-| braceWest-01 | 0.000 | 0.161 | mainBeam-01 | 0.000 | — |
-| braceWest-02 | 0.048 | 0.000 | — | 0.092 | plinth |
-| kingPost-01 | 0.000 | 0.273 | mainBeam-02 | 0.000 | — |
-| kingPost-02 | 0.000 | 0.000 | — | 0.000 | — |
-| wallWest-01 | 0.000 | 0.000 | — | 0.117 | plinth |
-| wallWest-02 | 0.000 | 0.000 | — | 0.017 | plinth |
-| wallWest-03 | 0.000 | 0.181 | wallEast-02 | 0.054 | plinth |
-| wallWest-04 | 0.000 | 0.000 | — | 0.015 | plinth |
-| wallEast-01 | 0.000 | 1.110 | windowSill-01 | 0.000 | — |
-| wallEast-02 | 0.000 | 0.983 | windowSill-02 | 0.000 | — |
-| wallEast-03 | 0.000 | 0.395 | mainBeam-03 | 0.000 | — |
-| wallEast-04 | 0.020 | 0.000 | — | 0.000 | — |
-| windowStile-01 | 0.269 | 0.000 | — | 0.000 | — |
-| windowStile-02 | 0.059 | 0.000 | — | 0.000 | — |
-| windowSill-01 | 0.000 | 1.110 | wallEast-01 | 0.000 | — |
-| windowSill-02 | 0.000 | 0.983 | wallEast-02 | 0.000 | — |
-| wallBack-01 | 0.052 | 0.000 | — | 0.000 | — |
-| wallBack-02 | 0.000 | 0.218 | wallBack-03 | 0.000 | — |
-| wallBack-03 | 0.000 | 0.218 | wallBack-02 | 0.000 | — |
-| wallBack-04 | 0.000 | 0.207 | roof-01 | 0.000 | — |
-| roof-01 | 0.000 | 0.207 | wallBack-04 | 0.000 | — |
-| roof-02 | 0.000 | 0.153 | roof-01 | 0.000 | — |
+| boltPlate-01 | 0.012 | 0.000 | — | 0.000 | — |
+| boltPlate-02 | 0.022 | 0.003 | mainBeam-03 | 0.000 | — |
+| keeperBolt-01 | 0.035 | 0.000 | — | 0.000 | — |
+| keeperBolt-02 | 0.026 | 0.000 | — | 0.000 | — |
+| keeperBolt-03 | 0.077 | 0.000 | — | 0.000 | — |
+| lowerPin-01 | 0.014 | 0.000 | — | 0.000 | — |
+| lowerPin-02 | 0.014 | 0.000 | — | 0.000 | — |
+| mainBeam-01 | 0.074 | 0.078 | braceWest-01 | 0.011 | plinth |
+| mainBeam-02 | 0.000 | 0.110 | roof-01 | 0.000 | — |
+| mainBeam-03 | 0.004 | 0.097 | braceEast-01 | 0.000 | — |
+| postEast-01 | 0.189 | 0.000 | — | 0.000 | — |
+| postEast-02 | 0.143 | 0.000 | — | 0.000 | — |
+| postWest-01 | 0.000 | 0.000 | — | 0.000 | — |
+| postWest-02 | 0.088 | 0.000 | — | 0.000 | — |
+| braceEast-01 | 0.000 | 0.097 | mainBeam-03 | 0.000 | — |
+| braceEast-02 | 0.129 | 0.000 | — | 0.000 | — |
+| braceWest-01 | 0.000 | 0.078 | mainBeam-01 | 0.000 | — |
+| braceWest-02 | 0.072 | 0.000 | — | 0.000 | — |
+| kingPost-01 | 0.000 | 0.000 | — | 0.200 | pedestal |
+| kingPost-02 | 0.000 | 0.000 | — | 0.230 | plinth |
+| wallWest-01 | 0.000 | 0.000 | — | 0.000 | — |
+| wallWest-02 | 0.000 | 0.000 | — | 0.034 | plinth |
+| wallWest-03 | 0.000 | 0.000 | — | 0.000 | — |
+| wallWest-04 | 0.000 | 0.000 | — | 0.000 | — |
+| wallEast-01 | 0.142 | 0.353 | windowSill-01 | 0.000 | — |
+| wallEast-02 | 0.051 | 0.943 | windowSill-02 | 0.000 | — |
+| wallEast-03 | 0.090 | 0.062 | wallEast-01 | 0.000 | — |
+| wallEast-04 | 0.016 | 0.000 | — | 0.000 | — |
+| windowStile-01 | 0.043 | 0.000 | — | 0.000 | — |
+| windowStile-02 | 0.089 | 0.000 | — | 0.000 | — |
+| windowSill-01 | 0.129 | 0.353 | wallEast-01 | 0.000 | — |
+| windowSill-02 | 0.000 | 0.943 | wallEast-02 | 0.000 | — |
+| wallBack-01 | 0.068 | 0.000 | — | 0.000 | — |
+| wallBack-02 | 0.043 | 0.022 | roof-01 | 0.000 | — |
+| wallBack-03 | 0.000 | 0.000 | — | 0.173 | plinth |
+| wallBack-04 | 0.000 | 0.015 | wallEast-01 | 0.054 | plinth |
+| roof-01 | 0.018 | 0.110 | mainBeam-02 | 0.023 | casing |
+| roof-02 | 0.159 | 0.000 | — | 0.000 | — |
 
 ## Roof and wheel
 
@@ -112,44 +112,44 @@ Ground depth uses every rendered vertex. Piece and fixed-solid depths use the se
 
 | Piece | Storm drift (m) | Still-air drift (m) | Release speed excess (m/s) |
 | --- | ---: | ---: | ---: |
-| boltPlate-01 | 0.5439 | 0.4652 | -0.0814 |
-| boltPlate-02 | 1.2071 | -0.3401 | -0.0807 |
-| keeperBolt-01 | 0.4940 | -0.6516 | -0.0752 |
-| keeperBolt-02 | 1.0689 | -1.5569 | -0.0754 |
-| keeperBolt-03 | 0.9185 | -0.4748 | -0.0773 |
-| lowerPin-01 | 0.8039 | -0.4497 | -0.0070 |
-| lowerPin-02 | 0.7722 | -0.3531 | -0.0065 |
-| mainBeam-01 | 2.5101 | 0.0033 | -0.0816 |
-| mainBeam-02 | 2.5733 | 0.0073 | -0.0814 |
-| mainBeam-03 | 2.4070 | 0.0117 | -0.0816 |
-| postEast-01 | 1.1669 | 0.0049 | -0.0666 |
-| postEast-02 | 2.3001 | 0.0110 | -0.0401 |
-| postWest-01 | 1.6802 | -0.0011 | -0.0438 |
-| postWest-02 | 2.1510 | 0.0010 | -0.0338 |
-| braceEast-01 | 2.5284 | 0.0122 | -0.0191 |
-| braceEast-02 | 2.8805 | 0.0115 | -0.0279 |
-| braceWest-01 | 2.5920 | 0.0004 | -0.0247 |
-| braceWest-02 | 2.8535 | 0.0008 | -0.0227 |
-| kingPost-01 | 2.6843 | 0.0066 | -0.0248 |
-| kingPost-02 | 3.0971 | 0.0057 | -0.0303 |
-| wallWest-01 | -0.0363 | -0.0037 | -0.0577 |
-| wallWest-02 | 0.5340 | -0.0052 | -0.0343 |
-| wallWest-03 | 3.9918 | -0.0020 | -0.0423 |
-| wallWest-04 | 2.2716 | -0.0050 | -0.0506 |
-| wallEast-01 | 1.3780 | 0.0085 | -0.0621 |
-| wallEast-02 | 1.2603 | 0.0049 | -0.0468 |
-| wallEast-03 | 3.0054 | 0.0116 | -0.0370 |
-| wallEast-04 | 3.2911 | 0.0062 | -0.0227 |
-| windowStile-01 | 1.9690 | 0.0063 | -0.0442 |
-| windowStile-02 | 3.2653 | 0.0078 | -0.0369 |
-| windowSill-01 | 1.7746 | 0.0062 | -0.0519 |
-| windowSill-02 | 1.7283 | 0.0047 | -0.0471 |
-| wallBack-01 | 3.1588 | -0.0015 | -0.0461 |
-| wallBack-02 | 2.7331 | 0.0022 | -0.0145 |
-| wallBack-03 | 5.0363 | -0.0046 | -0.0252 |
-| wallBack-04 | 5.9808 | 0.0023 | -0.0160 |
-| roof-01 | 6.4531 | -0.0183 | -0.0064 |
-| roof-02 | 4.7104 | 0.0286 | 0.0018 |
+| boltPlate-01 | 0.2727 | 0.7918 | -0.0812 |
+| boltPlate-02 | 0.7760 | -1.9122 | -0.0799 |
+| keeperBolt-01 | 1.0193 | -1.5500 | -0.0644 |
+| keeperBolt-02 | 1.4692 | -1.4512 | -0.0583 |
+| keeperBolt-03 | 1.3949 | -1.5358 | -0.0687 |
+| lowerPin-01 | 0.4447 | 0.3527 | 0.0440 |
+| lowerPin-02 | 0.3793 | 0.7522 | 0.0517 |
+| mainBeam-01 | 1.0425 | 0.0038 | -0.0813 |
+| mainBeam-02 | 1.4333 | 0.0042 | -0.0798 |
+| mainBeam-03 | 1.8455 | 0.0059 | -0.0811 |
+| postEast-01 | 0.7039 | -0.0084 | -0.0689 |
+| postEast-02 | 3.5081 | 0.0008 | -0.0339 |
+| postWest-01 | 0.9564 | 0.0044 | 0.0160 |
+| postWest-02 | 1.8061 | 0.0034 | -0.0006 |
+| braceEast-01 | 1.7425 | 0.0047 | -0.0132 |
+| braceEast-02 | 1.2989 | 0.0022 | -0.0160 |
+| braceWest-01 | 0.9531 | 0.0045 | -0.0023 |
+| braceWest-02 | 3.7811 | 0.0054 | 0.0093 |
+| kingPost-01 | 1.3328 | 0.0044 | -0.0075 |
+| kingPost-02 | 1.4259 | 0.0043 | -0.0162 |
+| wallWest-01 | 0.6765 | -0.0024 | -0.0631 |
+| wallWest-02 | 0.9517 | -0.0067 | -0.0364 |
+| wallWest-03 | 1.9388 | -0.0019 | -0.0534 |
+| wallWest-04 | 1.8972 | -0.0085 | -0.0438 |
+| wallEast-01 | 1.5444 | 0.0028 | -0.0699 |
+| wallEast-02 | 1.5875 | 0.0056 | -0.0543 |
+| wallEast-03 | 2.8387 | 0.0060 | -0.0377 |
+| wallEast-04 | 3.0416 | 0.0066 | -0.0271 |
+| windowStile-01 | 2.3450 | 0.0040 | -0.0575 |
+| windowStile-02 | 1.6388 | 0.0059 | -0.0429 |
+| windowSill-01 | 1.9597 | 0.0032 | -0.0686 |
+| windowSill-02 | 1.9775 | 0.0044 | -0.0568 |
+| wallBack-01 | 0.8107 | -0.0002 | -0.0379 |
+| wallBack-02 | 1.6366 | 0.0043 | -0.0333 |
+| wallBack-03 | 1.6777 | -0.0026 | -0.0262 |
+| wallBack-04 | 1.5857 | 0.0040 | -0.0155 |
+| roof-01 | 3.1336 | 0.0032 | -0.0124 |
+| roof-02 | 4.7823 | 0.0097 | -0.0038 |
 
 ## Clue footprints
 
@@ -157,17 +157,17 @@ The test also requires each piece centre to rest at a height of at least 0 m and
 
 | Piece | Final X (m) | Required X (m) | Final Z (m) | Required Z (m) | Height (m) | In footprint |
 | --- | ---: | --- | ---: | --- | ---: | --- |
-| boltPlate-01 | 2.474 | 2.2 to 2.8 | 1.753 | 1.7 to 2.3 | 0.033 | Yes |
-| boltPlate-02 | 3.137 | 2.3 to 2.9 | 1.698 | 1 to 1.5 | 0.089 | No |
-| keeperBolt-01 | 2.397 | 2.6 to 3.3 | 2.876 | 1.9 to 2.5 | 0.026 | No |
-| keeperBolt-02 | 3.031 | 3 to 3.8 | 1.707 | 2 to 2.8 | 0.048 | No |
-| keeperBolt-03 | 2.839 | 3 to 3.8 | 1.813 | 2.1 to 2.8 | 0.050 | No |
-| mainBeam-01 | 1.037 | -0.6 to 0.4 | 1.286 | 1.7 to 2.4 | 1.245 | No |
-| mainBeam-02 | 2.631 | 0.9 to 1.6 | 1.476 | 1.3 to 1.9 | 0.408 | No |
-| mainBeam-03 | 3.927 | 2.8 to 3.6 | 0.176 | 1.7 to 2.4 | 0.562 | No |
+| boltPlate-01 | 2.203 | 2.2 to 2.8 | 2.271 | 1.7 to 2.3 | 0.033 | Yes |
+| boltPlate-02 | 2.706 | 2.3 to 2.9 | 1.393 | 1 to 1.5 | 0.074 | Yes |
+| keeperBolt-01 | 2.922 | 2.6 to 3.3 | 2.182 | 1.9 to 2.5 | 0.030 | Yes |
+| keeperBolt-02 | 3.431 | 3 to 3.8 | 2.213 | 2 to 2.8 | 0.040 | Yes |
+| keeperBolt-03 | 3.315 | 3 to 3.8 | 2.162 | 2.1 to 2.8 | 0.017 | Yes |
+| mainBeam-01 | -0.431 | -0.6 to 0.4 | 2.332 | 1.7 to 2.4 | 0.281 | Yes |
+| mainBeam-02 | 1.491 | 0.9 to 1.6 | 1.882 | 1.3 to 1.9 | 0.828 | Yes |
+| mainBeam-03 | 3.365 | 2.8 to 3.6 | 1.787 | 1.7 to 2.4 | 0.160 | Yes |
 
 ## Bake hashes
 
 - `864d054bc30d21b04eebb88ed934a2d5afc7d8516f2eb7b1433be5ecb277db2e` assets/bake/case1.json
 - `c33384ae3e6c85aef22501054ad176d1f1cd6c04a82b46c721c724d3c08b2cfb` public/assets/pieces/pump-house.glb
-- `efae780cbd88220bca4f04b173f4c76439bf1471ba10ca718d221d6430aef861` public/assets/tracks/case1.json
+- `7f9e8a364c1af2340818c44ebe1d8cd115689db7737ac9c5abe1ca5a5f64de12` public/assets/tracks/case1.json
