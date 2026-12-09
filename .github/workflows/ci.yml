@@ -10,7 +10,9 @@ permissions:
 
 jobs:
   ci:
-    runs-on: ubuntu-latest
+    # Kit standard: set the repository variable CI_RUNS_ON to ["self-hosted","linux","x64"]
+    # to use the owner's desktop runner. Delete it to go back to GitHub-hosted runners.
+    runs-on: ${{ fromJSON(vars.CI_RUNS_ON || '"ubuntu-latest"') }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -18,7 +20,8 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps --only-shell chromium
+      # A self-hosted runner has no sudo; the owner installs Chromium's system libraries once.
+      - run: npx playwright install ${{ runner.environment == 'github-hosted' && '--with-deps' || '' }} --only-shell chromium
       - run: node --test tools/budgets/*.test.mjs
       - run: node tools/budgets/check.mjs
       - run: npm run check
