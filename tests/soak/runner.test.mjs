@@ -25,13 +25,15 @@ async function soakWith(t, fault) {
   child.stderr.on('data', chunk => { log += chunk; });
   const exited = once(child, 'exit');
   // SIGTERM lets Playwright close its browser; SIGKILL follows if that does not end it.
+  let stopped = false;
   const stop = setTimeout(() => {
+    stopped = true;
     child.kill('SIGTERM');
     setTimeout(() => child.kill('SIGKILL'), 30_000).unref();
   }, runLimitMs);
-  const [code, signal] = await exited;
+  const [code] = await exited;
   clearTimeout(stop);
-  assert.equal(signal, null, `The soak runner did not finish within ${runLimitMs / 60_000} minutes:\n${log}`);
+  assert.ok(!stopped, `The soak runner did not finish within ${runLimitMs / 60_000} minutes:\n${log}`);
   return { code, log, report: JSON.parse(await readFile(output, 'utf8')) };
 }
 
