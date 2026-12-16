@@ -1,6 +1,6 @@
 import type { GameEvents } from '../core/events';
 import type { GameContext } from '../core/system';
-import { collapseTrackSchema, type CollapseTrack } from '../physics/track';
+import type { CollapseTrack } from '../physics/track';
 import type { Case } from './schema';
 
 // Move [start, end) from a silent, stationary part of the recording to its opening.
@@ -63,19 +63,10 @@ export class CaseFlow {
     const collapse = this.ctx.services.get('collapse');
     const hold = /#openingHold=(\d+)-(\d+)$/.exec(trackUrl);
     if (!hold) return collapse.prepare(trackUrl);
-
-    const response = await fetch(trackUrl.slice(0, hold.index));
-    if (!response.ok) throw new Error(`Loading ${trackUrl} failed: ${response.status}`);
-    const data: unknown = await response.json();
-    if (this.disposed) return;
-    const track = collapseTrackSchema.parse(data);
-    moveHoldToOpening(track, Number(hold[1]), Number(hold[2]));
-    const url = URL.createObjectURL(new Blob([JSON.stringify(track)], { type: 'application/json' }));
-    try {
-      await collapse.prepare(url);
-    } finally {
-      URL.revokeObjectURL(url);
-    }
+    // The service fetches, parses and validates the track once, then moves the hold on that copy.
+    return collapse.prepare(trackUrl.slice(0, hold.index), track => {
+      moveHoldToOpening(track, Number(hold[1]), Number(hold[2]));
+    });
   }
 
   private stateChanged({ from, to }: GameEvents['state:change']) {
