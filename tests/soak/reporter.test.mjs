@@ -2,12 +2,17 @@ import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { createServer } from 'node:http';
 import { text } from 'node:stream/consumers';
-import { test } from 'node:test';
+import { after, test } from 'node:test';
 import { chromium } from '@playwright/test';
 import { launchOptions } from '../e2e/smoke/chromium.ts';
 import { startPreview } from '../../tools/soak/preview.mjs';
 
 const browserTimeout = 20_000;
+
+// Tests that need no DSN can share one release build.
+let sharedPreview;
+const plainPreview = () => sharedPreview ??= startPreview();
+after(async () => (await sharedPreview?.catch(() => undefined))?.close());
 
 // Release builds have no state label (#64). Wait for what the player sees.
 const landmarks = {
@@ -348,4 +353,176 @@ test('a lost WebGL context is reported and its crash note outlives later state c
   await page.reload();
   await landmarks.title(page).waitFor();
   await page.getByRole('alert').filter({ hasText: /stopped unexpectedly/ }).waitFor();
+});
+
+// Animation frames run through a gate. The test can drop every frame after a count, as a
+// renderer that stops delivering callbacks does, or stall the next WebGL clear for 11 s,
+// as a long shader compile does inside a frame.
+function frameGate() {
+  const gate = { inFrame: false, stalledInFrame: undefined, stopAfter: Infinity, stallClear: false };
+  window.frameGate = gate;
+  const raf = window.requestAnimationFrame.bind(window);
+  let tick;
+  window.requestAnimationFrame = callback => raf(time => {
+    if (time !== tick) {
+      tick = time;
+      gate.stopAfter--;
+    }
+    if (gate.stopAfter < 0) return;
+    gate.inFrame = true;
+    try {
+      callback(time);
+    } finally {
+      gate.inFrame = false;
+    }
+  });
+  const clear = WebGL2RenderingContext.prototype.clear;
+  WebGL2RenderingContext.prototype.clear = function (...args) {
+    if (gate.stallClear) {
+      gate.stallClear = false;
+      gate.stalledInFrame = gate.inFrame;
+      const end = performance.now() + 11_000;
+      while (performance.now() < end) { /* Shaders compile. */ }
+    }
+    return clear.apply(this, args);
+  };
+}
+
+// Open the salt works and change the frame gate in the same task in which its scene load
+// ends, before the first frame after the load.
+async function atHubLoadEnd(t, change) {
+  const preview = await plainPreview();
+  const browser = await chromium.launch(launchOptions);
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  page.setDefaultTimeout(browserTimeout);
+  const reports = [];
+  page.on('console', msg => {
+    if (msg.type() === 'error' && msg.text().includes('[game-error]')) reports.push(msg.text());
+  });
+  await page.addInitScript(frameGate);
+  const model = Promise.withResolvers();
+  t.after(() => model.resolve());
+  await page.route('**/assets/models/family-house.glb', async route => {
+    await model.promise;
+    await route.continue();
+  });
+  await page.goto(preview.url + '?tier=webgl2');
+  await landmarks.title(page).waitFor();
+  await page.getByRole('button', { name: 'Start', exact: true }).click();
+  await page.getByText('Opening the salt works…').waitFor();
+  await page.evaluate(change => {
+    new MutationObserver((_, observer) => {
+      if (document.body.textContent.includes('Opening the salt works…')) return;
+      observer.disconnect();
+      Object.assign(window.frameGate, change, { hubLoaded: true });
+    }).observe(document.body, { subtree: true, childList: true, characterData: true });
+  }, change);
+  model.resolve();
+  // The gate can stop rAF in the page, so poll on a timer.
+  await page.waitForFunction(() => window.frameGate.hubLoaded, undefined, { polling: 100 });
+  assert.deepEqual(reports, []);
+  return { page, reports };
+}
+
+for (const [frames, when] of [[0, 'right after a scene load'], [2, 'after the two settling frames']]) {
+  test(`a renderer that stops delivering frames ${when} is reported once`, async t => {
+    const { page, reports } = await atHubLoadEnd(t, { stopAfter: frames });
+    await t.waitFor(() => assert.equal(reports.length, 1), { timeout: browserTimeout });
+    const [, gap] = reports[0].match(/ hub hang Error No game frame for (\d+) ms$/) ?? [];
+    assert.ok(Number(gap) > 10_000 && Number(gap) < 13_000, reports[0]);
+    assert.equal(await page.evaluate(() => window.frameGate.stopAfter < 0), true);
+    await page.waitForTimeout(2_000);
+    assert.equal(reports.length, 1);
+  });
+}
+
+test('a long first frame after a scene load compiles shaders and is not a hang', async t => {
+  const { page, reports } = await atHubLoadEnd(t, { stallClear: true });
+  await page.waitForFunction(() => window.frameGate.stalledInFrame !== undefined, undefined, { polling: 100 });
+  assert.equal(await page.evaluate(() => window.frameGate.stalledInFrame), true);
+  await page.waitForTimeout(3_000);
+  assert.deepEqual(reports, []);
+});
+
+test('a frame gap on the screen of a case that failed to open is reported', async t => {
+  const preview = await plainPreview();
+  const browser = await chromium.launch(launchOptions);
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  page.setDefaultTimeout(browserTimeout);
+  const reports = [];
+  page.on('console', msg => {
+    if (msg.type() === 'error' && msg.text().includes('[game-error]')) reports.push(msg.text());
+  });
+  await page.route('**/assets/tracks/case1.json', route => route.fulfill({ status: 503 }));
+  await page.goto(preview.url + '?tier=webgl2');
+  await page.getByRole('button', { name: 'Start', exact: true }).click();
+  await page.getByText('Opening the salt works…').waitFor({ state: 'hidden', timeout: 90_000 });
+  await page.getByRole('button', { name: /^The pump house/ }).click();
+  // The case stays on its intro screen, where the player chooses Try again or Return.
+  await page.getByRole('alert').filter({ hasText: 'The case could not be opened.' }).waitFor({ timeout: 90_000 });
+  await page.getByRole('button', { name: 'Try again', exact: true }).waitFor();
+  await page.locator('.salt-loading').waitFor({ state: 'hidden' });
+  // Let the screen draw ordinary frames so the watchdog is watching.
+  await page.waitForTimeout(1_000);
+  assert.deepEqual(reports, []);
+  await page.evaluate(() => {
+    const end = performance.now() + 11_000;
+    while (performance.now() < end) { /* A stalled choice screen. */ }
+  });
+  await t.waitFor(() => assert.equal(reports.length, 1), { timeout: browserTimeout });
+  assert.match(reports[0], / caseIntro hang Error No game frame for \d+ ms$/);
+  await page.waitForTimeout(2_000);
+  assert.equal(reports.length, 1);
+});
+
+test('one message from two call sites, or in two states, is reported as separate faults', async t => {
+  const envelopes = [];
+  const collector = createServer(async (req, res) => {
+    const body = await text(req);
+    envelopes.push(body.trim().split('\n').map(JSON.parse));
+    res.writeHead(200, { 'access-control-allow-origin': '*' }).end('{}');
+  });
+  collector.listen(0, '127.0.0.1');
+  await once(collector, 'listening');
+  t.after(() => collector[Symbol.asyncDispose]());
+  const preview = await startPreview(`http://test@127.0.0.1:${collector.address().port}/29`);
+  t.after(() => preview.close());
+  const browser = await chromium.launch(launchOptions);
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  page.setDefaultTimeout(browserTimeout);
+  const reports = [];
+  page.on('console', message => {
+    if (message.type() === 'error' && message.text().startsWith('[game-error] ')) reports.push(message.text());
+  });
+  await page.goto(preview.url + '?tier=webgl2');
+  await landmarks.title(page).waitFor();
+  const build = (await page.locator('#build').innerText()).slice('build '.length);
+  await page.route('**/same-message.js', route => route.fulfill({
+    contentType: 'text/javascript',
+    body: `window.firstSite = function firstSite() { throw new Error('same message'); };
+      window.secondSite = function secondSite() { throw new Error('same message'); };
+      setTimeout(firstSite);
+      setTimeout(secondSite);
+      setTimeout(firstSite);`,
+  }));
+  await page.addScriptTag({ url: './same-message.js' });
+  await t.waitFor(() => assert.equal(reports.length, 2), { timeout: browserTimeout });
+  await page.getByRole('button', { name: 'Start', exact: true }).click();
+  await landmarks.hub(page).waitFor();
+  await page.evaluate(() => {
+    setTimeout(window.firstSite);
+    setTimeout(window.firstSite);
+  });
+  await t.waitFor(() => assert.equal(envelopes.length, 3), { timeout: browserTimeout });
+  await page.waitForTimeout(2_000);
+  const fault = `error Error same message`;
+  assert.deepEqual(reports, [`[game-error] ${build} title ${fault}`, `[game-error] ${build} title ${fault}`,
+    `[game-error] ${build} hub ${fault}`]);
+  assert.equal(envelopes.length, 3);
+  const sent = envelopes.map(([, , event]) =>
+    [event.tags.state, event.exception.values[0].stacktrace.frames.at(-1).function]);
+  assert.deepEqual(sent.toSorted(), [['hub', 'firstSite'], ['title', 'firstSite'], ['title', 'secondSite']]);
 });

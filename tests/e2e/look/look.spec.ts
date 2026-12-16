@@ -137,3 +137,24 @@ test('time the look probe holds the main thread, or owns the stopped loop, is no
   await page.waitForTimeout(2_000);
   expect(errors).toEqual([]);
 });
+
+test('a scene system that fails to initialize does not abort boot or replace its own error', async ({ page }) => {
+  const reports: string[] = [];
+  page.on('console', message => {
+    if (message.type() === 'error' && message.text().startsWith('[game-error] ')) reports.push(message.text());
+  });
+  await page.route(url => url.pathname === '/src/scene/system.ts', route => route.fulfill({
+    contentType: 'text/javascript',
+    body: "export default { id: 'scene', order: 60, init() { throw new Error('Scene proof failure'); } };",
+  }));
+  await page.goto('/?tier=webgl2');
+  // Boot reaches the title, and the title load falls back to the still behind it.
+  await expect(page.locator('#state')).toHaveText('title', { timeout: 60_000 });
+  const alerts = page.locator('#hud [role="alert"]');
+  await expect(alerts.last()).toHaveText('The pump-house diorama could not be loaded.');
+  await expect(page.locator('.salt-loading')).toBeHidden();
+  // The first diagnostic is the scene system's own error, and no boot failure replaces it.
+  await expect(alerts.first()).toHaveText('System scene failed to initialize: Scene proof failure');
+  await expect(page.getByText('Unable to draw the diorama', { exact: false })).toHaveCount(0);
+  expect(reports[0]).toMatch(/ boot startup Error Scene proof failure$/);
+});

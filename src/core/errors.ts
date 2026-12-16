@@ -44,6 +44,19 @@ async function openReporter(dsn: string) {
   return { client, defaultStackParser };
 }
 
+// V8 frames start with "at"; Firefox and Safari frames end with "@url:line:column".
+const stackFrame = /^\s*at\s|@.*:\d+:\d+$/;
+
+/** The first stack frame names the call site, or is empty when the cause has no stack. */
+function firstFrame(cause: unknown): string {
+  try {
+    const stack = cause instanceof Error ? cause.stack : undefined;
+    return stack?.split('\n').find(line => stackFrame.test(line))?.trim() ?? '';
+  } catch {
+    return '';
+  }
+}
+
 export function installErrorReporter(build: string, getState: () => GameStateId, dsn?: string) {
   const remote = dsn?.trim() ? openReporter(dsn.trim()).catch(() => undefined) : undefined;
   const reported = new Set<string>();
@@ -54,10 +67,12 @@ export function installErrorReporter(build: string, getState: () => GameStateId,
     const name = cause instanceof Error ? cause.name : kind === 'unhandledrejection' ? 'UnhandledRejection' : 'Error';
     const message = cause instanceof Error ? cause.message :
       typeof cause === 'object' && cause !== null ? 'Non-Error object' : String(cause);
-    const key = JSON.stringify([kind, name, message]);
+    const state = getState();
+    // One fault keeps one key on every frame it repeats. The same message from another
+    // call site, or in another state, is another fault.
+    const key = JSON.stringify([kind, name, message, state, firstFrame(cause)]);
     if (reported.has(key) || reported.size >= maxDistinctReports) return;
     reported.add(key);
-    const state = getState();
     console.error('[game-error]', build, state, kind, name, message);
     if (!remote || remoteReports >= maxRemoteReports) return;
     remoteReports++;

@@ -10,7 +10,7 @@ import { EventBus } from './core/events';
 import { saveStore } from './core/save';
 import { settingsStore } from './core/settings';
 import { StateMachine, type GameStateId } from './core/state';
-import { ServiceRegistry, SystemRunner, type GameContext, type GameSystem } from './core/system';
+import { ServiceRegistry, SystemRunner, type GameContext, type GameSystem, type Services } from './core/system';
 import { requestedTier, resolveTier } from './core/tier';
 import { loadingScreen } from './ui/system';
 import titlePoster from './ui/loading/title-poster.avif';
@@ -84,17 +84,27 @@ async function boot() {
     drawHud();
   }
   const watchdog = new FrameWatchdog(gap => report('hang', new Error(`No game frame for ${Math.round(gap)} ms`)));
-  // Loading covers boot, the case intro, any visible loading screen, the current scene
-  // load and the first frames after it, when the new diorama's shaders compile. The
-  // watchdog stands down while loading and re-arms on the next ordinary frame.
-  // A state change alone does not stand it down: a stall in any other transition is a hang.
+  // Loading covers boot, a case that is still opening, any visible loading screen and the
+  // current scene load. The watchdog stands down while loading. A state change alone does
+  // not stand it down: a stall in any other transition is a hang.
   let sceneLoad = 0;
   let sceneLoading = false;
+  let casesOpening = 0;
+  // The first frames after a scene load compile the new diorama's shaders.
   let settleFrames = 0;
   // The look probe stops the animation loop and draws frames itself (test builds only).
   let loopStopped = false;
-  const loadingNow = () => currentState === 'boot' || currentState === 'caseIntro' ||
-    sceneLoading || settleFrames > 0 || !!loadingScreen?.visible();
+  // A case that failed to open stays on its intro screen, with Retry and Return. That
+  // screen is play, so only a case that is still opening counts as loading.
+  const loadingNow = () => currentState === 'boot' || (currentState === 'caseIntro' && casesOpening > 0) ||
+    sceneLoading || !!loadingScreen?.visible();
+  // Hidden time is never play time.
+  const playing = () => !document.hidden && !loopStopped && !loadingNow();
+  // Loading time is not play time either. When play resumes, the deadline starts again,
+  // so a frame that never comes is still a hang.
+  const restartDeadline = () => {
+    if (playing()) watchdog.reset(performance.now());
+  };
   bus.on('state:change', ({ to }) => {
     currentState = to;
     // The game moved on after any earlier error, so it did not crash.
@@ -174,22 +184,47 @@ async function boot() {
       return setLoop(callback);
     };
   }
-  const diorama = ctx.services.get('diorama');
-  const loadScene = diorama.load.bind(diorama);
-  diorama.load = async id => {
-    // Each load supersedes the one before it, which can stay pending long after play
-    // resumes. Only the newest load keeps the watchdog down.
-    const load = ++sceneLoad;
-    sceneLoading = true;
+  // A system that failed to initialize provides no service, and it has already reported
+  // its own error. Boot goes on without that service, so the title still opens.
+  function service<K extends keyof Services>(name: K): Services[K] | undefined {
     try {
-      return await loadScene(id);
-    } finally {
-      if (load === sceneLoad) {
-        sceneLoading = false;
-        settleFrames = 2;
-      }
+      return ctx.services.get(name);
+    } catch {
+      return undefined;
     }
-  };
+  }
+  const diorama = service('diorama');
+  if (diorama) {
+    const loadScene = diorama.load.bind(diorama);
+    diorama.load = async id => {
+      // Each load supersedes the one before it, which can stay pending long after play
+      // resumes. Only the newest load keeps the watchdog down.
+      const load = ++sceneLoad;
+      sceneLoading = true;
+      try {
+        return await loadScene(id);
+      } finally {
+        if (load === sceneLoad) {
+          sceneLoading = false;
+          settleFrames = 2;
+          restartDeadline();
+        }
+      }
+    };
+  }
+  const cases = service('caseRuntime');
+  if (cases) {
+    const startCase = cases.start.bind(cases);
+    cases.start = async id => {
+      casesOpening++;
+      try {
+        return await startCase(id);
+      } finally {
+        casesOpening--;
+        restartDeadline();
+      }
+    };
+  }
 
   let frameDrawn: (() => void) | undefined;
   let titleLoaded = false;
@@ -231,23 +266,30 @@ async function boot() {
   let previous: number | undefined;
   document.addEventListener('visibilitychange', () => {
     previous = undefined;
-    // Hidden time is not play time. A tab that becomes visible during play must draw
-    // its next frame within the deadline, counted from now.
-    const playing = !document.hidden && !loopStopped && !loadingNow();
-    watchdog.reset(playing ? performance.now() : undefined);
+    // A tab that becomes visible during play must draw its next frame within the
+    // deadline, counted from now.
+    watchdog.reset(playing() ? performance.now() : undefined);
   });
   window.setInterval(() => {
-    if (!document.hidden && !loadingNow()) watchdog.check(performance.now());
+    if (!watchdog.watching()) restartDeadline();
+    else if (playing()) watchdog.check(performance.now());
   }, 1000);
   await renderer.setAnimationLoop(now => {
     const time = performance.now();
-    if (document.hidden || loadingNow()) watchdog.reset();
+    if (!playing()) watchdog.reset();
     else if (!watchdog.watching()) watchdog.reset(time);
     else watchdog.frame(time);
     const alpha = clock.advance(previous === undefined ? 0 : Math.max(0, now - previous) / 1000);
     previous = now;
     renderFrame(alpha);
-    if (settleFrames > 0) settleFrames--;
+    // A settling frame can compile shaders for a long time. Its own length belongs to the
+    // load, so the deadline starts again when it ends. The gaps around it still count.
+    if (settleFrames > 0) {
+      settleFrames--;
+      restartDeadline();
+    } else if (!watchdog.watching()) {
+      restartDeadline();
+    }
   });
 }
 
