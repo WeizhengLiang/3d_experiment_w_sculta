@@ -138,7 +138,10 @@ const pageFault = (source, message) => { if (playing) fail(source, message); };
 let server, browser;
 try {
   server = await startPreview();
-  browser = await step('launch', () => chromium.launch(launchOptions));
+  // Playwright's own launch deadline ends the browser process it started. The runner's
+  // deadline comes later, so no launch is left running that could still succeed.
+  browser = await step('launch', () => chromium.launch({ ...launchOptions, timeout: operationMs }),
+    operationMs + 15_000);
   report.browser = browser.version();
   report.viewport = { width: 1280, height: 720 };
   report.deviceScaleFactor = 0.5;

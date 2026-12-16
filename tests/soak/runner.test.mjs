@@ -20,7 +20,7 @@ async function soakWith(t, fault) {
   const output = join(dir, 'report.json');
   const child = spawn(process.execPath,
     ['--import', faults, 'tools/soak/run.mjs', '--minutes', '0.01', '--output', output],
-    { cwd: root, env: { ...process.env, SOAK_FAULT: fault }, stdio: ['ignore', 'pipe', 'pipe'] });
+    { cwd: root, env: { ...process.env, SOAK_FAULT: fault, SOAK_FAULT_DIR: dir }, stdio: ['ignore', 'pipe', 'pipe'] });
   let log = '';
   child.stdout.on('data', chunk => { log += chunk; });
   child.stderr.on('data', chunk => { log += chunk; });
@@ -35,7 +35,7 @@ async function soakWith(t, fault) {
   const [code] = await exited;
   clearTimeout(stop);
   assert.ok(!stopped, `The soak runner did not finish within ${runLimitMs / 60_000} minutes:\n${log}`);
-  return { code, log, report: JSON.parse(await readFile(output, 'utf8')) };
+  return { code, log, dir, report: JSON.parse(await readFile(output, 'utf8')) };
 }
 
 test('the soak fails at the hub, and takes no sample, when the salt works never finishes loading', async t => {
@@ -64,4 +64,16 @@ test('a page that stops answering fails the soak at a named checkpoint instead o
   assert.equal(report.failedCheckpoint, 'forget case 1 clues');
   assert.deepEqual(report.errors.map(({ source, message }) => [source, message]),
     [['deadline', 'forget case 1 clues did not finish within 60 s']]);
+});
+
+test('a browser that starts after the launch deadline is ended, and the runner exits', async t => {
+  const { code, log, dir, report } = await soakWith(t, 'slow-launch');
+  assert.equal(code, 1, log);
+  assert.equal(report.passed, false);
+  assert.equal(report.failedCheckpoint, 'launch');
+  assert.deepEqual(report.errors.map(({ source }) => source), ['runner'], log);
+  assert.match(report.errors[0].message, /^launch: browserType\.launch: Timeout 60000ms exceeded\./);
+  // The runner exited, so Playwright no longer waits for the browser it started.
+  const pid = Number(await readFile(join(dir, 'browser.pid'), 'utf8'));
+  assert.throws(() => process.kill(pid, 0), { code: 'ESRCH' });
 });
