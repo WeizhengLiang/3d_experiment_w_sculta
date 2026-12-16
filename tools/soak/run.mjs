@@ -15,42 +15,80 @@ const { values } = parseArgs({ options: {
 const minutes = Number(values.minutes);
 assert.ok(Number.isFinite(minutes) && minutes > 0, '--minutes must be a positive number');
 
+// Every browser operation has a Node-side deadline. A page that stops answering
+// fails the run at a named checkpoint, and the runner still writes its report.
+const operationMs = 60_000;
+class DeadlineExpired extends Error {}
+function within(name, operation, ms) {
+  let timer;
+  const expired = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new DeadlineExpired(`${name} did not finish within ${ms / 1000} s`)), ms);
+  });
+  return Promise.race([operation(), expired]).finally(() => clearTimeout(timer));
+}
+let checkpoint = 'preview';
+function step(name, operation, ms = operationMs) {
+  checkpoint = name;
+  return within(name, operation, ms);
+}
+
+const button = (page, name) => page.getByRole('button', { name, exact: true });
+const pumpHouse = page => page.getByRole('button', { name: /^The pump house/ });
+
+// The hub shows its markers while loadHub() is pending and keeps them when the load
+// fails. Wait for its loading status to clear, then check that nothing failed.
+async function waitForHub(page) {
+  await step('salt works', () => pumpHouse(page).waitFor());
+  await step('salt works loaded', () => page.getByText(strings['hub.loading'], { exact: true })
+    .waitFor({ state: 'hidden', timeout: 90_000 }), 120_000);
+  const alerts = await step('salt works alerts', () => page.getByRole('alert').allTextContents());
+  if (alerts.length) throw new Error(`The salt works shows an alert: ${alerts.join(' | ')}`);
+}
+
 async function playCase(page, first) {
-  const button = name => page.getByRole('button', { name, exact: true });
   // Start opens the salt works (#65); the pump-house marker opens case 1 when open or solved.
-  if (first) await button('Start').click();
+  if (first) {
+    await step('start', () => button(page, 'Start').click());
+    await waitForHub(page);
+  }
   // Forget case 1's clues so every cycle finds them all again by keyboard.
-  await page.evaluate(caseId => {
+  await step('forget case 1 clues', () => page.evaluate(caseId => {
     const save = JSON.parse(localStorage.getItem('salt.save') ?? 'null');
     if (!save?.cluesFound?.[caseId]) return;
     delete save.cluesFound[caseId];
     localStorage.setItem('salt.save', JSON.stringify(save));
-  }, caseOne.id);
-  await page.getByRole('button', { name: /^The pump house/ }).click();
+  }, caseOne.id));
+  await step('open case 1', () => pumpHouse(page).click());
   // Release builds have no state label (#64): the storm toolbar holds only Pause.
-  await page.getByRole('navigation', { name: 'Investigation' })
-    .filter({ has: button('Pause') }).filter({ hasNot: button('Explore scene') }).waitFor({ timeout: 90_000 });
-  await button('Explore scene').waitFor({ timeout: 180_000 });
-  await button('Pause').click();
-  await button('Resume').click();
-  assert.deepEqual(await foundClues(page), [], 'Clues found before the keyboard sweep');
+  await step('storm', () => page.getByRole('navigation', { name: 'Investigation' })
+    .filter({ has: button(page, 'Pause') }).filter({ hasNot: button(page, 'Explore scene') })
+    .waitFor({ timeout: 90_000 }), 120_000);
+  await step('investigation', () => button(page, 'Explore scene').waitFor({ timeout: 180_000 }), 210_000);
+  await step('pause', () => button(page, 'Pause').click());
+  await step('resume', () => button(page, 'Resume').click());
+  assert.deepEqual(await step('clues before the sweep', () => foundClues(page)), [],
+    'Clues found before the keyboard sweep');
   const cluesFound = await examineClues(page);
   for (const { id } of caseOne.characters) {
-    await page.locator(`button[data-action="talk-${id}"]`).click();
+    await step(`talk to ${id}`, () => page.locator(`button[data-action="talk-${id}"]`).click());
     const lines = caseOne.statements.filter(line => line.characterId === id);
-    for (let i = 1; i < lines.length; i++) await button('Next statement').click();
-    await button('Back').click();
+    for (let i = 1; i < lines.length; i++) {
+      await step(`statement ${i + 1} of ${id}`, () => button(page, 'Next statement').click());
+    }
+    await step(`leave ${id}`, () => button(page, 'Back').click());
   }
-  await button('Notebook').click();
-  await button('Back').click();
-  await button('Deduction board').click();
+  await step('notebook', () => button(page, 'Notebook').click());
+  await step('close the notebook', () => button(page, 'Back').click());
+  await step('deduction board', () => button(page, 'Deduction board').click());
   for (const { statementId, clueId } of caseOne.answer.links) {
-    for (const id of [statementId, clueId]) await page.locator(`button[data-evidence="${id}"]`).click();
+    for (const id of [statementId, clueId]) {
+      await step(`link ${id}`, () => page.locator(`button[data-evidence="${id}"]`).click());
+    }
   }
-  await page.locator(`input[value="${caseOne.answer.causeId}"]`).check();
-  await button('Submit deduction').click();
-  await button('Return to salt works').click();
-  await page.getByRole('button', { name: /^The pump house/ }).waitFor();
+  await step('choose the cause', () => page.locator(`input[value="${caseOne.answer.causeId}"]`).check());
+  await step('submit deduction', () => button(page, 'Submit deduction').click());
+  await step('return to salt works', () => button(page, 'Return to salt works').click());
+  await step('salt works', () => pumpHouse(page).waitFor());
   return { cluesFound };
 }
 
@@ -64,18 +102,18 @@ async function examineClues(page) {
   const canvas = page.locator('#scene');
   const live = page.locator('#scene + [aria-live]');
   sweep: for (const key of ['Tab', 'Shift+Tab']) {
-    await page.getByRole('button', { name: 'Explore scene', exact: true }).click();
+    await step('explore scene', () => button(page, 'Explore scene').click());
     const seen = new Set();
-    while (await canvas.evaluate(el => el === document.activeElement)) {
-      const name = (await live.textContent())?.trim();
+    while (await step('scene focus', () => canvas.evaluate(el => el === document.activeElement))) {
+      const name = (await step('focused object', () => live.textContent()))?.trim();
       if (!name || seen.has(name)) break;
       seen.add(name);
-      if (!villagers.has(name)) await page.keyboard.press('Enter');
-      if ((await foundClues(page)).length === caseOne.clues.length) break sweep;
-      await page.keyboard.press(key);
+      if (!villagers.has(name)) await step(`examine ${name}`, () => page.keyboard.press('Enter'));
+      if ((await step('clues found', () => foundClues(page))).length === caseOne.clues.length) break sweep;
+      await step(`${key} from ${name}`, () => page.keyboard.press(key));
     }
   }
-  const found = await foundClues(page);
+  const found = await step('clues found', () => foundClues(page));
   assert.deepEqual(found.toSorted(), caseOne.clues.map(clue => clue.id).toSorted(), 'Clues found by keyboard');
   return found.length;
 }
@@ -85,7 +123,7 @@ const report = {
   startedAt: new Date().toISOString(), targetMinutes: minutes, passed: false,
   // The preview is built from the working tree, so a dirty tree is not the named commit.
   commit: git('rev-parse', 'HEAD'), dirty: git('status', '--porcelain') !== '',
-  memoryMetric: 'Chromium CDP Runtime.getHeapUsage usedSize + backingStorageSize, after GC at the hub',
+  memoryMetric: 'Chromium CDP Runtime.getHeapUsage usedSize + backingStorageSize, after GC at the loaded hub',
   memoryLimitBytes: 50_000_000,
   errors: [], samples: [],
 };
@@ -93,24 +131,27 @@ const fail = (source, message) => {
   report.errors.push({ time: new Date().toISOString(), source, message });
   console.error(source, message);
 };
+// Page events after the run ends come from the shutdown, not from play.
+let playing = true;
+const pageFault = (source, message) => { if (playing) fail(source, message); };
 
 let server, browser;
 try {
   server = await startPreview();
-  browser = await chromium.launch(launchOptions);
+  browser = await step('launch', () => chromium.launch(launchOptions));
   report.browser = browser.version();
   report.viewport = { width: 1280, height: 720 };
   report.deviceScaleFactor = 0.5;
-  const page = await browser.newPage({
+  const page = await step('new page', () => browser.newPage({
     viewport: report.viewport, deviceScaleFactor: report.deviceScaleFactor, reducedMotion: 'reduce',
-  });
+  }));
   page.setDefaultTimeout(20_000);
-  page.on('pageerror', error => fail('pageerror', error.message));
-  page.on('crash', () => fail('crash', 'Chromium renderer crashed'));
-  page.on('console', msg => { if (msg.type() === 'error') fail('console', msg.text()); });
-  page.on('requestfailed', req => fail('request', req.url() + ' ' + req.failure()?.errorText));
-  page.on('response', res => { if (res.status() >= 400) fail('http', res.status() + ' ' + res.url()); });
-  await page.addInitScript(() => {
+  page.on('pageerror', error => pageFault('pageerror', error.message));
+  page.on('crash', () => pageFault('crash', 'Chromium renderer crashed'));
+  page.on('console', msg => { if (msg.type() === 'error') pageFault('console', msg.text()); });
+  page.on('requestfailed', req => pageFault('request', req.url() + ' ' + req.failure()?.errorText));
+  page.on('response', res => { if (res.status() >= 400) pageFault('http', res.status() + ' ' + res.url()); });
+  await step('frame timer', () => page.addInitScript(() => {
     let previous;
     let frames = [];
     function tick(now) {
@@ -128,25 +169,27 @@ try {
       };
     };
     window.addEventListener('webglcontextlost', () => console.error('WebGL context lost'), true);
-  });
-  await page.goto(server.url + '?tier=webgl2');
-  await page.getByRole('heading', { name: 'After the Salt Storm' }).waitFor();
-  page.on('framenavigated', frame => { if (frame === page.mainFrame()) fail('navigation', 'Unexpected game reload'); });
-  const backend = await page.locator('#scene').evaluate(canvas => {
+  }));
+  await step('open the game', () => page.goto(server.url + '?tier=webgl2'));
+  await step('title', () => page.getByRole('heading', { name: 'After the Salt Storm' }).waitFor());
+  page.on('framenavigated', frame => { if (frame === page.mainFrame()) pageFault('navigation', 'Unexpected game reload'); });
+  const backend = await step('backend', () => page.locator('#scene').evaluate(canvas => {
     const gl = canvas.getContext('webgl2');
     if (!gl) return null;
     const ext = gl.getExtension('WEBGL_debug_renderer_info');
     return { version: gl.getParameter(gl.VERSION), renderer: ext && gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) };
-  });
+  }));
   assert.ok(backend, 'Expected a live WebGL 2 context');
   report.tier = 'webgl2';
   report.backend = backend;
-  report.buildId = (await page.locator('#build').innerText()).replace(/^build /, '');
-  const cdp = await page.context().newCDPSession(page);
+  report.buildId = (await step('build id', () => page.locator('#build').innerText())).replace(/^build /, '');
+  const cdp = await step('devtools session', () => page.context().newCDPSession(page));
   async function sample() {
-    await cdp.send('HeapProfiler.collectGarbage');
-    const { usedSize, backingStorageSize } = await cdp.send('Runtime.getHeapUsage');
-    const frameTime = await page.evaluate(() => window.takeSoakFrames());
+    // Sample only a hub that finished loading, the same checkpoint every cycle.
+    await waitForHub(page);
+    await step('collect garbage', () => cdp.send('HeapProfiler.collectGarbage'));
+    const { usedSize, backingStorageSize } = await step('heap usage', () => cdp.send('Runtime.getHeapUsage'));
+    const frameTime = await step('frame times', () => page.evaluate(() => window.takeSoakFrames()));
     assert.ok(frameTime.count > 0 && Number.isFinite(frameTime.maxMs), 'Missing frame samples');
     const memoryBytes = usedSize + backingStorageSize;
     assert.ok(Number.isFinite(memoryBytes), 'Missing heap measurement');
@@ -172,13 +215,23 @@ try {
   report.memoryGrowthBytes = memory.at(-1) - memory[0];
   report.peakMemoryGrowthBytes = Math.max(...memory) - memory[0];
 } catch (error) {
-  fail('runner', error.message);
-} finally {
-  await browser?.close().catch(error => fail('browser shutdown', error.message));
-  await server?.close().catch(error => fail('preview shutdown', error.message));
-  report.passed = report.errors.length === 0 && report.elapsedSeconds >= minutes * 60
-    && report.peakMemoryGrowthBytes < report.memoryLimitBytes;
-  await writeFile(values.output, JSON.stringify(report, null, 2) + '\n');
-  console.info(`${values.output}: ${report.passed ? 'PASS' : 'FAIL'}`);
+  report.failedCheckpoint = checkpoint;
+  if (error instanceof DeadlineExpired) fail('deadline', error.message);
+  else fail('runner', `${checkpoint}: ${error.message}`);
 }
+playing = false;
+// Closing the browser ends any operation that is still stalled.
+let stuck = false;
+for (const [name, close] of [['browser shutdown', () => browser?.close()], ['preview shutdown', () => server?.close()]]) {
+  await within(name, close, 30_000).catch(error => {
+    fail(name, error.message);
+    stuck ||= error instanceof DeadlineExpired;
+  });
+}
+report.passed = report.errors.length === 0 && report.elapsedSeconds >= minutes * 60
+  && report.peakMemoryGrowthBytes < report.memoryLimitBytes;
+await writeFile(values.output, JSON.stringify(report, null, 2) + '\n');
+console.info(`${values.output}: ${report.passed ? 'PASS' : 'FAIL'}`);
 if (!report.passed) process.exitCode = 1;
+// A browser or server that would not close must not keep the runner alive.
+if (stuck) process.exit();
