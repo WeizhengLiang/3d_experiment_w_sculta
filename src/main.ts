@@ -84,14 +84,17 @@ async function boot() {
     drawHud();
   }
   const watchdog = new FrameWatchdog(gap => report('hang', new Error(`No game frame for ${Math.round(gap)} ms`)));
-  // Loading covers boot, the case intro, any visible loading screen, every scene load
-  // and the first frames after one, when the new diorama's shaders compile. The
+  // Loading covers boot, the case intro, any visible loading screen, the current scene
+  // load and the first frames after it, when the new diorama's shaders compile. The
   // watchdog stands down while loading and re-arms on the next ordinary frame.
   // A state change alone does not stand it down: a stall in any other transition is a hang.
-  let sceneLoads = 0;
+  let sceneLoad = 0;
+  let sceneLoading = false;
   let settleFrames = 0;
+  // The look probe stops the animation loop and draws frames itself (test builds only).
+  let loopStopped = false;
   const loadingNow = () => currentState === 'boot' || currentState === 'caseIntro' ||
-    sceneLoads > 0 || settleFrames > 0 || !!loadingScreen?.visible();
+    sceneLoading || settleFrames > 0 || !!loadingScreen?.visible();
   bus.on('state:change', ({ to }) => {
     currentState = to;
     // The game moved on after any earlier error, so it did not crash.
@@ -160,29 +163,31 @@ async function boot() {
     showNotice(`System ${id} failed to initialize: ${error instanceof Error ? error.message : String(error)}`);
   });
   console.info(`Systems: ${ids.join(', ')}`);
-  const lookProbe = lookFixture ? window.lookProbe : undefined;
-  if (lookProbe) {
-    // The look probe stops the loop and draws GPU-synchronised frames itself. Like a hook
-    // step, that time is the test's: the watchdog stands down and re-arms when it returns.
-    const measure = lookProbe.measure;
-    lookProbe.measure = async () => {
-      watchdog.reset();
-      try {
-        return await measure();
-      } finally {
-        watchdog.reset(performance.now());
-      }
+  if (lookFixture) {
+    // The look probe stops the loop and draws GPU-synchronised frames itself, and it does
+    // not restart the loop. That time is the test's: the watchdog stays down until the
+    // animation loop draws again.
+    const setLoop = renderer.setAnimationLoop.bind(renderer);
+    renderer.setAnimationLoop = callback => {
+      loopStopped = callback === null;
+      if (loopStopped) watchdog.reset();
+      return setLoop(callback);
     };
   }
   const diorama = ctx.services.get('diorama');
   const loadScene = diorama.load.bind(diorama);
   diorama.load = async id => {
-    sceneLoads++;
+    // Each load supersedes the one before it, which can stay pending long after play
+    // resumes. Only the newest load keeps the watchdog down.
+    const load = ++sceneLoad;
+    sceneLoading = true;
     try {
       return await loadScene(id);
     } finally {
-      sceneLoads--;
-      settleFrames = 2;
+      if (load === sceneLoad) {
+        sceneLoading = false;
+        settleFrames = 2;
+      }
     }
   };
 
@@ -226,7 +231,10 @@ async function boot() {
   let previous: number | undefined;
   document.addEventListener('visibilitychange', () => {
     previous = undefined;
-    watchdog.reset();
+    // Hidden time is not play time. A tab that becomes visible during play must draw
+    // its next frame within the deadline, counted from now.
+    const playing = !document.hidden && !loopStopped && !loadingNow();
+    watchdog.reset(playing ? performance.now() : undefined);
   });
   window.setInterval(() => {
     if (!document.hidden && !loadingNow()) watchdog.check(performance.now());

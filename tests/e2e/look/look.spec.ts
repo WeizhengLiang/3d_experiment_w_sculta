@@ -97,8 +97,8 @@ for (const tier of qualityTiers) {
   });
 }
 
-test('time the look probe holds the main thread is not reported as a hang', async ({ page }) => {
-  test.setTimeout(150_000);
+test('time the look probe holds the main thread, or owns the stopped loop, is not reported as a hang', async ({ page }) => {
+  test.setTimeout(240_000);
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
   page.on('console', message => {
@@ -106,7 +106,7 @@ test('time the look probe holds the main thread is not reported as a hang', asyn
   });
   await page.addInitScript(() => {
     // Stall the probe's last GPU-synchronised read for 11 s. No hook step follows it,
-    // so only the bracket around measure() keeps the watchdog from counting this time.
+    // so only the stopped loop keeps the watchdog from counting this time.
     const flags = window as unknown as { stallProbe?: boolean; probeStalled?: boolean };
     const readPixels = WebGL2RenderingContext.prototype.readPixels;
     let reads = 0;
@@ -130,7 +130,10 @@ test('time the look probe holds the main thread is not reported as a hang', asyn
     return window.lookProbe.measure();
   });
   expect(await page.evaluate(() => (window as unknown as { probeStalled?: boolean }).probeStalled)).toBe(true);
-  // Give the watchdog's 1 s check time to run after the probe returns.
+  // The probe leaves the animation loop stopped. The next screenshot can start more than
+  // 10 s later, and the watchdog's 1 s check runs all that time.
+  await page.waitForTimeout(12_000);
+  await page.evaluate(() => window.lookProbe.capture());
   await page.waitForTimeout(2_000);
   expect(errors).toEqual([]);
 });

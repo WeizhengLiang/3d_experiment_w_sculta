@@ -204,6 +204,82 @@ test('a main-thread stall that starts in a non-loading transition is reported on
   assert.equal(hangs.length, 1);
 });
 
+test('a tab that becomes visible in play and draws no frame for 11 s is reported once', async t => {
+  const preview = await startPreview();
+  t.after(() => preview.close());
+  const browser = await chromium.launch(launchOptions);
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  page.setDefaultTimeout(browserTimeout);
+  const hangs = [];
+  page.on('console', msg => {
+    if (msg.type() === 'error' && msg.text().includes('[game-error]')) hangs.push(msg.text());
+  });
+  await page.goto(preview.url + '?tier=webgl2');
+  await page.getByRole('button', { name: 'Start', exact: true }).click();
+  await landmarks.hub(page).waitFor();
+  await page.getByText('Opening the salt works…').waitFor({ state: 'hidden', timeout: 90_000 });
+  await page.locator('.salt-loading').waitFor({ state: 'hidden' });
+  // Let the hub draw ordinary frames so the watchdog is watching.
+  await page.waitForTimeout(1_000);
+  assert.deepEqual(hangs, []);
+  // In one task: 11 s hidden, then visible with no frame for another 11 s.
+  await page.evaluate(() => {
+    const show = hidden => {
+      Object.defineProperty(document, 'hidden', { configurable: true, value: hidden });
+      Object.defineProperty(document, 'visibilityState', { configurable: true, value: hidden ? 'hidden' : 'visible' });
+      document.dispatchEvent(new Event('visibilitychange'));
+    };
+    const stall = () => {
+      const end = performance.now() + 11_000;
+      while (performance.now() < end) { /* No frame. */ }
+    };
+    show(true);
+    stall();
+    show(false);
+    stall();
+  });
+  await t.waitFor(() => assert.equal(hangs.length, 1), { timeout: browserTimeout });
+  // The gap counts from the moment the tab became visible, not from the last hidden frame.
+  const [, gap] = hangs[0].match(/ hub hang Error No game frame for (\d+) ms$/) ?? [];
+  assert.ok(Number(gap) > 10_000 && Number(gap) < 20_000, hangs[0]);
+  await page.waitForTimeout(2_000);
+  assert.equal(hangs.length, 1);
+});
+
+test('a superseded hub load does not keep the watchdog down in case 1', async t => {
+  const preview = await startPreview();
+  t.after(() => preview.close());
+  const browser = await chromium.launch(launchOptions);
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  page.setDefaultTimeout(browserTimeout);
+  const hangs = [];
+  page.on('console', msg => {
+    if (msg.type() === 'error' && msg.text().includes('[game-error]')) hangs.push(msg.text());
+  });
+  // The hub model never arrives, so the hub load stays pending for the whole test.
+  await page.route('**/assets/models/family-house.glb', () => { /* Never answered. */ });
+  await page.goto(preview.url + '?tier=webgl2');
+  await page.getByRole('button', { name: 'Start', exact: true }).click();
+  await landmarks.hub(page).waitFor();
+  // The pump-house marker opens case 1 while the hub is still loading.
+  await page.getByText('Opening the salt works…').waitFor();
+  await page.getByRole('button', { name: /^The pump house/ }).click();
+  await landmarks.storm(page).waitFor({ timeout: 90_000 });
+  await page.locator('.salt-loading').waitFor({ state: 'hidden' });
+  await page.waitForTimeout(1_000);
+  assert.deepEqual(hangs, []);
+  await page.evaluate(() => {
+    const end = performance.now() + 11_000;
+    while (performance.now() < end) { /* A stalled storm. */ }
+  });
+  await t.waitFor(() => assert.equal(hangs.length, 1), { timeout: browserTimeout });
+  assert.match(hangs[0], / (storm|investigate) hang Error No game frame for \d+ ms$/);
+  await page.waitForTimeout(2_000);
+  assert.equal(hangs.length, 1);
+});
+
 test('a fault that repeats every frame is reported once, and at most ten reports are sent', async t => {
   const envelopes = [];
   const collector = createServer(async (req, res) => {
