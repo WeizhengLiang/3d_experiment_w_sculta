@@ -9,8 +9,9 @@ import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
 const faults = new URL('./soak-faults.mjs', import.meta.url).href;
-// CI builds the preview and plays case 1 two to three times slower than a laptop.
-const runLimitMs = 8 * 60_000;
+// CI builds the preview and loads the hub two to three times slower than a laptop.
+// Every fault below stops the run before case 1 opens.
+const runLimitMs = 5 * 60_000;
 
 // Run the real soak runner for one cycle with a fault in its page.
 async function soakWith(t, fault) {
@@ -57,10 +58,10 @@ test('the soak fails at the hub, and takes no sample, when the salt works fails 
 });
 
 test('a page that stops answering fails the soak at a named checkpoint instead of hanging it', async t => {
-  const { code, log, report } = await soakWith(t, 'frames-hang');
+  const { code, log, report } = await soakWith(t, 'page-hang');
   assert.equal(code, 1, log);
   assert.equal(report.passed, false);
-  assert.equal(report.failedCheckpoint, 'frame times');
+  assert.equal(report.failedCheckpoint, 'forget case 1 clues');
   assert.deepEqual(report.errors.map(({ source, message }) => [source, message]),
-    [['deadline', 'frame times did not finish within 60 s']]);
+    [['deadline', 'forget case 1 clues did not finish within 60 s']]);
 });

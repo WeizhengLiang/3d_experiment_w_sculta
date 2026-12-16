@@ -10,13 +10,16 @@ const faults = {
   // The salt works fails to load and shows its error.
   'hub-error': page => page.route(hubModel, route =>
     route.fulfill({ contentType: 'model/gltf-binary', body: 'not a model' })),
-  // The page stops answering when the runner reads its frame times.
-  'frames-hang': page => page.addInitScript(() => {
-    Object.defineProperty(window, 'takeSoakFrames', {
-      set() { /* The runner's frame reader is replaced. */ },
-      get: () => () => { for (;;) { /* A hung page. */ } },
-    });
-  }),
+  // The page's main thread stops for good just before the runner's first page.evaluate,
+  // in playCase() before the storm, so the run does not depend on how fast CI plays.
+  'page-hang': page => {
+    const evaluate = page.evaluate;
+    page.evaluate = function (...args) {
+      page.evaluate = evaluate;
+      evaluate.call(page, () => { for (;;) { /* A hung page. */ } }).catch(() => { /* Closed. */ });
+      return evaluate.apply(page, args);
+    };
+  },
 };
 const fault = faults[process.env.SOAK_FAULT];
 if (!fault) throw new Error(`Unknown SOAK_FAULT "${process.env.SOAK_FAULT}"`);
