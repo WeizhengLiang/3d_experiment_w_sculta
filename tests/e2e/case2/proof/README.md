@@ -32,9 +32,11 @@ npx playwright test -c tests/e2e/case2/playwright.config.ts --reporter=list
 
 Both playthroughs start in the hub with the pump house solved. The first collects the five clues by pointer. The second collects them by keyboard, submits Rafi’s gust explanation, reads the retry feedback and corrects the deduction. Both check the notebook, witness statements, result and newly open beacon route.
 
+The captures and the output below come from the final build of this branch. In that build, the wheel and the two sand layers are clickable fracture pieces of the shipped models, not staged stand-ins.
+
 ```text
 solveCase(caravan-stop) = []; unique cause = unloaded-before-storm
-Tests  4 passed (4)
+Tests  5 passed (5)
 
 stall-canopy vertical travel during frames 394–480: 0.036 m
 stall-lintel-west vertical travel during frames 394–480: 0.025 m
@@ -44,4 +46,4 @@ stall-lintel-west vertical travel during frames 394–480: 0.025 m
 3 passed
 ```
 
-`CI=1 npm run check` passed locally. TypeScript passed, Vitest reported 184 passes and two skips, all 61 tests in the 11 Playwright stream suites passed, and all four smoke tests passed. The two skips cover the optional pump-house rebake and the pending beacon diorama. The asset checks and cold-transfer budget checks also passed.
+The checks that `npm run check` runs passed locally. TypeScript passed, and Vitest reported 190 passes and two skips. The 11 Playwright stream suites reported 66 passes and four skips, and all four smoke tests passed. The two Vitest skips cover the optional pump-house rebake and the pending beacon film. The four stream skips are the WebGPU tiers of the look suite, which the local browser does not offer.
