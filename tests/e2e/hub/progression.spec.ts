@@ -1,6 +1,8 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import puzzle from '../../../content/cases/case1.json' with { type: 'json' };
 import strings from '../../../content/strings/en.json' with { type: 'json' };
+import { freshSave } from '../../../src/core/save';
+import { examineClues } from './examine-clues';
 
 async function captureHub(page: Page, info: TestInfo, name: string) {
   await expect(page.getByText(strings['hub.loading'], { exact: true })).toBeHidden({ timeout: 90_000 });
@@ -72,7 +74,7 @@ async function solveCaseFromHub(page: Page, info: TestInfo) {
   await page.clock.pauseAt(new Date('2026-01-01T01:00:00Z'));
   await page.evaluate(() => window.__salt!.step(1800));
   await expect(page.locator('#state')).toHaveText('investigate');
-  await examineClues(page);
+  await examineClues(page, puzzle.clues);
   const text: Record<string, string> = strings;
   for (const actor of puzzle.characters) {
     await button('Talk to ' + text[actor.nameId]).click();
@@ -109,31 +111,21 @@ async function solveCaseFromHub(page: Page, info: TestInfo) {
   }
   await captureHub(page, info, 'hub-after');
 
-  // Case 2 has no content yet: opening it reports the failure and keeps the player on the hub.
   await button(/The caravan stop.*Open/i).click();
-  await expect(page.getByRole('alert')).toBeVisible();
-  await expect(page.locator('#state')).toHaveText('hub');
-  await expect(button(/The pump house.*Solved/i)).toBeVisible();
+  await expect(page.locator('#state')).toHaveText('storm', { timeout: 90_000 });
+  expect(await page.evaluate(() => window.__salt!.events.filter(e => e.type === 'case:start').at(-1)?.payload.caseId))
+    .toBe('caravan-stop');
 }
 
-// Tab through the scene until every clue piece has been examined, so the test
-// does not depend on where the recorded collapse leaves each piece on screen.
-async function examineClues(page: Page) {
-  const pieces = new Set(puzzle.clues.map(clue => clue.objectId));
-  const canvas = page.locator('#scene');
-  for (const key of ['Tab', 'Shift+Tab']) {
-    await page.getByRole('button', { name: 'Explore scene', exact: true }).click();
-    await expect(canvas).toBeFocused();
-    const sweep = new Set<string>();
-    while (pieces.size && await canvas.evaluate(el => el === document.activeElement)) {
-      const id = await page.evaluate(() => window.__salt!.events.filter(e => e.type === 'pick:hover').at(-1)?.payload.objectId);
-      if (!id || sweep.has(id)) break;
-      sweep.add(id);
-      if (pieces.delete(id)) await page.keyboard.press('Enter');
-      if (pieces.size) await page.keyboard.press(key);
-    }
-    if (!pieces.size) break;
-  }
-  const found = await page.evaluate(() => window.__salt!.events.filter(e => e.type === 'clue:found').map(e => e.payload.clueId));
-  expect(found.sort()).toEqual(puzzle.clues.map(clue => clue.id).sort());
-}
+test('the open beacon route reports missing content and leaves the player in the hub', async ({ page }) => {
+  const save = freshSave();
+  save.currentState = 'hub';
+  save.casesSolved = ['pump-house', 'caravan-stop'];
+  await page.addInitScript(save => localStorage.setItem('salt.save', JSON.stringify(save)), save);
+  await openTitle(page);
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await page.getByRole('button', { name: /The beacon tower.*Open/i }).click();
+  await expect(page.getByRole('alert')).toHaveText('The case could not be opened.');
+  await expect(page.locator('#state')).toHaveText('hub');
+  await expect(page.getByRole('button', { name: /The caravan stop.*Solved/i })).toBeEnabled();
+});

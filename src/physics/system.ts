@@ -1,7 +1,7 @@
 import type { GameEvents } from '../core/events';
 import type { CollapseService, GameContext, GameSystem } from '../core/system';
 import { TrackPlayer } from './player';
-import { collapseTrackSchema } from './track';
+import { collapseTrackSchema, type CollapseTrack } from './track';
 import { BoxWorld, loadRapier } from './world';
 
 class Collapse implements CollapseService {
@@ -12,7 +12,7 @@ class Collapse implements CollapseService {
 
   constructor(private readonly ctx: GameContext) {}
 
-  async prepare(dioramaIdOrTrackUrl: string) {
+  async prepare(dioramaIdOrTrackUrl: string, adjust?: (track: CollapseTrack) => void) {
     if (this.ctx.state.state === 'boot' || this.ctx.state.state === 'title') {
       throw new Error('Prepare a collapse after leaving title');
     }
@@ -31,6 +31,7 @@ class Collapse implements CollapseService {
       }),
     ]);
     request.signal.throwIfAborted();
+    adjust?.(track);
     this.player = new TrackPlayer(this.ctx, track, () => new BoxWorld(api), hit => this.impact(hit));
   }
 

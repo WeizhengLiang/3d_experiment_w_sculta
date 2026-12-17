@@ -1,5 +1,6 @@
 import type { Color, Material, Object3D, PerspectiveCamera, Scene, WebGPURenderer } from 'three/webgpu';
 import type { CaseView, DeductionResult, Link } from '../case/schema';
+import type { CollapseTrack } from '../physics/track';
 import type { GameClock } from './clock';
 import type { EventBus, GameEvents, Vec3 } from './events';
 import type { SaveStore } from './save';
@@ -98,7 +99,8 @@ export interface CaseRuntime {
 }
 
 export interface CollapseService {
-  prepare(dioramaId: string): Promise<void>;
+  /** `adjust` edits the one parsed and validated track before playback uses it. */
+  prepare(dioramaId: string, adjust?: (track: CollapseTrack) => void): Promise<void>;
   play(): Promise<void>;
   skip(): void;
 }
