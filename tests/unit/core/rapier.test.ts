@@ -1,8 +1,26 @@
-import { expect, it } from 'vitest';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { expect, it, vi } from 'vitest';
+import { loadRapier } from '../../../src/physics/world';
+
+// Keep this test first: Rapier instantiates its WebAssembly only once per process.
+it('Node runs the same Rapier WebAssembly that browsers download', async () => {
+  const instantiate = vi.spyOn(WebAssembly, 'instantiate');
+  try {
+    await loadRapier();
+    expect(instantiate).toHaveBeenCalledOnce();
+    const [source] = instantiate.mock.calls[0]!;
+    const browserFile = createRequire(import.meta.url).resolve('@dimforge/rapier3d-deterministic/rapier_wasm3d_bg.wasm');
+    const digest = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex');
+    expect(digest(new Uint8Array(source as ArrayBuffer))).toBe(digest(readFileSync(browserFile)));
+  } finally {
+    instantiate.mockRestore();
+  }
+});
 
 it('Rapier produces identical positions across three colliding box-stack runs', async () => {
-  const { default: RAPIER } = await import('@dimforge/rapier3d-deterministic-compat');
-  await RAPIER.init();
+  const RAPIER = await loadRapier();
   function drop() {
     const world = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
     try {

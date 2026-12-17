@@ -1,13 +1,13 @@
-import type Rapier from '@dimforge/rapier3d-deterministic-compat';
 import type { GameEvents, Vec3 } from '../core/events';
 import type { MaterialKind, WindField } from '../core/system';
+import type * as Rapier from '#rapier';
 import type { BoxSpec, Pose } from './track';
 
 type Engine = typeof Rapier;
 let engine: Promise<Engine> | undefined;
 
 export function loadRapier(): Promise<Engine> {
-  return engine ??= import('@dimforge/rapier3d-deterministic-compat').then(async ({ default: api }) => {
+  return engine ??= import('#rapier').then(async api => {
     await api.init();
     return api;
   }).catch(error => { engine = undefined; throw error; });

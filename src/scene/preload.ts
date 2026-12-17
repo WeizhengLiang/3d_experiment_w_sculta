@@ -1,3 +1,4 @@
+import { loadRapier } from '../physics/world';
 import { dioramaSchema } from './manifest';
 import { pieceFile } from './piece-file';
 
@@ -74,13 +75,14 @@ export async function preloadCase(id: string, signal: AbortSignal, progress: (by
   const catalog = import('../case/lib/catalog');
   async function warmScripts() {
     // The module loader shares its promises with caseIntro and also fetches transitive chunks.
+    // loadRapier() also fetches and starts Rapier's .wasm file, and shares the engine with the storm.
     const root = new URL(import.meta.env.DEV ? '/' : '.', import.meta.url).href;
     const counted = new Set<string>();
     function count(entries: PerformanceEntry[]) {
       for (const entry of entries) {
         if (!(entry instanceof PerformanceResourceTiming) || !entry.name.startsWith(root)) continue;
-        if (!['script', 'link', 'other'].includes(entry.initiatorType)) continue;
-        if (counted.has(entry.name) || !/\.[cm]?[jt]s$/.test(new URL(entry.name).pathname)) continue;
+        if (!['script', 'link', 'other', 'fetch'].includes(entry.initiatorType)) continue;
+        if (counted.has(entry.name) || !/\.(?:[cm]?[jt]s|wasm)$/.test(new URL(entry.name).pathname)) continue;
         counted.add(entry.name);
         scriptBytes += entry.encodedBodySize;
       }
@@ -97,7 +99,7 @@ export async function preloadCase(id: string, signal: AbortSignal, progress: (by
       await Promise.all([
         catalog,
         import('./load-models'),
-        import('@dimforge/rapier3d-deterministic-compat'),
+        loadRapier(),
         import('../audio/score'),
       ]);
       signal.throwIfAborted();
