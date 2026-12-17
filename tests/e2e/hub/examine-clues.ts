@@ -6,7 +6,7 @@ export async function examineClues(page: Page, clues: { id: string; objectId: st
   const pieces = new Set(clues.map(clue => clue.objectId));
   const canvas = page.locator('#scene');
   for (const key of ['Tab', 'Shift+Tab']) {
-    await page.getByRole('button', { name: 'Explore scene', exact: true }).click();
+    await page.locator('[data-action=explore]').click();
     await expect(canvas).toBeFocused();
     const sweep = new Set<string>();
     while (pieces.size && await canvas.evaluate(el => el === document.activeElement)) {

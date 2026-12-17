@@ -12,8 +12,18 @@ import { settingsStore } from './core/settings';
 import { StateMachine, type GameStateId } from './core/state';
 import { ServiceRegistry, SystemRunner, type GameContext, type GameSystem, type Services } from './core/system';
 import { requestedTier, resolveTier } from './core/tier';
-import { loadingScreen } from './ui/system';
+import { beginLoading, loadingScreen } from './ui/system';
+import { buildLabel, format, uiStrings } from './i18n';
+import { prepareContent } from './i18n/content';
+import { LanguageControl } from './ui/language';
 import titlePoster from './ui/loading/title-poster.avif';
+
+let settings = settingsStore.load();
+function applyLanguage() {
+  document.documentElement.lang = settings.language;
+  document.title = uiStrings(settings.language).title;
+}
+applyLanguage();
 
 let currentState: GameStateId = 'boot';
 const report = installErrorReporter(__BUILD_ID__, () => currentState, import.meta.env.VITE_ERROR_DSN);
@@ -43,7 +53,7 @@ async function boot() {
   const lookFixture = import.meta.env.DEV && import.meta.env.VITE_TEST_HOOKS === '1' &&
     new URL(import.meta.url).searchParams.has('look-test');
   const canvas = document.querySelector<HTMLCanvasElement>('#scene')!;
-  canvas.setAttribute('aria-label', 'Salt works diorama');
+  canvas.setAttribute('aria-label', uiStrings(settings.language).canvas);
   // A lost context leaves a dead canvas, so later state changes keep the crash note.
   let contextLost = false;
   canvas.addEventListener('webglcontextlost', () => {
@@ -58,28 +68,45 @@ async function boot() {
   uiRoot.id = 'ui';
   hud.before(uiRoot);
   const bus = new EventBus();
+  beginLoading({ events: bus, uiRoot });
   const clock = new GameClock(stepS => systems.fixedUpdate(stepS));
-  const { save, message } = saveStore.load();
+  const { save, messageId } = saveStore.load();
   const canContinue = save.currentState !== 'boot' || save.casesSolved.length > 0 ||
     Object.keys(save.cluesFound).length > 0 || Object.keys(save.statementsHeard).length > 0;
   const previousCrash = takeCrashNote();
-  const notices = message ? [message] : [];
+  const notices: ((ui: ReturnType<typeof uiStrings>) => string)[] = [];
+  if (messageId) notices.push(ui => ui[messageId]);
   const machine = new StateMachine(bus);
+  let titleLoaded = false;
+  // The menus download after the entry bundle. If they fail, the HUD keeps the language
+  // switchable and offers a reload, which keeps the saved settings.
+  let menusFailed = false;
+  function changeLanguage(language: string) {
+    settings = { ...settings, language };
+    settingsStore.save(settings);
+    bus.emit({ type: 'settings:change', payload: { settings } });
+  }
   function drawHud() {
+    const ui = uiStrings(settings.language);
+    canvas.setAttribute('aria-label', machine.state === 'hub' ? ui.hub :
+      machine.state === 'title' && titleLoaded ? ui.titleCanvas : ui.canvas);
     render(h('div', null,
       previousCrash && machine.state === 'title' && h('p', { role: 'alert' },
         canContinue
-          ? 'The game stopped unexpectedly. Choose Continue to resume from your last save.'
-          : 'The game stopped unexpectedly before progress was saved. Choose Start to play.'),
-      ...notices.map(notice => h('p', { role: 'alert' }, notice)),
+          ? ui.crashContinue
+          : ui.crashStart),
+      ...notices.map(notice => h('p', { role: 'alert' }, notice(ui))),
+      menusFailed && h('p', { style: { pointerEvents: 'auto' } },
+        h(LanguageControl, { language: settings.language, change: changeLanguage }),
+        h('button', { 'data-action': 'retry', onClick: () => location.reload() }, ui.retry)),
       h('footer', null,
         import.meta.env.VITE_TEST_HOOKS === '1' &&
-          h('span', { id: 'state', 'aria-label': 'Current state' }, machine.state),
-        h('span', { id: 'build', style: { marginInlineStart: 'auto' } }, `build ${__BUILD_ID__}`),
+          h('span', { id: 'state', 'aria-label': ui.currentState }, ui.states[machine.state]),
+        h('span', { id: 'build', style: { marginInlineStart: 'auto', whiteSpace: 'nowrap' } }, buildLabel(__BUILD_ID__, settings.language)),
       ),
     ), hud);
   }
-  function showNotice(notice: string) {
+  function showNotice(notice: (ui: ReturnType<typeof uiStrings>) => string) {
     notices.push(notice);
     drawHud();
   }
@@ -111,11 +138,16 @@ async function boot() {
     if (!contextLost) clearCrashNote();
     drawHud();
   });
+  bus.on('settings:change', change => {
+    settings = change.settings;
+    applyLanguage();
+    drawHud();
+  });
   drawHud();
 
   const override = requestedTier(location.search, settingsStore.load().qualityTierOverride);
   const renderer = new WebGPURenderer({ canvas, antialias: true, forceWebGL: override === 'webgl2' });
-  await renderer.init();
+  await Promise.all([renderer.init(), prepareContent(settings.language)]);
   const tier = resolveTier(override, renderer.coordinateSystem === WebGPUCoordinateSystem, matchMedia('(pointer: coarse)').matches);
   renderer.setPixelRatio(Math.min(devicePixelRatio, tier === 'webgpu-high' ? 2 : 1));
   renderer.shadowMap.enabled = true;
@@ -155,7 +187,6 @@ async function boot() {
   bus.on('state:change', ({ from, to }) => {
     if (from === 'title') {
       canvas.style.background = '';
-      canvas.setAttribute('aria-label', 'Salt works diorama');
     }
     if (from === 'title' || to === 'title') resize();
   });
@@ -170,7 +201,11 @@ async function boot() {
   const systems = new SystemRunner(ctx, Object.values(modules));
   const ids = await systems.init((id, error) => {
     report('startup', error);
-    showNotice(`System ${id} failed to initialize: ${error instanceof Error ? error.message : String(error)}`);
+    menusFailed ||= id === 'ui';
+    showNotice(ui => format(ui.systemError, {
+      system: settings.language === 'en' ? id : ui.systemName,
+      detail: settings.language === 'en' ? String(error instanceof Error ? error.message : error) : ui.errorDetail,
+    }));
   });
   console.info(`Systems: ${ids.join(', ')}`);
   if (lookFixture) {
@@ -227,7 +262,6 @@ async function boot() {
   }
 
   let frameDrawn: (() => void) | undefined;
-  let titleLoaded = false;
   function renderFrame(alpha: number) {
     if (showingTitleDiorama() && !titleLoaded) return;
     systems.frame(alpha);
@@ -252,11 +286,11 @@ async function boot() {
     try {
       await ctx.services.get('diorama').load('title');
       titleLoaded = true;
-      if (machine.state === 'title') canvas.setAttribute('aria-label', 'Pump-house diorama at dusk');
+      if (machine.state === 'title') drawHud();
     } catch {
       if (machine.state === 'title') {
         loadingScreen?.dismiss();
-        showNotice('The pump-house diorama could not be loaded.');
+        showNotice(ui => ui.titleError);
         frameDrawn?.(); // The title remains usable on its still.
       }
     }
@@ -295,7 +329,20 @@ async function boot() {
 
 void boot().catch(error => {
   report('startup', error);
+  loadingScreen?.dismiss();
   const hud = document.getElementById('hud')!;
   const detail = error instanceof Error ? error.message : String(error);
-  render(h('p', { role: 'alert' }, `Unable to draw the diorama. ${detail}`), hud);
+  function drawFailure() {
+    const ui = uiStrings(settings.language);
+    document.querySelector('#scene')?.setAttribute('aria-label', ui.canvas);
+    render(h('section', { style: { pointerEvents: 'auto' } },
+      h('p', { role: 'alert' }, format(ui.drawError, { detail: settings.language === 'en' ? detail : ui.errorDetail })),
+      h(LanguageControl, { language: settings.language, change(language) {
+        settings = { ...settings, language };
+        settingsStore.save(settings);
+        applyLanguage();
+        drawFailure();
+      } })), hud);
+  }
+  drawFailure();
 });

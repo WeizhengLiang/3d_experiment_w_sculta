@@ -25,13 +25,18 @@ function syllables(word: string) {
   return Math.max(1, stem.match(/[aeiouy]+/g)?.length ?? 0);
 }
 
-// English case text. Give vowel nuclei a steady pulse and let punctuation breathe.
+// Han characters carry one syllable each. English words keep their vowel-group timing.
 export function syllableTimes(text: string): number[] {
   const times: number[] = [];
   let time = 0;
-  for (const token of text.toLowerCase().replaceAll('’', "'").match(/[a-z]+(?:'[a-z]+)*|[.!?,;:—…]+/g) ?? []) {
+  for (const token of text.toLowerCase().replaceAll('’', "'").match(/[a-z]+(?:'[a-z]+)*|\p{Script=Han}|[.!?,;:—…，。？！、：；]+/gu) ?? []) {
+    if (/\p{Script=Han}/u.test(token)) {
+      times.push(time);
+      time += 0.108;
+      continue;
+    }
     if (!/^[a-z]/.test(token)) {
-      time += /[.!?…]/.test(token) ? 0.19 : 0.095;
+      time += /[.!?…。？！]/.test(token) ? 0.19 : 0.095;
       continue;
     }
     const count = syllables(token);

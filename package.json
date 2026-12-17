@@ -7,6 +7,7 @@
     "dev": "vite",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "prebuild": "node tools/fonts/subset.mjs",
     "build": "vite build",
     "preview": "vite preview",
     "test:release": "npm run build && node --test tests/e2e/smoke/release.test.mjs",
@@ -36,6 +37,7 @@
     "license-checker-rseidelsohn": "5.0.1",
     "lil-gui": "0.21.0",
     "sculta-3d": "0.4.6",
+    "subset-font": "2.10.0",
     "typescript": "7.0.2",
     "vite": "8.4.1",
     "vitest": "5.1.2"

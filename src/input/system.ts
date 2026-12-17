@@ -1,6 +1,7 @@
 import { Vector2 } from 'three/webgpu';
 import type { GameContext, GameSystem } from '../core/system';
 import { rigFor } from '../scene/camera-rig';
+import { contentStrings, prepareContent } from '../i18n/content';
 import { Picking } from './picking';
 
 function listen(ctx: GameContext) {
@@ -11,9 +12,18 @@ function listen(ctx: GameContext) {
   status.setAttribute('aria-atomic', 'true');
   status.style.cssText = 'position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap';
   canvas.after(status);
-  const picking = new Picking(ctx, name => {
+  let language = ctx.settings.load().language;
+  let announced = '';
+  function announce(id: string) {
+    announced = id;
+    const name = contentStrings(language)[id] ?? '';
     if (status.textContent !== name) status.textContent = name;
-  }, enabled => { canvas.tabIndex = enabled ? 0 : -1; });
+  }
+  const offSettings = ctx.events.on('settings:change', ({ settings }) => {
+    language = settings.language;
+    announce(announced);
+  });
+  const picking = new Picking(ctx, announce, enabled => { canvas.tabIndex = enabled ? 0 : -1; });
   ctx.services.provide('picking', picking);
   const rig = rigFor(ctx.camera);
   const listeners = new AbortController();
@@ -131,6 +141,7 @@ function listen(ctx: GameContext) {
     },
     dispose() {
       listeners.abort();
+      offSettings();
       offPanel();
       picking.setClickable([]);
       status.remove();
@@ -143,9 +154,12 @@ function listen(ctx: GameContext) {
 let controls: ReturnType<typeof listen> | undefined;
 export default {
   id: 'input', order: 10,
-  init(ctx) {
+  async init(ctx) {
     if (typeof document === 'undefined') ctx.services.provide('picking', new Picking(ctx));
-    else controls = listen(ctx);
+    else {
+      await prepareContent(ctx.settings.load().language);
+      controls = listen(ctx);
+    }
   },
   frame() { controls?.frame(); },
   dispose() { controls?.dispose(); controls = undefined; },

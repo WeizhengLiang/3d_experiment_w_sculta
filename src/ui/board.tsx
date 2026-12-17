@@ -1,13 +1,15 @@
 import { useRef, useState } from 'preact/hooks';
 import type { CaseView, Link } from '../case/schema';
 import type { CaseText } from './case-text';
-import ui from './strings.en.json';
+import { Message } from './message';
+import { format, number, type UIStrings } from '../i18n';
 
 type Card = { kind: 'statement' | 'clue'; id: string };
 export type Draft = { links: Link[]; cause: string };
 export const blankBoard = (): Draft => ({ links: [], cause: '' });
 
-export function Board({ view, copy, draft, change, submit, feedback }: {
+export function Board({ view, copy, draft, change, submit, feedback, ui, language }: {
+  language: string; ui: UIStrings;
   view: CaseView; copy: CaseText; draft: Draft; change: (next: Draft) => void;
   submit: () => void; feedback: string;
 }) {
@@ -47,10 +49,21 @@ export function Board({ view, copy, draft, change, submit, feedback }: {
         if (target?.dataset.kind === otherKind && target.dataset.evidence) {
           link(item, { kind: otherKind, id: target.dataset.evidence });
         }
-      }}>{text}</button>;
+      }}>{item.kind === 'statement' && references.has(item.id) &&
+        <small class="salt-reference">{references.get(item.id)}</small>}{text}</button>;
   }
-  function linkLabel(pattern: string, l: Link) {
-    return pattern.replace('{statement}', () => copy.statement(l.statementId)).replace('{clue}', () => copy.clue(l.clueId).title);
+  // A full Chinese quotation can be wider than the board. Give each statement
+  // a stable witness/line reference on both its card and its linked row.
+  const references = new Map<string, string>();
+  if (language === 'zh-Hans') {
+    const lines = new Map<string, number>();
+    for (const statement of view.statements) {
+      const index = (lines.get(statement.characterId) ?? 0) + 1;
+      lines.set(statement.characterId, index);
+      references.set(statement.id, format(ui.statementReference, {
+        speaker: copy.speaker(statement.characterId), number: number(index, language),
+      }));
+    }
   }
   return <>
     <p>{ui.linkHelp}</p>
@@ -65,8 +78,10 @@ export function Board({ view, copy, draft, change, submit, feedback }: {
     <section><h2 ref={linksHeading} tabIndex={-1}>{ui.links}</h2>
       <div aria-live="polite">
         {draft.links.length ? <ul class="salt-links">{draft.links.map(l =>
-          <li key={JSON.stringify(l)}><span>{linkLabel(ui.linkPair, l)}</span>
-            <button aria-label={linkLabel(ui.removeLink, l)} onClick={event => {
+          <li key={JSON.stringify(l)}><span><Message pattern={ui.linkPair} values={{
+            statement: references.get(l.statementId) ?? copy.statement(l.statementId), clue: copy.clue(l.clueId).title,
+          }} /></span>
+            <button aria-label={format(ui.removeLink, { statement: copy.statement(l.statementId), clue: copy.clue(l.clueId).title })} onClick={event => {
               const row = event.currentTarget.closest('li');
               const neighbour = row?.nextElementSibling ?? row?.previousElementSibling;
               (neighbour?.querySelector('button') ?? linksHeading.current)?.focus();

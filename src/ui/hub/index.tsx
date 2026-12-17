@@ -1,24 +1,25 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
-import strings from '../../../content/strings/en.json';
+import { contentStrings } from '../../i18n/content';
 import { hubCases, loadHub } from '../../case/hub';
 import type { GameContext } from '../../core/system';
-import ui from '../strings.en.json';
+import { uiStrings } from '../../i18n';
 import './hub.css';
 
-const text: Record<string, string> = strings;
 
-export function Hub({ ctx, startCase, warmCase }: {
+export function Hub({ ctx, startCase, warmCase, language, textSize, settings }: {
+  language: string; textSize: number; settings: () => void;
   ctx: GameContext;
   startCase: (caseId: string) => Promise<void>;
   warmCase: (id: string | undefined) => void;
 }) {
+  const ui = uiStrings(language);
+  const text = contentStrings(language);
   const [progress] = useState(() => ctx.save.load().save);
   const markers = useMemo(() => hubCases(progress), [progress]);
   const [attempt, setAttempt] = useState(0);
   const [sceneState, setSceneState] = useState<'loading' | 'ready' | 'error'>('loading');
   const [caseError, setCaseError] = useState(false);
   const [opening, setOpening] = useState(false);
-  const [textSize] = useState(() => Math.min(2, Math.max(1, ctx.settings.load().textSize)));
   const pending = useRef(false);
   const heading = useRef<HTMLHeadingElement>(null);
   useLayoutEffect(() => {
@@ -26,14 +27,7 @@ export function Hub({ ctx, startCase, warmCase }: {
   }, [markers, warmCase]);
 
   useLayoutEffect(() => {
-    const canvas = ctx.renderer.domElement;
-    const original = canvas.getAttribute('aria-label');
-    canvas.setAttribute('aria-label', ui.hub);
     heading.current?.focus({ preventScroll: true });
-    return () => {
-      if (original === null) canvas.removeAttribute('aria-label');
-      else canvas.setAttribute('aria-label', original);
-    };
   }, [ctx]);
   useLayoutEffect(() => {
     let active = true;
@@ -72,8 +66,8 @@ export function Hub({ ctx, startCase, warmCase }: {
       {latestChange && <p>{text[latestChange.changeTextId]}</p>}
     </header>
     <div class="works-routes">
-      {sceneState === 'loading' && <p role="status">{strings['hub.loading']}</p>}
-      {sceneState === 'error' && <div><p role="alert">{strings['hub.loadError']}</p>
+      {sceneState === 'loading' && <p role="status">{text['hub.loading']}</p>}
+      {sceneState === 'error' && <div><p role="alert">{text['hub.loadError']}</p>
         <button onClick={() => setAttempt(n => n + 1)}>{ui.retry}</button>
       </div>}
       {caseError && <p role="alert">{ui.loadError}</p>}
@@ -85,5 +79,6 @@ export function Hub({ ctx, startCase, warmCase }: {
         </button>)}
       </div>
     </div>
+    <button class="works-settings" data-action="settings" onClick={settings}>{ui.settings}</button>
   </section>;
 }

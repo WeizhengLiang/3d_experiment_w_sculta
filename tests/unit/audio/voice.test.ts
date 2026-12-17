@@ -24,3 +24,20 @@ describe('English dialogue blips', () => {
     expect(voiceFor([], 'raker')).not.toEqual(voiceFor([], 'potter'));
   });
 });
+
+it('voices every Han character and pauses at each Chinese punctuation mark', () => {
+  const plain = syllableTimes('盐暴');
+  expect(plain).toHaveLength(2);
+  for (const punctuation of '，。？！、：；') {
+    const times = syllableTimes('盐' + punctuation + '暴');
+    expect(times).toHaveLength(2);
+    expect(times[1]).toBeGreaterThan(plain[1]);
+  }
+  expect(syllableTimes('盐场里有𠀀')).toHaveLength(5);
+});
+
+it('keeps the English vowel pulse, word spacing and comma pause', () => {
+  const times = syllableTimes('The quiet, house.');
+  expect(times).toHaveLength(4);
+  [0, 0.135, 0.243, 0.473].forEach((onset, i) => expect(times[i]).toBeCloseTo(onset, 9));
+});
