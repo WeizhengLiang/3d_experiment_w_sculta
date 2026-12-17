@@ -1,0 +1,589 @@
+{
+  "startedAt": "2026-12-16T07:58:38.194Z",
+  "targetMinutes": 30,
+  "passed": true,
+  "commit": "9069d3dd0c01cea360d2cee62032ba0742f40580",
+  "dirty": false,
+  "memoryMetric": "Chromium CDP Runtime.getHeapUsage usedSize + backingStorageSize, after GC at the loaded hub",
+  "memoryLimitBytes": 50000000,
+  "errors": [],
+  "samples": [
+    {
+      "cycle": 1,
+      "elapsedSeconds": 40.01387029200001,
+      "cluesFound": 5,
+      "memoryBytes": 28661627,
+      "frameTime": {
+        "count": 959,
+        "meanMs": 41.72586027111575,
+        "p95Ms": 50.10000000000582,
+        "maxMs": 1283.300000000003
+      }
+    },
+    {
+      "cycle": 2,
+      "elapsedSeconds": 79.978468417,
+      "cluesFound": 5,
+      "memoryBytes": 28840407,
+      "frameTime": {
+        "count": 959,
+        "meanMs": 41.67372262773722,
+        "p95Ms": 50.10000000000582,
+        "maxMs": 1266.5999999999913
+      }
+    },
+    {
+      "cycle": 3,
+      "elapsedSeconds": 119.86051920800001,
+      "cluesFound": 5,
+      "memoryBytes": 29166227,
+      "frameTime": {
+        "count": 951,
+        "meanMs": 41.93659305993692,
+        "p95Ms": 50.10000000000582,
+        "maxMs": 1266.6000000000058
+      }
+    },
+    {
+      "cycle": 4,
+      "elapsedSeconds": 159.805386875,
+      "cluesFound": 5,
+      "memoryBytes": 29231223,
+      "frameTime": {
+        "count": 959,
+        "meanMs": 41.65630865484879,
+        "p95Ms": 50.10000000000582,
+        "maxMs": 1266.6000000000058
+      }
+    },
+    {
+      "cycle": 5,
+      "elapsedSeconds": 199.823512667,
+      "cluesFound": 5,
+      "memoryBytes": 24976540,
+      "frameTime": {
+        "count": 963,
+        "meanMs": 41.55254413291797,
+        "p95Ms": 50.10000000000582,
+        "maxMs": 1266.7000000000116
+      }
+    },
+    {
+      "cycle": 6,
+      "elapsedSeconds": 239.80344966699997,
+      "cluesFound": 5,
+      "memoryBytes": 24951572,
+      "frameTime": {
+        "count": 960,
+        "meanMs": 41.64750000000001,
+        "p95Ms": 50.10000000000582,
+        "maxMs": 1266.6000000000058
+      }
+    },
+    {
+      "cycle": 7,
+      "elapsedSeconds": 279.820358458,
+      "cluesFound": 5,
+      "memoryBytes": 25146976,
+      "frameTime": {
+        "count": 961,
+        "meanMs": 41.6391259105099,
+        "p95Ms": 50.100000000034925,
+        "maxMs": 1266.5
+      }
+    },
+    {
+      "cycle": 8,
+      "elapsedSeconds": 319.787215417,
+      "cluesFound": 5,
+      "memoryBytes": 25273656,
+      "frameTime": {
+        "count": 958,
+        "meanMs": 41.717118997912316,
+        "p95Ms": 50.100000000034925,
+        "maxMs": 1266.5999999999767
+      }
+    },
+    {
+      "cycle": 9,
+      "elapsedSeconds": 359.800623875,
+      "cluesFound": 5,
+      "memoryBytes": 25298944,
+      "frameTime": {
+        "count": 964,
+        "meanMs": 41.509439834024874,
+        "p95Ms": 50.09999999997672,
+        "maxMs": 1266.600000000035
+      }
+    },
+    {
+      "cycle": 10,
+      "elapsedSeconds": 399.714885,
+      "cluesFound": 5,
+      "memoryBytes": 25373916,
+      "frameTime": {
+        "count": 959,
+        "meanMs": 41.621584984358684,
+        "p95Ms": 50.100000000034925,
+        "maxMs": 1266.600000000035
+      }
+    },
+    {
+      "cycle": 11,
+      "elapsedSeconds": 439.677889875,
+      "cluesFound": 5,
+      "memoryBytes": 25351752,
+      "frameTime": {
+        "count": 961,
+        "meanMs": 41.58688865764828,
+        "p95Ms": 50.100000000034925,
+        "maxMs": 1283.2999999999884
+      }
+    },
+    {
+      "cycle": 12,
+      "elapsedSeconds": 479.657993083,
+      "cluesFound": 5,
+      "memoryBytes": 25457844,
+      "frameTime": {
+        "count": 961,
+        "meanMs": 41.60437044745062,
+        "p95Ms": 50.100000000034925,
+        "maxMs": 1266.600000000035
+      }
+    },
+    {
+      "cycle": 13,
+      "elapsedSeconds": 519.65682525,
+      "cluesFound": 5,
+      "memoryBytes": 25484364,
+      "frameTime": {
+        "count": 963,
+        "meanMs": 41.53509865005185,
+        "p95Ms": 50.09999999997672,
+        "maxMs": 1266.7000000000116
+      }
+    },
+    {
+      "cycle": 14,
+      "elapsedSeconds": 559.5213711250001,
+      "cluesFound": 5,
+      "memoryBytes": 25584412,
+      "frameTime": {
+        "count": 957,
+        "meanMs": 41.656321839080555,
+        "p95Ms": 50.09999999997672,
+        "maxMs": 1266.5999999999767
+      }
+    },
+    {
+      "cycle": 15,
+      "elapsedSeconds": 599.1898065830001,
+      "cluesFound": 5,
+      "memoryBytes": 25781204,
+      "frameTime": {
+        "count": 939,
+        "meanMs": 42.24185303514375,
+        "p95Ms": 50.09999999997672,
+        "maxMs": 1283.1999999999534
+      }
+    },
+    {
+      "cycle": 16,
+      "elapsedSeconds": 639.223355792,
+      "cluesFound": 5,
+      "memoryBytes": 25623196,
+      "frameTime": {
+        "count": 963,
+        "meanMs": 41.56978193146413,
+        "p95Ms": 50.09999999997672,
+        "maxMs": 1266.7000000000698
+      }
+    },
+    {
+      "cycle": 17,
+      "elapsedSeconds": 679.2509680000001,
+      "cluesFound": 5,
+      "memoryBytes": 25679020,
+      "frameTime": {
+        "count": 960,
+        "meanMs": 41.69979166666671,
+        "p95Ms": 50.09999999997672,
+        "maxMs": 1266.6999999999534
+      }
+    },
+    {
+      "cycle": 18,
+      "elapsedSeconds": 719.2665823329999,
+      "cluesFound": 5,
+      "memoryBytes": 25746404,
+      "frameTime": {
+        "count": 963,
+        "meanMs": 41.55254413291794,
+        "p95Ms": 50.09999999997672,
+        "maxMs": 1266.5
+      }
+    },
+    {
+      "cycle": 19,
+      "elapsedSeconds": 759.3002601670001,
+      "cluesFound": 5,
+      "memoryBytes": 25756972,
+      "frameTime": {
+        "count": 963,
+        "meanMs": 41.56978193146413,
+        "p95Ms": 50.09999999997672,
+        "maxMs": 1266.5999999999767
+      }
+    },
+    {
+      "cycle": 20,
+      "elapsedSeconds": 799.3512677500001,
+      "cluesFound": 5,
+      "memoryBytes": 25750396,
+      "frameTime": {
+        "count": 968,
+        "meanMs": 41.3722107438017,
+        "p95Ms": 50.09999999997672,
+        "maxMs": 1266.5999999999767
+      }
+    },
+    {
+      "cycle": 21,
+      "elapsedSeconds": 839.314238667,
+      "cluesFound": 5,
+      "memoryBytes": 25823712,
+      "frameTime": {
+        "count": 960,
+        "meanMs": 41.63041666666662,
+        "p95Ms": 50.09999999997672,
+        "maxMs": 1266.5999999999767
+      }
+    },
+    {
+      "cycle": 22,
+      "elapsedSeconds": 879.2640033750001,
+      "cluesFound": 5,
+      "memoryBytes": 25778080,
+      "frameTime": {
+        "count": 956,
+        "meanMs": 41.78692468619252,
+        "p95Ms": 50.09999999997672,
+        "maxMs": 1266.6999999999534
+      }
+    },
+    {
+      "cycle": 23,
+      "elapsedSeconds": 919.2779175,
+      "cluesFound": 5,
+      "memoryBytes": 25779472,
+      "frameTime": {
+        "count": 961,
+        "meanMs": 41.63902185223723,
+        "p95Ms": 50.09999999997672,
+        "maxMs": 1283.3999999999069
+      }
+    },
+    {
+      "cycle": 24,
+      "elapsedSeconds": 959.2591738750001,
+      "cluesFound": 5,
+      "memoryBytes": 25769804,
+      "frameTime": {
+        "count": 958,
+        "meanMs": 41.73455114822554,
+        "p95Ms": 50.09999999997672,
+        "maxMs": 1266.5
+      }
+    },
+    {
+      "cycle": 25,
+      "elapsedSeconds": 999.2919269999999,
+      "cluesFound": 5,
+      "memoryBytes": 25804128,
+      "frameTime": {
+        "count": 961,
+        "meanMs": 41.656399583766834,
+        "p95Ms": 50.09999999997672,
+        "maxMs": 1283.2999999999302
+      }
+    },
+    {
+      "cycle": 26,
+      "elapsedSeconds": 1039.307972292,
+      "cluesFound": 5,
+      "memoryBytes": 25860660,
+      "frameTime": {
+        "count": 961,
+        "meanMs": 41.63902185223723,
+        "p95Ms": 50.10000000009313,
+        "maxMs": 1283.2999999999302
+      }
+    },
+    {
+      "cycle": 27,
+      "elapsedSeconds": 1079.288507875,
+      "cluesFound": 5,
+      "memoryBytes": 25826528,
+      "frameTime": {
+        "count": 959,
+        "meanMs": 41.691032325338846,
+        "p95Ms": 50.10000000009313,
+        "maxMs": 1266.5999999998603
+      }
+    },
+    {
+      "cycle": 28,
+      "elapsedSeconds": 1119.336185375,
+      "cluesFound": 5,
+      "memoryBytes": 25895872,
+      "frameTime": {
+        "count": 966,
+        "meanMs": 41.4579710144929,
+        "p95Ms": 50.10000000009313,
+        "maxMs": 1266.6000000000931
+      }
+    },
+    {
+      "cycle": 29,
+      "elapsedSeconds": 1159.266157375,
+      "cluesFound": 5,
+      "memoryBytes": 25823760,
+      "frameTime": {
+        "count": 955,
+        "meanMs": 41.813298429319325,
+        "p95Ms": 50.10000000009313,
+        "maxMs": 1283.1999999999534
+      }
+    },
+    {
+      "cycle": 30,
+      "elapsedSeconds": 1199.216844417,
+      "cluesFound": 5,
+      "memoryBytes": 25942920,
+      "frameTime": {
+        "count": 959,
+        "meanMs": 41.6563086548487,
+        "p95Ms": 50.10000000009313,
+        "maxMs": 1266.6999999999534
+      }
+    },
+    {
+      "cycle": 31,
+      "elapsedSeconds": 1239.1996927500002,
+      "cluesFound": 5,
+      "memoryBytes": 25939420,
+      "frameTime": {
+        "count": 958,
+        "meanMs": 41.73465553235913,
+        "p95Ms": 50.10000000009313,
+        "maxMs": 1283.3000000000466
+      }
+    },
+    {
+      "cycle": 32,
+      "elapsedSeconds": 1279.166233125,
+      "cluesFound": 5,
+      "memoryBytes": 25966116,
+      "frameTime": {
+        "count": 957,
+        "meanMs": 41.760710553814,
+        "p95Ms": 50.10000000009313,
+        "maxMs": 1266.6000000000931
+      }
+    },
+    {
+      "cycle": 33,
+      "elapsedSeconds": 1319.110931375,
+      "cluesFound": 5,
+      "memoryBytes": 25964668,
+      "frameTime": {
+        "count": 958,
+        "meanMs": 41.69989561586639,
+        "p95Ms": 50.10000000009313,
+        "maxMs": 1283.2000000001863
+      }
+    },
+    {
+      "cycle": 34,
+      "elapsedSeconds": 1359.043560125,
+      "cluesFound": 5,
+      "memoryBytes": 26070728,
+      "frameTime": {
+        "count": 956,
+        "meanMs": 41.76945606694571,
+        "p95Ms": 50.10000000009313,
+        "maxMs": 1266.6000000000931
+      }
+    },
+    {
+      "cycle": 35,
+      "elapsedSeconds": 1399.176468333,
+      "cluesFound": 5,
+      "memoryBytes": 26051224,
+      "frameTime": {
+        "count": 964,
+        "meanMs": 41.63049792531125,
+        "p95Ms": 50.10000000009313,
+        "maxMs": 1283.3000000000466
+      }
+    },
+    {
+      "cycle": 36,
+      "elapsedSeconds": 1439.07377225,
+      "cluesFound": 5,
+      "memoryBytes": 25970312,
+      "frameTime": {
+        "count": 953,
+        "meanMs": 41.86610703043012,
+        "p95Ms": 50.10000000009313,
+        "maxMs": 1283.1999999999534
+      }
+    },
+    {
+      "cycle": 37,
+      "elapsedSeconds": 1479.155901875,
+      "cluesFound": 5,
+      "memoryBytes": 25949888,
+      "frameTime": {
+        "count": 965,
+        "meanMs": 41.535440414507725,
+        "p95Ms": 50.10000000009313,
+        "maxMs": 1266.5999999998603
+      }
+    },
+    {
+      "cycle": 38,
+      "elapsedSeconds": 1519.069418042,
+      "cluesFound": 5,
+      "memoryBytes": 26059724,
+      "frameTime": {
+        "count": 953,
+        "meanMs": 41.88363064008404,
+        "p95Ms": 50.10000000009313,
+        "maxMs": 1266.6999999999534
+      }
+    },
+    {
+      "cycle": 39,
+      "elapsedSeconds": 1558.952223833,
+      "cluesFound": 5,
+      "memoryBytes": 26010764,
+      "frameTime": {
+        "count": 956,
+        "meanMs": 41.71725941422589,
+        "p95Ms": 50.10000000009313,
+        "maxMs": 1283.1999999999534
+      }
+    },
+    {
+      "cycle": 40,
+      "elapsedSeconds": 1598.94661675,
+      "cluesFound": 5,
+      "memoryBytes": 26019424,
+      "frameTime": {
+        "count": 961,
+        "meanMs": 41.621748178980226,
+        "p95Ms": 50.10000000009313,
+        "maxMs": 1266.6000000000931
+      }
+    },
+    {
+      "cycle": 41,
+      "elapsedSeconds": 1638.7994150420002,
+      "cluesFound": 5,
+      "memoryBytes": 26016644,
+      "frameTime": {
+        "count": 950,
+        "meanMs": 41.94568421052622,
+        "p95Ms": 50.10000000009313,
+        "maxMs": 1266.6999999999534
+      }
+    },
+    {
+      "cycle": 42,
+      "elapsedSeconds": 1678.866066125,
+      "cluesFound": 5,
+      "memoryBytes": 26048092,
+      "frameTime": {
+        "count": 965,
+        "meanMs": 41.51813471502591,
+        "p95Ms": 50.10000000009313,
+        "maxMs": 1283.3999999999069
+      }
+    },
+    {
+      "cycle": 43,
+      "elapsedSeconds": 1718.910048458,
+      "cluesFound": 5,
+      "memoryBytes": 26093816,
+      "frameTime": {
+        "count": 963,
+        "meanMs": 41.58712357217045,
+        "p95Ms": 50.10000000009313,
+        "maxMs": 1266.6999999999534
+      }
+    },
+    {
+      "cycle": 44,
+      "elapsedSeconds": 1758.809094208,
+      "cluesFound": 5,
+      "memoryBytes": 26067108,
+      "frameTime": {
+        "count": 957,
+        "meanMs": 41.69111807732487,
+        "p95Ms": 50.10000000009313,
+        "maxMs": 1283.1999999999534
+      }
+    },
+    {
+      "cycle": 45,
+      "elapsedSeconds": 1798.872262667,
+      "cluesFound": 5,
+      "memoryBytes": 26038256,
+      "frameTime": {
+        "count": 963,
+        "meanMs": 41.60436137071651,
+        "p95Ms": 50.10000000009313,
+        "maxMs": 1266.5999999998603
+      }
+    },
+    {
+      "cycle": 46,
+      "elapsedSeconds": 1838.875840875,
+      "cluesFound": 5,
+      "memoryBytes": 26135752,
+      "frameTime": {
+        "count": 958,
+        "meanMs": 41.75198329853877,
+        "p95Ms": 50.10000000009313,
+        "maxMs": 1283.3000000000466
+      }
+    }
+  ],
+  "browser": "159.0.8154.6",
+  "viewport": {
+    "width": 1280,
+    "height": 720
+  },
+  "deviceScaleFactor": 0.5,
+  "tier": "webgl2",
+  "backend": {
+    "version": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+    "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (LLVM 10.0.0) (0x0000C0DE)), SwiftShader driver)"
+  },
+  "buildId": "local-mxpu9lts",
+  "warmup": {
+    "cluesFound": 5,
+    "memoryBytes": 28225642,
+    "frameTime": {
+      "count": 983,
+      "meanMs": 43.72492370295014,
+      "p95Ms": 50.100000000000364,
+      "maxMs": 1566.6000000000001
+    }
+  },
+  "elapsedSeconds": 1838.875911042,
+  "memoryGrowthBytes": -2089890,
+  "peakMemoryGrowthBytes": 1005581
+}

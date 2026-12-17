@@ -101,6 +101,7 @@ export function installLoading({ events, uiRoot }: Pick<GameContext, 'events' | 
   });
   return {
     warm, frameDrawn,
+    visible: () => !screen.hidden,
     dismiss() {
       titleResources.disconnect();
       warm(undefined);
