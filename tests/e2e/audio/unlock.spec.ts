@@ -27,7 +27,11 @@ for (const input of ['key', 'pointer']) {
     });
     const scoreRequests: string[] = [];
     page.on('request', req => { if (/\/score-[^/]+\.js$/.test(req.url())) scoreRequests.push(req.url()); });
+    // Chromium grants user activation to Playwright's waitForFunction. Let
+    // audio initialize before polling the game so the first press stays real.
+    const initialized = page.waitForEvent('console', message => message.text().startsWith('Systems: '));
     await page.goto('/?tier=webgl2');
+    await initialized;
     await page.waitForFunction(() => window.__salt?.ready());
     await expect(page.locator('#state')).toHaveText('title');
     expect(await page.evaluate(() => window.firstGameContext?.state)).toBe('suspended');

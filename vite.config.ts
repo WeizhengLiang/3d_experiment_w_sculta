@@ -1,3 +1,4 @@
+import content from './content/strings/en.json' with { type: 'json' };
 import { gzipSync } from 'node:zlib';
 import preact from '@preact/preset-vite';
 import { defineConfig, type Plugin } from 'vite';
@@ -33,6 +34,9 @@ export default defineConfig({
   base: './',
   plugins: [preact(), reportTitleSize()],
   define: {
+    // Manifest validation needs the keys at boot. The language-specific values
+    // travel separately so each player downloads only their chosen case text.
+    __CONTENT_STRING_IDS__: JSON.stringify(Object.keys(content)),
     __BUILD_ID__: JSON.stringify(process.env.GITHUB_SHA?.slice(0, 12) ?? `local-${Date.now().toString(36)}`),
   },
 });

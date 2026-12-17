@@ -3,9 +3,9 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { CaseView } from '../case/schema';
 import type { AudioService } from '../core/system';
 import type { CaseText } from './case-text';
-import ui from './strings.en.json';
+import type { UIStrings } from '../i18n';
 
-export function Notebook({ view, copy }: { view: CaseView; copy: CaseText }) {
+export function Notebook({ view, copy, ui }: { ui: UIStrings; view: CaseView; copy: CaseText }) {
   const clues = view.clues.filter(c => c.found);
   const statements = view.statements.filter(s => s.heard);
   return <div class="salt-columns">
@@ -23,7 +23,8 @@ export function Notebook({ view, copy }: { view: CaseView; copy: CaseText }) {
   </div>;
 }
 
-export function Dialogue({ line, reduced, audio, next, backButton }: {
+export function Dialogue({ line, reduced, audio, next, backButton, ui }: {
+  ui: UIStrings;
   line: { characterId: string; text: string }; reduced: boolean; audio: AudioService; next?: () => void;
   backButton: RefObject<HTMLButtonElement | null>;
 }) {

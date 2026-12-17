@@ -1,13 +1,13 @@
 import { settingsSchema, type Settings } from '../core/settings';
-import ui from './strings.en.json';
+import { number, uiStrings } from '../i18n';
+import { LanguageControl } from './language';
 
 type Props = { settings: Settings; change: (settings: Settings) => void; saveError: boolean };
-const bindingLabels = new Map(Object.entries(ui.keyList).map(([action, entry]) => [action, entry.label]));
 
-function Range({ label, value, min, max, step, change }: {
-  label: string; value: number; min: number; max: number; step: number; change: (n: number) => void;
+function Range({ language, label, value, min, max, step, change }: {
+  language: string; label: string; value: number; min: number; max: number; step: number; change: (n: number) => void;
 }) {
-  const percent = Math.round(value * 100) + '%';
+  const percent = number(value, language, { style: 'percent' });
   return <label class="salt-range">
     <span>{label}</span><span aria-hidden="true" class="salt-value">{percent}</span>
     <input type="range" aria-label={label} aria-valuetext={percent}
@@ -17,20 +17,23 @@ function Range({ label, value, min, max, step, change }: {
 }
 
 export function SettingsPanel({ settings, change, saveError }: Props) {
+  const ui = uiStrings(settings.language);
+  const bindingLabels = new Map(Object.entries(ui.keyList).map(([action, entry]) => [action, entry.label]));
   const schema = settingsSchema.shape;
   const keys = settings.keyBindings;
   return <>
+    <LanguageControl language={settings.language} change={language => change({ ...settings, language })} />
     <div class="salt-preferences">
       <fieldset><legend>{ui.sound}</legend>
         <div class="salt-volume-grid">{schema.volumes.keyof().options.map(key => {
           const range = schema.volumes.shape[key];
-          return <Range key={key} label={ui.volumes[key]} value={settings.volumes[key]}
+          return <Range language={settings.language} key={key} label={ui.volumes[key]} value={settings.volumes[key]}
             min={range.minValue ?? 0} max={range.maxValue ?? 1} step={0.01}
             change={n => change({ ...settings, volumes: { ...settings.volumes, [key]: n } })} />;
         })}</div>
       </fieldset>
       <fieldset><legend>{ui.display}</legend>
-        <Range label={ui.textSize} value={settings.textSize} min={1} max={2} step={0.05}
+        <Range language={settings.language} label={ui.textSize} value={settings.textSize} min={1} max={2} step={0.05}
           change={textSize => change({ ...settings, textSize })} />
         {settingsSchema.pick({ reducedMotion: true, flashLimit: true, cameraShake: true }).keyof().options.map(key =>
           <label class="salt-check" key={key}>

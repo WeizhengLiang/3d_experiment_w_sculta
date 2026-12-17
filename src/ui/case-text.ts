@@ -1,14 +1,15 @@
 import type { Case } from '../case/schema';
-import ui from './strings.en.json';
+import { uiStrings } from '../i18n';
 
 // The runtime owns discovery and validation. The catalogue supplies only display text.
-export function makeCaseText(cases: Case[], strings: Record<string, string>) {
+export function makeCaseText(cases: Case[], strings: Record<string, string>, ui = uiStrings('en')) {
   function read(key: string | undefined, fallback: string) {
     return key && Object.hasOwn(strings, key) ? strings[key] : fallback;
   }
   return (id: string) => {
     const data = cases.find(c => c.id === id);
     return {
+      intro: read(data?.introTextId, ''),
       clue(id: string) {
         const clue = data?.clues.find(c => c.id === id);
         return { title: read(clue?.titleId, ui.clue), text: read(clue?.textId, '') };

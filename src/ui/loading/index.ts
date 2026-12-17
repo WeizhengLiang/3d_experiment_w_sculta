@@ -1,20 +1,26 @@
 import type { GameContext } from '../../core/system';
 import type { GameStateId } from '../../core/state';
 import { preloadCase, type AssetProgress } from '../../scene/preload';
+import { loadSettings } from '../../core/settings';
+import { format, number, uiStrings } from '../../i18n';
+import { byteCount } from './format';
 import './loading.css';
 
 export function installLoading({ events, uiRoot }: Pick<GameContext, 'events' | 'uiRoot'>) {
+  let language = loadSettings().language;
+  let ui = uiStrings(language);
+  const percent = (n: number) => number(n, language, { style: 'percent' });
   const screen = document.createElement('aside');
   screen.className = 'salt-loading';
   const caption = document.createElement('div');
   const bar = document.createElement('progress');
   bar.max = 100;
-  bar.setAttribute('aria-label', 'Loading progress');
+  bar.setAttribute('aria-label', ui.progress);
   const count = document.createElement('span');
   screen.append(caption, bar, count);
   uiRoot.after(screen);
-  // This hook runs after the entry bundle and renderer have loaded.
-  caption.textContent = 'Preparing the title…';
+  // Paint the boot caption while the renderer and selected catalog load.
+  caption.textContent = ui.prepareTitle;
   // Include the entry bundle as well as the title assets that finish after UI startup.
   let titleBytes = 0;
   const titleResources = new PerformanceObserver(list => {
@@ -23,7 +29,7 @@ export function installLoading({ events, uiRoot }: Pick<GameContext, 'events' | 
         titleBytes += entry.encodedBodySize;
       }
     }
-    count.textContent = titleBytes.toLocaleString() + ' bytes';
+    count.textContent = byteCount(language, titleBytes);
   });
   titleResources.observe({ type: 'resource', buffered: true });
 
@@ -35,14 +41,14 @@ export function installLoading({ events, uiRoot }: Pick<GameContext, 'events' | 
 
   function showCase() {
     screen.hidden = false;
-    caption.textContent = received ? 'Preparing the scene…' : 'Loading case…';
-    count.textContent = bytes.loaded.toLocaleString() + ' bytes';
+    caption.textContent = received ? ui.prepareScene : ui.loadCase;
+    count.textContent = byteCount(language, bytes.loaded);
     if (received) {
       bar.value = 99;
-      count.textContent += ' · 99%';
+      count.textContent = format(ui.almostReady, { bytes: count.textContent, percent: percent(0.99) });
     } else if (bytes.total && bytes.loaded < bytes.total) {
       bar.value = 100 * bytes.loaded / bytes.total;
-      count.textContent = `${bytes.loaded.toLocaleString()} / ${bytes.total.toLocaleString()} bytes`;
+      count.textContent = byteCount(language, bytes.loaded, bytes.total);
     } else {
       bar.removeAttribute('value');
     }
@@ -53,8 +59,8 @@ export function installLoading({ events, uiRoot }: Pick<GameContext, 'events' | 
     if (state !== 'title' && !(state === 'storm' && received)) return;
     titleResources.disconnect();
     bar.value = 100;
-    caption.textContent = 'Ready';
-    count.textContent = '100%';
+    caption.textContent = ui.ready;
+    count.textContent = percent(1);
     performance.mark('drawn-' + state);
     frame = requestAnimationFrame(() => { screen.hidden = true; });
   }
@@ -85,6 +91,18 @@ export function installLoading({ events, uiRoot }: Pick<GameContext, 'events' | 
     });
   }
 
+  const offSettings = events.on('settings:change', ({ settings }) => {
+    language = settings.language;
+    ui = uiStrings(language);
+    bar.setAttribute('aria-label', ui.progress);
+    if (bar.value === 100) {
+      caption.textContent = ui.ready;
+      count.textContent = percent(1);
+    } else if (state === 'boot' || state === 'title') {
+      caption.textContent = ui.prepareTitle;
+      count.textContent = byteCount(language, titleBytes);
+    } else if (!screen.hidden) showCase();
+  });
   const offState = events.on('state:change', ({ from, to }) => {
     state = to;
     cancelAnimationFrame(frame);
@@ -108,6 +126,7 @@ export function installLoading({ events, uiRoot }: Pick<GameContext, 'events' | 
       screen.hidden = true;
     },
     dispose() {
+      offSettings();
       offState();
       offStart();
       titleResources.disconnect();

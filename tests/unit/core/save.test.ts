@@ -31,3 +31,11 @@ it('allows play when browser storage denies access', () => {
   expect(loadSave(storage).message).toBeTruthy();
   expect(saveGame(freshSave(), storage)).toBe(false);
 });
+
+it('reports a damaged save in the language saved in the same storage', () => {
+  const storage = memoryStorage();
+  storage.setItem('salt.settings', JSON.stringify({ language: 'zh-Hans', volumes: { master: 1, music: 1, effects: 1, voice: 1 },
+    textSize: 1, reducedMotion: false, flashLimit: true, cameraShake: true, qualityTierOverride: null, keyBindings: {} }));
+  storage.setItem('salt.save', '{');
+  expect(loadSave(storage).message).toBe('存档已损坏或版本不兼容，游戏进度已重置。');
+});

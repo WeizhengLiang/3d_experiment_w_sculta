@@ -1,7 +1,11 @@
 import { z } from 'zod';
 import catalog from '../../content/strings/en.json' with { type: 'json' };
 
-export const objectNames: Readonly<Record<string, string>> = catalog;
+// Picking retains this token until focus changes. Resolve it at the live region
+// so a language change can update the currently announced item as well.
+declare const __CONTENT_STRING_IDS__: readonly string[];
+const keys = typeof __CONTENT_STRING_IDS__ === 'undefined' ? Object.keys(catalog) : __CONTENT_STRING_IDS__;
+export const objectNames: Readonly<Record<string, string>> = Object.fromEntries(keys.map(id => [id, id]));
 
 const id = z.string().min(1);
 const nameId = id.refine(key => Object.hasOwn(objectNames, key), 'Unknown object name in strings catalog');

@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { loadSettings } from './settings';
+import { uiStrings } from '../i18n';
 import { gameStates } from './state';
 
 const discoveries = z.record(z.string(), z.array(z.string()));
@@ -25,12 +27,18 @@ export function saveGame(save: SaveData, storage?: Pick<Storage, 'setItem'>): bo
   }
 }
 
-export function loadSave(storage?: Pick<Storage, 'getItem' | 'setItem'>): { save: SaveData; message?: string } {
+type SaveNotice = 'saveUnavailable' | 'saveReset';
+type LoadedSave = { save: SaveData; message?: string; messageId?: SaveNotice };
+function withNotice(save: SaveData, messageId: SaveNotice, storage?: Pick<Storage, 'getItem'>): LoadedSave {
+  return { save, messageId, message: uiStrings(loadSettings(storage).language)[messageId] };
+}
+
+export function loadSave(storage?: Pick<Storage, 'getItem' | 'setItem'>): LoadedSave {
   let raw: string | null;
   try {
     raw = (storage ?? localStorage).getItem(key);
   } catch {
-    return { save: freshSave(), message: 'Saved progress is unavailable.' };
+    return withNotice(freshSave(), 'saveUnavailable', storage);
   }
   if (raw === null) return { save: freshSave() };
   try {
@@ -38,7 +46,7 @@ export function loadSave(storage?: Pick<Storage, 'getItem' | 'setItem'>): { save
   } catch {
     const save = freshSave();
     saveGame(save, storage);
-    return { save, message: 'Saved progress was reset because it was damaged or used a different version.' };
+    return withNotice(save, 'saveReset', storage);
   }
 }
 
