@@ -1,6 +1,11 @@
-import { expect, it } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { freshSave, loadSave, saveGame, type SaveData } from '../../../src/core/save';
 import { memoryStorage } from './storage';
+
+// Without saved settings, notices use the browser language. Node reports the host
+// locale there, so pin English for the English assertions.
+beforeEach(() => { vi.stubGlobal('navigator', { languages: ['en-US'] }); });
+afterEach(() => { vi.unstubAllGlobals(); });
 
 it('round-trips progress, including discoveries from different cases', () => {
   const storage = memoryStorage();

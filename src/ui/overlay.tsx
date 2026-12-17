@@ -21,9 +21,15 @@ export function Overlay({ ctx, loading }: { ctx: GameContext; loading: ReturnTyp
   const runtime = ctx.services.get('caseRuntime');
   const audio = ctx.services.get('audio');
   const [settings, setSettings] = useState(() => ctx.settings.load());
+  // Event handlers can run before the next render. They read and write these copies.
+  const currentSettings = useRef(settings);
   const [saveError, setSaveError] = useState(false);
   const [state, setState] = useState(ctx.state.state);
   const [layer, setLayer] = useState<Layer | null>(null);
+  const currentLayer = useRef(layer);
+  currentLayer.current = layer;
+  // True while the storm waits in pause behind a Settings panel opened during the case intro.
+  const stormHeld = useRef(false);
   const [draft, setDraft] = useState(blankBoard);
   const [deduction, setDeduction] = useState<{ correct: boolean; feedbackId: string } | null>(null);
   const previousLayer = useRef<Layer | null>(null);
@@ -75,9 +81,15 @@ export function Overlay({ ctx, loading }: { ctx: GameContext; loading: ReturnTyp
     const off = [
       ctx.events.on('state:change', ({ from, to }) => {
         if (to === 'pause') resumeState.current = from;
+        else stormHeld.current = false;
         setState(to);
         previousLayer.current = null;
         setLayer(current => current?.kind === 'settings' ? current : null);
+        // Settings stays open while the case loads. Hold the storm until it closes, so the
+        // player still sees the collapse that leaves the evidence.
+        if (from === 'caseIntro' && to === 'storm' && currentLayer.current?.kind === 'settings') {
+          stormHeld.current = ctx.state.goto('pause');
+        }
         // Let the case flow finish its storm and settle the evidence before reopening a saved panel.
         if (to === 'investigate') {
           const destination = savedDestination.current;
@@ -103,7 +115,10 @@ export function Overlay({ ctx, loading }: { ctx: GameContext; loading: ReturnTyp
       ctx.events.on('deduction:result', ({ caseId, correct, feedbackId }) => {
         if (caseId === runtime.view().caseId) setDeduction({ correct, feedbackId });
       }),
-      ctx.events.on('settings:change', ({ settings }) => setSettings(settings)),
+      ctx.events.on('settings:change', ({ settings }) => {
+        currentSettings.current = settings;
+        setSettings(settings);
+      }),
     ];
     return () => {
       off.forEach(stop => stop());
@@ -131,7 +146,10 @@ export function Overlay({ ctx, loading }: { ctx: GameContext; loading: ReturnTyp
   }, [screen, statementId]);
 
   function back() {
-    if (layer?.kind === 'settings' && previousLayer.current) {
+    if (layer?.kind === 'settings' && stormHeld.current && state === 'pause') {
+      setLayer(null);
+      ctx.state.goto(resumeState.current);
+    } else if (layer?.kind === 'settings' && previousLayer.current) {
       focusAfterClose.current = 'settings';
       setLayer(previousLayer.current);
       previousLayer.current = null;
@@ -174,6 +192,9 @@ export function Overlay({ ctx, loading }: { ctx: GameContext; loading: ReturnTyp
     const validated = settingsSchema.parse(next);
     setSaveError(!ctx.settings.save(validated));
     ctx.events.emit({ type: 'settings:change', payload: { settings: validated } });
+  }
+  function changeLanguage(language: string) {
+    changeSettings({ ...currentSettings.current, language });
   }
 
   function enterHub() {
@@ -245,7 +266,8 @@ export function Overlay({ ctx, loading }: { ctx: GameContext; loading: ReturnTyp
     case 'settings':
       heading = ui.settings;
       close = true;
-      body = <SettingsPanel settings={{ ...settings, textSize }} change={changeSettings} saveError={saveError} />;
+      body = <SettingsPanel settings={{ ...settings, textSize }} change={changeSettings} changeLanguage={changeLanguage}
+        saveError={saveError} />;
       break;
     case 'pause':
       heading = ui.paused;

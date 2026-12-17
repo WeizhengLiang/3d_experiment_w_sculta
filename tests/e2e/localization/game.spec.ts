@@ -4,8 +4,35 @@ import zh from '../../../src/ui/strings.zh-Hans.json' with { type: 'json' };
 import puzzle from '../../../content/cases/case1.json' with { type: 'json' };
 import { examineClues } from '../hub/examine-clues';
 
+type Listening = Window & { spoken?: string[] };
+
+// Each focus change replaces the live region's text. Record every announcement so an
+// audit also covers the objects that were passed over between two audits.
+function listen() {
+  const spoken: string[] = (window as Listening).spoken = [];
+  new MutationObserver(records => {
+    for (const { target, addedNodes } of records) {
+      const region = target instanceof Element ? target : target.parentElement;
+      if (!region?.matches('#scene + [aria-live]')) continue;
+      if (target.nodeType === Node.TEXT_NODE && target.textContent) spoken.push(target.textContent);
+      for (const node of addedNodes) if (node.textContent) spoken.push(node.textContent);
+    }
+  }).observe(document, { subtree: true, childList: true, characterData: true });
+}
+
+// Returns, and forgets, the announcements made since the last call.
+async function announcements(page: Page) {
+  // Observer records arrive in a microtask after the change.
+  return page.evaluate(() => Promise.resolve().then(() => (window as Listening).spoken?.splice(0) ?? []));
+}
+
+const latinWords = (s: string) => s.match(/[A-Za-z]{3,}/g)?.filter(word =>
+  !['Esc', 'Tab', 'Shift', 'Space', 'Enter'].includes(word)) ?? [];
+
 async function inspect(page: Page, chinese: boolean) {
   await page.evaluate(() => document.fonts.ready);
+  const spoken = await announcements(page);
+  if (chinese) expect(spoken.flatMap(latinWords), 'Announcements: ' + spoken.join(' | ')).toEqual([]);
   const issues = await page.evaluate(chinese => {
     const failures = [];
     const words = (s: string) => s.match(/[A-Za-z]{3,}/g)?.filter(word =>
@@ -46,6 +73,7 @@ for (const mode of ['Chinese from title', 'switch in investigation', 'English th
           flashLimit: true, cameraShake: true, volumes: { master: 1, music: 1, voice: 1, effects: 1 },
           qualityTierOverride: null, keyBindings: {} }));
       }, { startChinese, size });
+      await page.addInitScript(listen);
       const button = (name: string) => page.getByRole('button', { name, exact: true });
       const action = (id: string) => page.locator('[data-action="' + id + '"]');
       let chinese = startChinese;
@@ -90,6 +118,8 @@ for (const mode of ['Chinese from title', 'switch in investigation', 'English th
       await expect(language.locator('option')).toHaveText(['English', '简体中文']);
       await audit();
       if (mode === 'switch in investigation') {
+        // Everything announced from here on is audited as Chinese.
+        await announcements(page);
         await language.selectOption('zh-Hans');
         chinese = true;
         await expect(page.locator('html')).toHaveAttribute('lang', 'zh-Hans');
@@ -103,6 +133,10 @@ for (const mode of ['Chinese from title', 'switch in investigation', 'English th
       await expect(page.locator('#scene + [aria-live]')).toHaveText(chinese ? /\p{Script=Han}/u : /[a-z]/i);
       await inspect(page, chinese);
       await examineClues(page, puzzle.clues);
+      const spoken = await announcements(page);
+      // The sweep names at least every clue piece, and every name is in the game language.
+      expect(spoken.length).toBeGreaterThanOrEqual(new Set(puzzle.clues.map(clue => clue.objectId)).size);
+      for (const name of spoken) expect(name).toMatch(chinese ? /^[^A-Za-z]*\p{Script=Han}[^A-Za-z]*$/u : /[a-z]/i);
       for (const actor of puzzle.characters) {
         await action('talk-' + actor.id).click();
         await expect(page.locator('.salt-line')).toHaveText(chinese ? /\p{Script=Han}/u : /[a-z]/i);
@@ -223,4 +257,86 @@ test('a fresh Chinese browser sees localized progress before the UI bundle, then
   } finally {
     release();
   }
+});
+
+test('a language chosen while its text downloads still applies after Settings closes', async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(navigator, 'languages', { value: ['en-US'] }));
+  let release!: () => void;
+  const waiting = new Promise<void>(resolve => { release = resolve; });
+  await page.route(/\/zh-Hans-[^/]+\.js$/, async route => { await waiting; await route.continue(); });
+  try {
+    await page.goto('/?tier=webgl2');
+    await page.locator('[data-action=settings]').click();
+    await page.getByRole('combobox', { name: en.language, exact: true }).selectOption('zh-Hans');
+    await page.getByRole('button', { name: en.back, exact: true }).click();
+    await expect(page.getByRole('heading', { name: en.title })).toBeVisible();
+    release();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'zh-Hans');
+    await expect(page.getByRole('heading', { name: zh.title })).toBeVisible();
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem('salt.settings')!).language)).toBe('zh-Hans');
+  } finally {
+    release();
+  }
+});
+
+test('Settings opened during the case intro holds the storm until it closes', async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(navigator, 'languages', { value: ['en-US'] }));
+  let release!: () => void;
+  const waiting = new Promise<void>(resolve => { release = resolve; });
+  await page.route('**/assets/pump-house-*.json', async route => { await waiting; await route.continue(); });
+  const state = () => page.evaluate(() => window.__salt!.state());
+  try {
+    await page.goto('/?tier=webgl2');
+    await page.locator('[data-action=start]').click();
+    await page.locator('[data-state=open]').click();
+    await page.locator('[data-action=settings]').click();
+    await page.getByRole('combobox', { name: en.language, exact: true }).selectOption('zh-Hans');
+    await expect(page.getByRole('heading', { name: zh.settings })).toBeVisible();
+    release();
+    await page.waitForFunction(() => window.__salt!.state() === 'pause');
+    // Longer than the whole storm. Nothing moves while Settings covers it.
+    await page.evaluate(() => window.__salt!.step(1800));
+    expect(await state()).toBe('pause');
+    await expect(page.getByRole('heading', { name: zh.settings })).toBeVisible();
+    const whileHeld = await page.evaluate(() => {
+      const events = window.__salt!.events.map(e => e.type === 'state:change' ? e.type + ':' + e.payload.to : e.type);
+      return events.slice(events.lastIndexOf('state:change:pause') + 1);
+    });
+    expect(whileHeld).not.toContain('storm:phase');
+    expect(whileHeld).not.toContain('break');
+    await page.getByRole('button', { name: zh.back, exact: true }).click();
+    expect(await state()).toBe('storm');
+    await expect(page.locator('[data-action=pause]')).toBeVisible();
+    await page.evaluate(() => window.__salt!.step(1800));
+    await page.waitForFunction(() => window.__salt!.state() === 'investigate');
+    expect(await page.evaluate(() => window.__salt!.events.some(e => e.type === 'storm:phase'))).toBe(true);
+  } finally {
+    release();
+  }
+});
+
+test('menus that fail to download leave the language and a retry within reach', async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(navigator, 'languages', { value: ['en-US'] }));
+  // The preload helper and the import itself both request the chunk.
+  let online = false;
+  await page.route(/\/overlay-[^/]+\.js$/, route => online ? route.continue() : route.abort());
+  const check = async (chinese: boolean) => {
+    for (const [width, height] of [[1920, 1080], [1280, 720]]) {
+      await page.setViewportSize({ width, height });
+      await inspect(page, chinese);
+    }
+  };
+  await page.goto('/?tier=webgl2');
+  const language = page.getByRole('combobox', { name: en.language, exact: true });
+  await expect(language).toBeVisible();
+  await expect(page.locator('[data-action=start]')).toHaveCount(0);
+  await check(false);
+  await language.selectOption('zh-Hans');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'zh-Hans');
+  await expect(page.getByRole('alert').filter({ hasText: zh.systemName })).toBeVisible();
+  await check(true);
+  online = true;
+  await page.getByRole('button', { name: zh.retry, exact: true }).click();
+  await expect(page.getByRole('heading', { name: zh.title })).toBeVisible();
+  await expect(page.locator('[data-action=start]')).toBeVisible();
 });

@@ -13,7 +13,7 @@ import { StateMachine, type GameStateId } from './core/state';
 import { ServiceRegistry, SystemRunner, type GameContext, type GameSystem, type Services } from './core/system';
 import { requestedTier, resolveTier } from './core/tier';
 import { beginLoading, loadingScreen } from './ui/system';
-import { format, number, uiStrings } from './i18n';
+import { buildLabel, format, uiStrings } from './i18n';
 import { prepareContent } from './i18n/content';
 import { LanguageControl } from './ui/language';
 import titlePoster from './ui/loading/title-poster.avif';
@@ -78,26 +78,31 @@ async function boot() {
   if (messageId) notices.push(ui => ui[messageId]);
   const machine = new StateMachine(bus);
   let titleLoaded = false;
+  // The menus download after the entry bundle. If they fail, the HUD keeps the language
+  // switchable and offers a reload, which keeps the saved settings.
+  let menusFailed = false;
+  function changeLanguage(language: string) {
+    settings = { ...settings, language };
+    settingsStore.save(settings);
+    bus.emit({ type: 'settings:change', payload: { settings } });
+  }
   function drawHud() {
     const ui = uiStrings(settings.language);
     canvas.setAttribute('aria-label', machine.state === 'hub' ? ui.hub :
       machine.state === 'title' && titleLoaded ? ui.titleCanvas : ui.canvas);
-    // Show the same build identifier in decimal in the Chinese HUD. Local ids
-    // encode the timestamp in base 36 and release ids are 12 hexadecimal digits.
-    const local = __BUILD_ID__.startsWith('local-');
-    const id = local ? __BUILD_ID__.slice(6) : __BUILD_ID__;
-    const build = settings.language === 'en' ? id :
-      number(parseInt(id, local ? 36 : 16), settings.language, { useGrouping: false });
     render(h('div', null,
       previousCrash && machine.state === 'title' && h('p', { role: 'alert' },
         canContinue
           ? ui.crashContinue
           : ui.crashStart),
       ...notices.map(notice => h('p', { role: 'alert' }, notice(ui))),
+      menusFailed && h('p', { style: { pointerEvents: 'auto' } },
+        h(LanguageControl, { language: settings.language, change: changeLanguage }),
+        h('button', { 'data-action': 'retry', onClick: () => location.reload() }, ui.retry)),
       h('footer', null,
         import.meta.env.VITE_TEST_HOOKS === '1' &&
           h('span', { id: 'state', 'aria-label': ui.currentState }, ui.states[machine.state]),
-        h('span', { id: 'build', style: { marginInlineStart: 'auto' } }, format(local ? ui.localBuild : ui.build, { id: build })),
+        h('span', { id: 'build', style: { marginInlineStart: 'auto', whiteSpace: 'nowrap' } }, buildLabel(__BUILD_ID__, settings.language)),
       ),
     ), hud);
   }
@@ -196,6 +201,7 @@ async function boot() {
   const systems = new SystemRunner(ctx, Object.values(modules));
   const ids = await systems.init((id, error) => {
     report('startup', error);
+    menusFailed ||= id === 'ui';
     showNotice(ui => format(ui.systemError, {
       system: settings.language === 'en' ? id : ui.systemName,
       detail: settings.language === 'en' ? String(error instanceof Error ? error.message : error) : ui.errorDetail,

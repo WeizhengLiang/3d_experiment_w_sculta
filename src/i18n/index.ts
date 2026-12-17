@@ -28,3 +28,13 @@ export function format(pattern: string, values: Record<string, string>) {
 export function number(value: number, language: string, options?: Intl.NumberFormatOptions) {
   return new Intl.NumberFormat(language, options).format(value);
 }
+
+// Release ids are commit prefixes and local ids are local-<base 36 time>. Every language
+// shows the same characters, which match the error reports. Outside English they come in
+// pairs, so a run of hexadecimal letters never reads as a Latin word.
+export function buildLabel(buildId: string, language: string) {
+  const ui = uiStrings(language);
+  const local = buildId.startsWith('local-');
+  const id = local ? buildId.slice('local-'.length) : buildId;
+  return format(local ? ui.localBuild : ui.build, { id: language === 'en' ? id : id.match(/.{1,2}/g)?.join(' ') ?? '' });
+}

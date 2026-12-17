@@ -14,7 +14,8 @@ async function open(page: Page, { size = 1, save, reducedMotion = true, holdStor
     localStorage.setItem('salt.settings', JSON.stringify(settings));
     if (save) localStorage.setItem('salt.save', JSON.stringify(save));
   }, {
-    settings: { ...defaultSettings(), keyBindings, textSize: size, reducedMotion }, save,
+    // These panels assert English copy. Node's default follows the host locale.
+    settings: { ...defaultSettings(), language: 'en', keyBindings, textSize: size, reducedMotion }, save,
   });
   await page.route(url => url.pathname.endsWith('/content/dioramas/pump-house.json') && !url.searchParams.has('import'), route => route.fulfill({
     json: { ...diorama, id: 'pump-house', models: [{ ...diorama.models[1], id: 'keeper' }, diorama.models[0]] },

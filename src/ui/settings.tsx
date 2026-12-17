@@ -2,7 +2,11 @@ import { settingsSchema, type Settings } from '../core/settings';
 import { number, uiStrings } from '../i18n';
 import { LanguageControl } from './language';
 
-type Props = { settings: Settings; change: (settings: Settings) => void; saveError: boolean };
+type Props = {
+  settings: Settings; change: (settings: Settings) => void; saveError: boolean;
+  // A language applies once its text loads, which can be after this panel closes.
+  changeLanguage: (language: string) => void;
+};
 
 function Range({ language, label, value, min, max, step, change }: {
   language: string; label: string; value: number; min: number; max: number; step: number; change: (n: number) => void;
@@ -16,13 +20,13 @@ function Range({ language, label, value, min, max, step, change }: {
   </label>;
 }
 
-export function SettingsPanel({ settings, change, saveError }: Props) {
+export function SettingsPanel({ settings, change, changeLanguage, saveError }: Props) {
   const ui = uiStrings(settings.language);
   const bindingLabels = new Map(Object.entries(ui.keyList).map(([action, entry]) => [action, entry.label]));
   const schema = settingsSchema.shape;
   const keys = settings.keyBindings;
   return <>
-    <LanguageControl language={settings.language} change={language => change({ ...settings, language })} />
+    <LanguageControl language={settings.language} change={changeLanguage} />
     <div class="salt-preferences">
       <fieldset><legend>{ui.sound}</legend>
         <div class="salt-volume-grid">{schema.volumes.keyof().options.map(key => {

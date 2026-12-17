@@ -6,46 +6,72 @@ function json(path: string): unknown {
   return JSON.parse(readFileSync(path, 'utf8'));
 }
 
-function leaves(value: unknown, prefix = '', stringsOnly = true): [string, string][] {
-  if (typeof value === 'string') return [[prefix, value]];
+// Paths keep their segments apart: the literal key "pump.title" and the nested
+// path pump › title are different lookups at runtime.
+function leaves(value: unknown, path: string[] = [], stringsOnly = true): [string[], string][] {
+  if (typeof value === 'string') return [[path, value]];
   if (!value || typeof value !== 'object') {
-    if (stringsOnly) throw new Error('Expected strings at ' + prefix);
+    if (stringsOnly) throw new Error('Expected strings at ' + path.join(' › '));
     return [];
   }
-  return Object.entries(value).flatMap(([key, child]) => leaves(child, prefix ? prefix + '.' + key : key, stringsOnly));
+  return Object.entries(value).flatMap(([key, child]) => leaves(child, [...path, key], stringsOnly));
+}
+
+// Content text is looked up by id, so its catalogs map each id straight to a string.
+function contentCatalog(value: unknown, name: string): Record<string, string> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error(name + ' is not an object');
+  for (const [id, text] of Object.entries(value)) {
+    if (typeof text !== 'string') throw new Error(name + ': ' + id + ' is not a string');
+  }
+  return value as Record<string, string>;
 }
 
 function checkPair(en: unknown, zh: unknown) {
-  const source = new Map(leaves(en));
-  const translation = new Map(leaves(zh));
-  for (const [key, original] of source) {
-    const value = translation.get(key);
-    expect(value, 'Missing Chinese key: ' + key).toBeDefined();
-    expect(value?.trim(), 'Empty Chinese key: ' + key).toBeTruthy();
-    expect(value, key).not.toBe(original);
+  const paths = (catalog: unknown) => new Map(leaves(catalog).map(([path, text]) => [JSON.stringify(path), { path, text }]));
+  const source = paths(en);
+  const translation = paths(zh);
+  for (const [key, { path, text: original }] of source) {
+    const name = path.join(' › ');
+    const value = translation.get(key)?.text;
+    expect(value, 'Missing Chinese key: ' + name).toBeDefined();
+    expect(value?.trim(), 'Empty Chinese key: ' + name).toBeTruthy();
+    expect(value, name).not.toBe(original);
     const slots = (s: string) => [...s.matchAll(/\{(\w+)\}/g)].map(m => m[1]).sort();
-    expect(slots(value!), 'Placeholders: ' + key).toEqual(slots(original));
+    expect(slots(value!), 'Placeholders: ' + name).toEqual(slots(original));
   }
   expect([...translation.keys()].sort()).toEqual([...source.keys()].sort());
 }
 
-for (const pattern of ['src/ui/strings.LOCALE.json', 'content/strings/LOCALE.json']) {
-  it('has complete, distinct translations and matching placeholders in ' + pattern, () => {
-    checkPair(json(pattern.replace('LOCALE', 'en')), json(pattern.replace('LOCALE', 'zh-Hans')));
-  });
-}
+const content = (language: string) =>
+  contentCatalog(json('content/strings/' + language + '.json'), 'content/strings/' + language + '.json');
+
+it('has complete, distinct translations and matching placeholders in src/ui/strings.LOCALE.json', () => {
+  checkPair(json('src/ui/strings.en.json'), json('src/ui/strings.zh-Hans.json'));
+});
+
+it('has complete, distinct translations and matching placeholders in the flat content/strings/LOCALE.json', () => {
+  checkPair(content('en'), content('zh-Hans'));
+});
 
 it('rejects a planted missing translation', () => {
   expect(() => checkPair({ notebook: 'Notebook' }, {})).toThrow('Missing Chinese key: notebook');
 });
 
+it('rejects a planted nested path in place of a literal id', () => {
+  expect(() => checkPair({ 'pump.title': 'The pump house' }, { pump: { title: '泵房' } }))
+    .toThrow('Missing Chinese key: pump.title');
+  expect(() => contentCatalog({ pump: { title: '泵房' } }, 'planted')).toThrow('planted: pump is not a string');
+});
+
 it('resolves every authored name, title, intro, clue, statement and clickable fragment', () => {
-  const catalogs = ['en', 'zh-Hans'].map(lang => new Map(leaves(json('content/strings/' + lang + '.json'))));
+  const catalogs = ['en', 'zh-Hans'].map(content);
   for (const folder of ['content/cases', 'content/dioramas']) {
     for (const file of readdirSync(folder, { recursive: true, encoding: 'utf8' }).filter(f => f.endsWith('.json'))) {
-      for (const [key, id] of leaves(json(join(folder, file)), '', false)) {
-        if (/(?:^|\.)(?:nameId|titleId|textId)$|^(?:title|introTextId)$|\.clickablePieces\./.test(key)) {
-          for (const catalog of catalogs) expect(catalog.get(id)?.trim(), file + ': ' + id).toBeTruthy();
+      for (const [path, id] of leaves(json(join(folder, file)), [], false)) {
+        const field = path.at(-1)!;
+        if (['nameId', 'titleId', 'textId'].includes(field) || (path.length === 1 && ['title', 'introTextId'].includes(field)) ||
+          path.slice(1, -1).includes('clickablePieces')) {
+          for (const catalog of catalogs) expect(Object.hasOwn(catalog, id) && catalog[id].trim(), file + ': ' + id).toBeTruthy();
         }
       }
     }
@@ -54,10 +80,9 @@ it('resolves every authored name, title, intro, clue, statement and clickable fr
 
 it('uses the glossary names for the witnesses in both cases', () => {
   const glossary = readFileSync('content/strings/glossary.zh-Hans.md', 'utf8');
-  const en = new Map(leaves(json('content/strings/en.json')));
-  const zh = new Map(leaves(json('content/strings/zh-Hans.json')));
-  for (const [key, name] of en) {
-    if (key.endsWith('.name')) expect(glossary).toMatch(new RegExp(name + '[^\n]*' + zh.get(key)));
+  const zh = content('zh-Hans');
+  for (const [key, name] of Object.entries(content('en'))) {
+    if (key.endsWith('.name')) expect(glossary).toMatch(new RegExp(name + '[^\n]*' + zh[key]));
   }
 });
 
@@ -75,7 +100,7 @@ it('formats byte counts with the selected language and its translated units', as
 });
 
 it('retains the observations that distinguish the two solutions from witness guesses', () => {
-  const text = new Map(leaves(json('content/strings/zh-Hans.json')));
+  const text = new Map(Object.entries(content('zh-Hans')));
   const observations: Record<string, RegExp[]> = {
     'pump.clue.drift.text': [/尘土.*向东/, /西柱/, /柱脚往东/],
     'pump.clue.splinters.text': [/两头/, /雪松/, /平整的断面/, /深浅不一/, /折断/],

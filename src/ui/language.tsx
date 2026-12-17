@@ -1,21 +1,19 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { prepareContent } from '../i18n/content';
+import { chooseLanguage } from '../i18n/content';
 import { languages, uiStrings } from '../i18n';
 
+// `change` must apply the language to the current settings when it runs. The
+// choice can complete after this control has closed.
 export function LanguageControl({ language, change }: { language: string; change: (language: string) => void }) {
-  const onChange = useRef(change);
-  onChange.current = change;
-  const selection = useRef(0);
   const [failed, setFailed] = useState(false);
-  useEffect(() => () => { selection.current++; }, []);
+  const open = useRef(true);
+  useEffect(() => () => { open.current = false; }, []);
   async function select(value: string) {
-    const request = ++selection.current;
     setFailed(false);
     try {
-      await prepareContent(value);
-      if (request === selection.current) onChange.current(value);
+      await chooseLanguage(value, change);
     } catch {
-      if (request === selection.current) setFailed(true);
+      if (open.current) setFailed(true);
     }
   }
   return <label class="salt-select">{uiStrings(language).language}
