@@ -30,6 +30,8 @@ async function inspect(page: Page, chinese: boolean) {
 
 async function capture(page: Page, info: TestInfo, name: string) {
   await page.locator('.salt-paper').evaluateAll(panels => panels.forEach(panel => panel.scrollTop = 0));
+  // A viewport change clears the canvas, and a paused browser clock draws no new frame.
+  await page.evaluate(() => window.__salt!.step(0));
   await page.screenshot({ path: info.outputPath(name + '.png') });
 }
 
@@ -56,6 +58,7 @@ for (const mode of ['Chinese from title', 'switch in investigation', 'English th
       };
       const fonts: string[] = [];
       page.on('request', req => { if (req.resourceType() === 'font') fonts.push(req.url()); });
+      await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
       await page.goto('/?tier=webgl2');
       await page.waitForFunction(() => window.__salt?.ready());
       await page.evaluate(() => window.__salt!.pauseClock());
@@ -73,6 +76,10 @@ for (const mode of ['Chinese from title', 'switch in investigation', 'English th
       await audit('hub');
       await page.locator('[data-state=open]').click();
       await page.waitForFunction(() => window.__salt?.state() === 'storm');
+      // The game clock is paused, but the browser still draws the diorama on every animation
+      // frame. On a CI runner, software WebGL then starves every later action. Once the case
+      // has loaded, let only explicit game steps redraw it.
+      await page.clock.pauseAt(new Date('2026-01-01T01:00:00Z'));
       await page.evaluate(() => window.__salt!.step(1800));
       await expect(action('notebook')).toBeVisible();
       await audit();
@@ -145,8 +152,10 @@ test.describe('loading and recovery', () => {
       let failCase!: () => void;
       const pendingCase = new Promise<void>(done => { failCase = done; });
       await page.route('**/assets/pump-house-*.json', async route => { await pendingCase; await route.fulfill({ status: 503 }); });
+      // End at the configured viewport. The diorama keeps drawing here, and software WebGL
+      // at 1920 × 1080 can delay the next action past its timeout.
       const check = async (chinese: boolean) => {
-        for (const [width, height] of [[1280, 720], [1920, 1080]]) {
+        for (const [width, height] of [[1920, 1080], [1280, 720]]) {
           await page.setViewportSize({ width, height });
           await inspect(page, chinese);
         }
