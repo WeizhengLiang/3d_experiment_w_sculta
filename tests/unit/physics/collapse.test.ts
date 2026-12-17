@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { Box3, BoxGeometry, Group, InstancedMesh, Raycaster, Vector3, Mesh, MeshStandardMaterial, PerspectiveCamera, Scene } from 'three/webgpu';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, expect, it, onTestFinished, vi } from 'vitest';
+import { CaseFlow } from '../../../src/case/flow';
+import { caseSchema } from '../../../src/case/schema';
 import { GameClock } from '../../../src/core/clock';
 import { EventBus } from '../../../src/core/events';
 import { saveStore } from '../../../src/core/save';
@@ -9,6 +11,7 @@ import { StateMachine } from '../../../src/core/state';
 import { ServiceRegistry, type GameContext, type GameSystem } from '../../../src/core/system';
 import { collapseTrackSchema } from '../../../src/physics/track';
 import physics from '../../../src/physics/system';
+import pumpHouse from '../../fixtures/pump-house.json';
 
 const system: GameSystem = physics;
 const track = {
@@ -66,6 +69,46 @@ it.each(['./assets/tracks/pump.json?v=2', '/tracks/stack?take=1'])('loads the ca
   ctx.state.goto('hub');
   await collapse.prepare(url);
   expect(fetchTrack).toHaveBeenCalledWith(url, expect.anything());
+});
+
+it('fetches and parses a case track with an opening hold once, then plays the moved hold', async () => {
+  const group = track.breaks[0];
+  // Samples for frames 1-7. The piece rests at x = 3 on frames 2-4, so frames 3-4 can move to the opening.
+  const frames = [2, 3, 3, 3, 4, 5, 6].map(x => [x, 3, 4, 0, 0, 0, 1]);
+  const { ctx, intact, fetchTrack } = setup({
+    ...track, frameCount: 8, breaks: [{ ...group, pieces: [{ ...group.pieces[0], frames }] }],
+  });
+  const parse = vi.spyOn(collapseTrackSchema, 'parse');
+  onTestFinished(() => parse.mockRestore());
+  vi.spyOn(ctx.services.get('diorama'), 'load').mockResolvedValue({
+    id: 'held', sizeM: [8, 6], models: [], light: 'calm',
+    camera: { target: [2, 1, 3], distance: 10, pitchDeg: 45, yawDeg: 0, orbitLimitDeg: 90, zoom: [1, 2] },
+  });
+  const data = caseSchema.parse({ ...pumpHouse, storm: { ...pumpHouse.storm, trackUrl: './tracks/held.json#openingHold=3-5' } });
+  const flow = new CaseFlow(ctx, data);
+  onTestFinished(() => flow.dispose());
+  const impacts: number[] = [];
+  ctx.events.on('impact', () => impacts.push(Math.round(ctx.clock.elapsedSeconds * 60)));
+  ctx.state.goto('hub');
+  await flow.start();
+  expect(ctx.state.state).toBe('storm');
+  expect(fetchTrack).toHaveBeenCalledOnce();
+  expect(fetchTrack).toHaveBeenCalledWith('./tracks/held.json', expect.anything());
+  expect(parse).toHaveBeenCalledOnce();
+
+  ctx.clock.step(2);
+  expect(intact.visible).toBe(true);
+  ctx.clock.step(1);
+  expect(intact.visible).toBe(false);
+  const top = ctx.scene.getObjectByName('top');
+  if (!top) throw new Error('Missing piece');
+  const xs = [top.position.x];
+  for (let i = 0; i < 4; i++) {
+    ctx.clock.step(1);
+    xs.push(top.position.x);
+  }
+  expect(xs).toEqual([2, 3, 4, 5, 6]);
+  expect(impacts).toEqual([4]);
 });
 
 it('batches a full cap of chips across face layouts and draws an uncut box once', async () => {

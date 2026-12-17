@@ -17,18 +17,18 @@ function stormGame() {
   return gameState;
 }
 
-it('plays before skipping a pre-peak collapse and leaves investigation at dusk', async () => {
+it('starts playback on storm entry and skips the running track when leaving early', async () => {
   const { ctx, runtime, data } = stormGame();
   const collapse = ctx.services.get('collapse');
-  const play = vi.spyOn(collapse, 'play');
+  const play = vi.spyOn(collapse, 'play').mockReturnValue(new Promise<void>(() => {}));
   const skip = vi.spyOn(collapse, 'skip');
   const light = vi.spyOn(ctx.services.get('look'), 'setLight');
   const phases: string[] = [];
   ctx.events.on('storm:phase', ({ phase }) => phases.push(phase));
   const intensity = vi.spyOn(ctx.services.get('audio'), 'setStormIntensity');
   await runtime.start(data.id);
+  expect(play).toHaveBeenCalledOnce();
   ctx.clock.step(60);
-  expect(play).not.toHaveBeenCalled();
   ctx.state.goto('investigate');
   expect(play).toHaveBeenCalledOnce();
   expect(play).toHaveBeenCalledBefore(skip);
@@ -83,7 +83,7 @@ it('completes a storm on the game clock when effects are absent', async () => {
   expect(phase).not.toHaveBeenCalled();
 });
 
-it('loads and prepares at intro, plays once at peak, investigates, deduces, then replays at result', async () => {
+it('loads and prepares at intro, plays once from storm entry, investigates, deduces, then replays at result', async () => {
   const { ctx, runtime, data } = stormGame();
   const calls: string[] = [];
   const states: string[] = [];
@@ -138,7 +138,7 @@ it('loads and prepares at intro, plays once at peak, investigates, deduces, then
   ]);
   expect(calls).toEqual([
     'load pump-house in caseIntro', 'light calm', 'focus 2,1,3', `prepare ${data.storm.trackUrl} in caseIntro`,
-    'calm', 'volume 0.08', 'light storm', 'build', 'volume 0.48', 'peak', 'volume 1', 'play in storm',
+    'calm', 'volume 0.08', 'play in storm', 'light storm', 'build', 'volume 0.48', 'peak', 'volume 1',
     'settle', 'volume 0.28', 'light calm', 'after', 'volume 0', 'light dusk', 'play in caseResult',
   ]);
   expect(ctx.save.load().save.currentState).toBe('hub');

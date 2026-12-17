@@ -1,0 +1,264 @@
+{
+  "id": "caravan-stop",
+  "sizeM": [
+    15,
+    11
+  ],
+  "light": "calm",
+  "camera": {
+    "target": [
+      -0.25,
+      0.65,
+      -0.6
+    ],
+    "distance": 21.5,
+    "pitchDeg": 35,
+    "yawDeg": 10,
+    "orbitLimitDeg": 65,
+    "zoom": [
+      6,
+      27
+    ]
+  },
+  "models": [
+    {
+      "id": "caravan-cart",
+      "url": "./assets/pieces/caravan-cart-rig.glb",
+      "at": [
+        -2.7,
+        0,
+        0
+      ],
+      "rotDeg": [
+        0,
+        90,
+        0
+      ],
+      "material": "wood",
+      "breakable": {
+        "piecesUrl": "./assets/pieces/caravan-cart.glb",
+        "kind": "snap",
+        "clickablePieces": {
+          "cart-wheel-west": "caravan.object.wheel"
+        }
+      }
+    },
+    {
+      "id": "market-stall",
+      "url": "./assets/pieces/market-stall-rig.glb",
+      "at": [
+        2,
+        0,
+        0
+      ],
+      "rotDeg": [
+        0,
+        0,
+        0
+      ],
+      "material": "cloth",
+      "breakable": {
+        "piecesUrl": "./assets/pieces/market-stall.glb",
+        "kind": "snap"
+      }
+    },
+    {
+      "id": "storm-sand",
+      "url": "./assets/pieces/storm-sand-rig.glb",
+      "at": [
+        0,
+        0,
+        0
+      ],
+      "rotDeg": [
+        0,
+        0,
+        0
+      ],
+      "material": "salt",
+      "breakable": {
+        "piecesUrl": "./assets/pieces/storm-sand.glb",
+        "kind": "snap",
+        "clickablePieces": {
+          "cart-bed-sand": "caravan.object.bedSand",
+          "stall-canopy-sand": "caravan.object.canopySand"
+        }
+      }
+    },
+    {
+      "id": "rest-stop-shelter",
+      "url": "./assets/models/rest-stop-shelter.glb",
+      "at": [
+        -4.8,
+        0,
+        -3.35
+      ],
+      "rotDeg": [
+        0,
+        8,
+        0
+      ],
+      "material": "wood"
+    },
+    {
+      "id": "water-trough",
+      "url": "./assets/models/water-trough.glb",
+      "at": [
+        3.8,
+        0,
+        -3.1
+      ],
+      "rotDeg": [
+        0,
+        -18,
+        0
+      ],
+      "material": "clay",
+      "clickable": true,
+      "nameId": "caravan.object.trough"
+    },
+    {
+      "id": "stamped-sack",
+      "url": "./assets/models/salt-sack.glb",
+      "at": [
+        -4.65,
+        0,
+        -1.17
+      ],
+      "rotDeg": [
+        0,
+        10,
+        0
+      ],
+      "material": "cloth",
+      "clickable": true,
+      "nameId": "caravan.object.sack"
+    },
+    {
+      "id": "sack-2",
+      "url": "./assets/models/salt-sack.glb",
+      "at": [
+        -5.22,
+        0,
+        -1.64
+      ],
+      "rotDeg": [
+        0,
+        -9,
+        0
+      ],
+      "material": "cloth"
+    },
+    {
+      "id": "sack-3",
+      "url": "./assets/models/salt-sack.glb",
+      "at": [
+        -4.52,
+        0,
+        -1.83
+      ],
+      "rotDeg": [
+        0,
+        16,
+        0
+      ],
+      "material": "cloth"
+    },
+    {
+      "id": "sack-4",
+      "url": "./assets/models/salt-sack.glb",
+      "at": [
+        -5.18,
+        0,
+        -2.32
+      ],
+      "rotDeg": [
+        0,
+        24,
+        0
+      ],
+      "material": "cloth"
+    },
+    {
+      "id": "sack-5",
+      "url": "./assets/models/salt-sack.glb",
+      "at": [
+        -4.52,
+        0,
+        -2.55
+      ],
+      "rotDeg": [
+        0,
+        -12,
+        0
+      ],
+      "material": "cloth"
+    },
+    {
+      "id": "sack-6",
+      "url": "./assets/models/salt-sack.glb",
+      "at": [
+        -4.94,
+        0,
+        -2.99
+      ],
+      "rotDeg": [
+        0,
+        5,
+        0
+      ],
+      "material": "cloth"
+    },
+    {
+      "id": "trader",
+      "url": "./assets/models/trader.glb",
+      "at": [
+        4.75,
+        0,
+        1.6
+      ],
+      "rotDeg": [
+        0,
+        -50,
+        0
+      ],
+      "material": "clay",
+      "clickable": true,
+      "nameId": "caravan.trader.name"
+    },
+    {
+      "id": "neighbour",
+      "url": "./assets/models/neighbour.glb",
+      "at": [
+        2.25,
+        0,
+        -2.9
+      ],
+      "rotDeg": [
+        0,
+        -8,
+        0
+      ],
+      "material": "clay",
+      "clickable": true,
+      "nameId": "caravan.neighbour.name"
+    },
+    {
+      "id": "porter",
+      "url": "./assets/models/harvester.glb",
+      "at": [
+        -5.9,
+        0,
+        -0.55
+      ],
+      "rotDeg": [
+        0,
+        40,
+        0
+      ],
+      "material": "clay",
+      "clickable": true,
+      "nameId": "caravan.porter.name"
+    }
+  ]
+}
