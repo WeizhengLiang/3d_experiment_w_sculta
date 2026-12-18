@@ -117,15 +117,31 @@ async function solveCaseFromHub(page: Page, info: TestInfo) {
     .toBe('caravan-stop');
 }
 
-test('the open beacon route reports missing content and leaves the player in the hub', async ({ page }) => {
+test('a beacon case catalog served as an HTTP error reports the failure on the hub itself', async ({ page }) => {
   const save = freshSave();
   save.currentState = 'hub';
   save.casesSolved = ['pump-house', 'caravan-stop'];
   await page.addInitScript(save => localStorage.setItem('salt.save', JSON.stringify(save)), save);
+  // The case runtime imports its catalog of case files on first use: the development server
+  // serves it by its source path, a build as a hashed chunk.
+  const catalog = (url: URL) => url.pathname.endsWith('/src/case/lib/catalog.ts')
+    || /\/assets\/catalog-[\w-]+\.js$/.test(url.pathname);
+  const requested: string[] = [];
+  await page.route(catalog, route => {
+    requested.push(route.request().url());
+    return route.fulfill({ status: 503 });
+  });
   await openTitle(page);
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByRole('button', { name: /The beacon tower.*Open/i }).click();
-  await expect(page.getByRole('alert')).toHaveText('The case could not be opened.');
+  await expect(page.getByRole('alert')).toHaveText('The case could not be opened.', { timeout: 90_000 });
+  expect(requested).not.toEqual([]);
+  // The load failed before the case began, so the hub never handed over.
   await expect(page.locator('#state')).toHaveText('hub');
+  await expect(page.getByRole('heading', { name: 'The salt works' })).toBeVisible();
+  expect(await page.evaluate(() => window.__salt!.events.flatMap(e => e.type === 'state:change' ? [e.payload.to] : [])))
+    .not.toContain('caseIntro');
+  expect(await page.evaluate(() => window.__salt!.events.filter(e => e.type === 'case:start'))).toEqual([]);
   await expect(page.getByRole('button', { name: /The caravan stop.*Solved/i })).toBeEnabled();
+  await expect(page.getByRole('button', { name: /The beacon tower.*Open/i })).toBeEnabled();
 });

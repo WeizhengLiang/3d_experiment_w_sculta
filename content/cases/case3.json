@@ -1,0 +1,65 @@
+{
+  "id": "beacon-tower",
+  "title": "beacon.title",
+  "dioramaId": "beacon-tower",
+  "introTextId": "beacon.intro",
+  "storm": { "durationS": 30, "windDir": [1, 0, 0], "strength": 1.8, "trackUrl": "./assets/tracks/case3.json" },
+  "clues": [
+    { "id": "clean-cut", "objectId": "guySW-tail", "kind": "break", "titleId": "beacon.clue.cut.title", "textId": "beacon.clue.cut.text" },
+    { "id": "torn-guy", "objectId": "guyNW-tail", "kind": "break", "titleId": "beacon.clue.torn.title", "textId": "beacon.clue.torn.text" },
+    { "id": "lamp-downwind", "objectId": "tower-lantern", "kind": "fall", "titleId": "beacon.clue.lamp.title", "textId": "beacon.clue.lamp.text" },
+    { "id": "dusty-knife", "objectId": "keeper-hut", "kind": "layer", "titleId": "beacon.clue.knife.title", "textId": "beacon.clue.knife.text" },
+    { "id": "pump-bolt", "objectId": "ivo-barrow", "kind": "object", "titleId": "beacon.clue.bolt.title", "textId": "beacon.clue.bolt.text" },
+    { "id": "old-axle", "objectId": "rafi-cart", "kind": "object", "titleId": "beacon.clue.axle.title", "textId": "beacon.clue.axle.text" },
+    { "id": "early-claims", "objectId": "guild-notice", "kind": "object", "titleId": "beacon.clue.claims.title", "textId": "beacon.clue.claims.text" }
+  ],
+  "characters": [
+    {
+      "id": "beacon-keeper", "nameId": "beacon.keeper.name",
+      "figure": { "modelUrl": "./assets/models/beacon-keeper.glb", "color": "#4a7a70", "voice": { "pitch": 1.08, "timbre": "reedy" }, "idle": "still" }
+    },
+    {
+      "id": "trader", "nameId": "beacon.trader.name",
+      "figure": { "modelUrl": "./assets/models/trader.glb", "color": "#c9853d", "voice": { "pitch": 0.94, "timbre": "bright" }, "idle": "fidget" }
+    },
+    {
+      "id": "porter", "nameId": "beacon.porter.name",
+      "figure": { "modelUrl": "./assets/models/harvester.glb", "color": "#996b47", "voice": { "pitch": 0.82, "timbre": "reedy" }, "idle": "still" }
+    },
+    {
+      "id": "pump-keeper", "nameId": "beacon.ivo.name",
+      "figure": { "modelUrl": "./assets/models/pump-keeper.glb", "color": "#586e71", "voice": { "pitch": 0.85, "timbre": "gravel" }, "idle": "still" }
+    }
+  ],
+  "statements": [
+    { "id": "lamp-lit", "characterId": "beacon-keeper", "textId": "beacon.keeper.lit" },
+    { "id": "gale-snapped", "characterId": "beacon-keeper", "textId": "beacon.keeper.gale", "unlockedBy": ["dusty-knife", "lamp-downwind"], "contradictedBy": ["clean-cut"] },
+    { "id": "noon-claims", "characterId": "beacon-keeper", "textId": "beacon.keeper.claims", "unlockedBy": ["early-claims"] },
+    { "id": "waiting", "characterId": "trader", "textId": "beacon.trader.wait" },
+    { "id": "rusted-ring", "characterId": "trader", "textId": "beacon.trader.rust", "contradictedBy": ["pump-bolt"] },
+    { "id": "pulled-free", "characterId": "trader", "textId": "beacon.trader.axle", "unlockedBy": ["old-axle", "early-claims"], "contradictedBy": ["old-axle"] },
+    { "id": "last-walk", "characterId": "porter", "textId": "beacon.porter.ropes" },
+    { "id": "dropped-pencil", "characterId": "porter", "textId": "beacon.porter.west", "unlockedBy": ["clean-cut"] },
+    { "id": "filing-rings", "characterId": "pump-keeper", "textId": "beacon.ivo.iron" },
+    { "id": "blade-face", "characterId": "pump-keeper", "textId": "beacon.ivo.blade", "unlockedBy": ["clean-cut"] }
+  ],
+  "causes": [
+    { "id": "gale", "textId": "beacon.cause.gale", "supportedBy": ["torn-guy", "lamp-downwind"], "ruledOutBy": ["clean-cut"] },
+    { "id": "rust", "textId": "beacon.cause.rust", "supportedBy": [], "ruledOutBy": ["pump-bolt"] },
+    { "id": "keeper-cut", "textId": "beacon.cause.keeper", "supportedBy": ["clean-cut"], "ruledOutBy": ["dusty-knife"] },
+    { "id": "bad-luck", "textId": "beacon.cause.luck", "supportedBy": ["torn-guy"], "ruledOutBy": ["old-axle", "clean-cut"] },
+    { "id": "storm-claims", "textId": "beacon.cause.plan", "supportedBy": ["clean-cut", "old-axle", "early-claims", "lamp-downwind"], "ruledOutBy": [] }
+  ],
+  "answer": {
+    "causeId": "storm-claims",
+    "links": [
+      { "statementId": "gale-snapped", "clueId": "clean-cut" },
+      { "statementId": "rusted-ring", "clueId": "pump-bolt" },
+      { "statementId": "pulled-free", "clueId": "old-axle" }
+    ]
+  },
+  "feedback": [
+    { "id": "retry", "textId": "beacon.feedback.retry" },
+    { "id": "correct", "textId": "beacon.feedback.correct" }
+  ]
+}
