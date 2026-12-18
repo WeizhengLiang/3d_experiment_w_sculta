@@ -1,0 +1,14 @@
+/* A caption under the replay, which stays sharp above it, as on the case result. */
+.salt-ending {
+  align-items: end;
+  background: linear-gradient(0deg, #4833214a, transparent 55%);
+  -webkit-backdrop-filter: blur(1px);
+  backdrop-filter: blur(1px);
+}
+.salt-ending .salt-paper { width: min(52em, 100%); padding-block: 1em 1.1em; }
+.salt-ending .salt-paper > .sr-only + * { margin-block-start: 0; }
+.salt-ending-card > * + * { margin-block-start: .3em; }
+.salt-ending-place { color: var(--rust); font-size: 1.15em; font-weight: 700; }
+.salt-ending-label { color: var(--faded); font-size: .88em; }
+.salt-ending-actions { display: flex; flex-wrap: wrap; gap: .6em; }
+.salt-credits-section > * + * { margin-block-start: .3em; }

@@ -1,7 +1,7 @@
 import type { EventBus } from './events';
 
 export const gameStates = [
-  'boot', 'title', 'hub', 'caseIntro', 'storm', 'investigate', 'deduce', 'caseResult', 'pause', 'credits',
+  'boot', 'title', 'hub', 'caseIntro', 'storm', 'investigate', 'deduce', 'caseResult', 'pause', 'ending', 'credits',
 ] as const;
 export type GameStateId = typeof gameStates[number];
 
@@ -13,9 +13,10 @@ const moves: Record<GameStateId, readonly GameStateId[]> = {
   storm: ['investigate', 'pause'],
   investigate: ['deduce', 'pause'],
   deduce: ['investigate', 'caseResult', 'pause'],
-  caseResult: ['hub'],
+  caseResult: ['hub', 'ending'], // The final case's result leads to the ending.
   pause: [], // Resume only the state that entered pause.
-  credits: [],
+  ending: ['credits'], // Replays each true cause, then rolls the credits.
+  credits: ['hub'],
 };
 
 type StateHooks = {

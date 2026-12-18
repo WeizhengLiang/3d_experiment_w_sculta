@@ -6,6 +6,7 @@ import type { GameStateId } from '../core/state';
 import { settingsSchema, type Settings } from '../core/settings';
 import { Board, blankBoard } from './board';
 import { caseText } from './catalog';
+import { Credits, Ending, finaleCaseId, useCreditsScene } from './ending';
 import { Dialogue, Notebook } from './evidence';
 import { Hub } from './hub';
 import type { installLoading } from './loading';
@@ -127,6 +128,9 @@ export function Overlay({ ctx, loading }: { ctx: GameContext; loading: ReturnTyp
     };
   }, [ctx, runtime, audio]);
 
+  // Settings can open over the credits without reloading the scene behind them.
+  useCreditsScene(ctx, state === 'credits');
+
   useLayoutEffect(() => {
     if (screen !== 'investigate') return;
     return ctx.events.on('pick:select', ({ objectId }) => talkTo(objectId));
@@ -200,6 +204,17 @@ export function Overlay({ ctx, loading }: { ctx: GameContext; loading: ReturnTyp
   function enterHub() {
     if (ctx.state.state === 'title') ctx.state.goto('hub');
   }
+  // A game saved during the ending continues at the credits. The final case is already solved.
+  function rollCredits() {
+    enterHub();
+    ctx.state.goto('credits');
+  }
+  function leaveCredits() {
+    ctx.state.goto('hub');
+    // An open case records the hub itself. Credits continued from a save have no open case.
+    const { save } = ctx.save.load();
+    if (save.currentState !== 'hub') ctx.save.save({ ...save, currentState: 'hub' });
+  }
 
   // From the hub, a failed load stays on the hub and the hub reports it.
   async function start(continueFrom?: GameStateId, caseId = caseOne, fromHub = false): Promise<boolean> {
@@ -240,6 +255,10 @@ export function Overlay({ ctx, loading }: { ctx: GameContext; loading: ReturnTyp
         if (!await start(undefined, id, true)) throw new Error(`Case ${id} did not open.`);
       }} />
   </div>;
+  const ending = state === 'ending' && <div
+    style={{ display: screen === 'ending' ? 'contents' : 'none' }} ref={screen === 'ending' ? root : undefined}>
+    <Ending ctx={ctx} ui={ui} language={settings.language} fontSize={fontSize} settings={openSettings} />
+  </div>;
   let heading: string;
   let body: ComponentChildren;
   let close = false;
@@ -252,7 +271,8 @@ export function Overlay({ ctx, loading }: { ctx: GameContext; loading: ReturnTyp
       heading = ui.title;
       body = <div class="salt-menu">
         {action(ui.start, enterHub, 'start', true)}
-        {canContinue && action(ui.continue, () => void start(save.currentState))}
+        {canContinue && action(ui.continue, save.currentState === 'ending' || save.currentState === 'credits'
+          ? rollCredits : () => void start(save.currentState))}
         {action(ui.settings, openSettings, 'settings')}
         {action(ui.credits, () => setLayer({ kind: 'credits' }), 'credits')}
       </div>;
@@ -260,7 +280,8 @@ export function Overlay({ ctx, loading }: { ctx: GameContext; loading: ReturnTyp
     }
     case 'credits':
       heading = ui.credits;
-      body = <><p>{ui.creditText}</p><p>{ui.chineseFontCredit}</p><p>{ui.moreCredits}</p></>;
+      body = <><Credits ui={ui} language={settings.language} finale={state === 'credits'} />
+        {!layer && action(ui.returnHub, leaveCredits, 'return', true)}</>;
       close = !!layer;
       break;
     case 'settings':
@@ -332,11 +353,18 @@ export function Overlay({ ctx, loading }: { ctx: GameContext; loading: ReturnTyp
     case 'caseResult':
       heading = ui.result;
       body = <><p class="salt-line">{feedback || ui.correct}</p>
-        {action(ui.returnHub, () => ctx.state.goto('hub'), 'return', true)}</>;
+        {view.caseId === finaleCaseId
+          ? action(ui.continue, () => ctx.state.goto('ending'), 'ending', true)
+          : action(ui.returnHub, () => ctx.state.goto('hub'), 'return', true)}</>;
+      break;
+    case 'ending':
+      // The ending renders itself below, and stays mounted under a Settings panel.
+      heading = ui.title;
       break;
   }
+  const stageOwned = (screen === 'hub' && hub) || (screen === 'ending' && ending);
 
-  return <>{hub}{screen === 'hub' && hub ? null : <div ref={root} class={'salt-ui salt-stage salt-' + screen} style={{ fontSize }}>
+  return <>{hub}{ending}{stageOwned ? null : <div ref={root} class={'salt-ui salt-stage salt-' + screen} style={{ fontSize }}>
     <section key={screen} class="salt-paper" aria-labelledby="salt-heading"
       role={modal ? 'dialog' : undefined} aria-modal={modal || undefined}>
       <header><h1 id="salt-heading" tabIndex={-1}>{heading}</h1></header>

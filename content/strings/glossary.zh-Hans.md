@@ -25,3 +25,18 @@
 | Nell | 内尔 |
 | Rafi | 拉菲 |
 | Fen | 芬 |
+| Ira | 伊拉 |
+| beacon keeper | 守塔人 |
+| keeper's hut | 守塔人小屋 |
+| beacon lamp | 信标灯 |
+| guy rope | 拉索 |
+| stake | 地桩 |
+| rope line (guide rope across the flats) | 引路绳 |
+| snapped (rope) | 扯断（绳股长短不一） |
+| hook knife | 钩刀 |
+| axle | 车轴 |
+| guild | 行会 |
+| claim | 索赔单 |
+| guild assessor | 估损员 |
+| ending | 尾声 |
+| credits | 制作人员 |

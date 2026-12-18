@@ -117,15 +117,29 @@ async function solveCaseFromHub(page: Page, info: TestInfo) {
     .toBe('caravan-stop');
 }
 
-test('the open beacon route reports missing content and leaves the player in the hub', async ({ page }) => {
+test('a beacon case file served as an HTTP error reports the failure and returns to the hub', async ({ page }) => {
   const save = freshSave();
   save.currentState = 'hub';
   save.casesSolved = ['pump-house', 'caravan-stop'];
   await page.addInitScript(save => localStorage.setItem('salt.save', JSON.stringify(save)), save);
+  // The development server serves the diorama manifest by its source path, a build by its hashed name.
+  const manifest = (url: URL) => (url.pathname.endsWith('/content/dioramas/beacon-tower.json') && !url.searchParams.has('import'))
+    || /\/assets\/beacon-tower-[\w-]+\.json$/.test(url.pathname);
+  await page.route(manifest, route => route.fulfill({ status: 503 }));
   await openTitle(page);
   await page.getByRole('button', { name: 'Continue' }).click();
-  await page.getByRole('button', { name: /The beacon tower.*Open/i }).click();
-  await expect(page.getByRole('alert')).toHaveText('The case could not be opened.');
+  const beacon = page.getByRole('button', { name: /The beacon tower.*Open/i });
+  await beacon.click();
+  await expect(page.getByRole('alert')).toHaveText('The case could not be opened.', { timeout: 90_000 });
+  await expect(page.locator('#state')).toHaveText('caseIntro');
+  await page.getByRole('button', { name: 'Return to salt works' }).click();
   await expect(page.locator('#state')).toHaveText('hub');
   await expect(page.getByRole('button', { name: /The caravan stop.*Solved/i })).toBeEnabled();
+  await expect(beacon).toBeEnabled();
+  // Once the file is served, the same route opens the case.
+  await page.unroute(manifest);
+  await beacon.click();
+  await expect(page.locator('#state')).toHaveText('storm', { timeout: 90_000 });
+  expect(await page.evaluate(() => window.__salt!.events.filter(e => e.type === 'case:start').at(-1)?.payload.caseId))
+    .toBe('beacon-tower');
 });
