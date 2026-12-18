@@ -3,6 +3,7 @@ import { installAnalytics, type AnalyticsConfig } from '../../../src/core/analyt
 import { EventBus } from '../../../src/core/events';
 import { defaultSettings } from '../../../src/core/settings';
 import type { GameStateId } from '../../../src/core/state';
+import { game as caseGame } from '../case/game';
 
 const site = '5f2c9a4e-0b1d-4c3e-9a7f-2d6b8e1c4f30';
 const configured = { url: 'https://stats.example.test', site };
@@ -155,6 +156,49 @@ describe('with an endpoint', () => {
     expect(game.sent().map(body => body.payload.name)).toEqual(['game-start']);
   });
 
+  it('sends case start once the case opens, not for a load that fails', () => {
+    const game = harness(configured);
+    const starts = () => game.sent().filter(body => body.payload.name === 'case-start').map(body => body.payload.data);
+    game.go('title');
+    game.go('hub');
+    game.go('caseIntro');
+    // The case flow announces the case before it loads the diorama and prepares the collapse.
+    game.bus.emit({ type: 'case:start', payload: { caseId: 'caravan' } });
+    expect(starts()).toEqual([]);
+    // The load fails and the player retries from the loading screen, which stays in caseIntro.
+    game.bus.emit({ type: 'case:start', payload: { caseId: 'caravan' } });
+    game.go('storm');
+    expect(starts()).toEqual([{ case: 'caravan' }]);
+    game.go('investigate');
+    game.go('pause');
+    game.go('investigate');
+    game.go('hub');
+    // A load that fails and returns to the hub sends nothing, and leaves nothing for the next case.
+    game.go('caseIntro');
+    game.bus.emit({ type: 'case:start', payload: { caseId: 'pump-house' } });
+    game.go('hub');
+    game.go('caseIntro');
+    game.go('storm');
+    expect(starts()).toEqual([{ case: 'caravan' }]);
+  });
+
+  it('sends one case start when the case runtime retries a failed load', async () => {
+    const fetch = vi.fn(async (_url: string, _init: RequestInit) => new Response('{}'));
+    vi.stubGlobal('fetch', fetch);
+    const { ctx, runtime, data } = caseGame();
+    installAnalytics(configured, {
+      bus: ctx.events, page: Object.assign(new EventTarget(), { hidden: false, location: { hostname: 'h' } }),
+      automated: false, settings: defaultSettings(), cluesFound: () => undefined,
+    });
+    vi.spyOn(ctx.services.get('collapse'), 'prepare').mockRejectedValueOnce(new Error('track failed'));
+    await expect(runtime.start(data.id)).rejects.toThrow('track failed');
+    expect(ctx.state.state).toBe('caseIntro');
+    await runtime.start(data.id);
+    expect(ctx.state.state).toBe('storm');
+    const names = fetch.mock.calls.map(([, init]) => JSON.parse(String(init.body)).payload.name);
+    expect(names).toEqual(['case-start']);
+  });
+
   it('times a solved case by its visible, unpaused play', () => {
     const game = harness(configured);
     game.go('title');
@@ -253,7 +297,9 @@ describe('with an endpoint', () => {
     vi.stubGlobal('fetch', fetch);
     game.go('title');
     expect(() => game.go('hub')).not.toThrow();
-    expect(() => game.bus.emit({ type: 'case:start', payload: { caseId: 'caravan' } })).not.toThrow();
+    game.go('caseIntro');
+    game.bus.emit({ type: 'case:start', payload: { caseId: 'caravan' } });
+    expect(() => game.go('storm')).not.toThrow();
     await new Promise(resolve => setTimeout(resolve));
     expect(fetch).toHaveBeenCalledTimes(2);
   });

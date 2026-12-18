@@ -84,6 +84,9 @@ export function installAnalytics(config: AnalyticsConfig, game: AnalyticsGame) {
   };
 
   let state: GameStateId | undefined;
+  // The case flow announces a case before it loads, and a failed load can be retried. A case
+  // counts as open only when its storm begins.
+  let opening: string | undefined;
   let open: { caseId: string; ms: number; since?: number } | undefined;
   // Add the running play time to the open case, then keep the timer running only during play.
   function lap() {
@@ -99,11 +102,16 @@ export function installAnalytics(config: AnalyticsConfig, game: AnalyticsGame) {
     lap();
     // The title opens once a page load, so this is the start of the session's play.
     if (from === 'title' && to === 'hub') send('game-start');
+    if (from !== 'caseIntro') return;
+    if (to === 'storm' && opening !== undefined) {
+      open = { caseId: opening, ms: 0 };
+      lap();
+      send('case-start', { case: opening });
+    }
+    opening = undefined;
   });
   bus.on('case:start', ({ caseId }) => {
-    open = { caseId, ms: 0 };
-    lap();
-    send('case-start', { case: caseId });
+    opening = caseId;
   });
   bus.on('deduction:result', ({ caseId, correct }) => {
     const clues = cluesFound(caseId);
