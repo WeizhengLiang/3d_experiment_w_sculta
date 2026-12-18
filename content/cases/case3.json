@@ -33,11 +33,11 @@
   ],
   "statements": [
     { "id": "lamp-lit", "characterId": "beacon-keeper", "textId": "beacon.keeper.lit" },
-    { "id": "gale-snapped", "characterId": "beacon-keeper", "textId": "beacon.keeper.gale", "contradictedBy": ["clean-cut"] },
+    { "id": "gale-snapped", "characterId": "beacon-keeper", "textId": "beacon.keeper.gale", "unlockedBy": ["dusty-knife", "lamp-downwind"], "contradictedBy": ["clean-cut"] },
     { "id": "noon-claims", "characterId": "beacon-keeper", "textId": "beacon.keeper.claims", "unlockedBy": ["early-claims"] },
     { "id": "waiting", "characterId": "trader", "textId": "beacon.trader.wait" },
     { "id": "rusted-ring", "characterId": "trader", "textId": "beacon.trader.rust", "contradictedBy": ["pump-bolt"] },
-    { "id": "pulled-free", "characterId": "trader", "textId": "beacon.trader.axle", "unlockedBy": ["old-axle"], "contradictedBy": ["old-axle"] },
+    { "id": "pulled-free", "characterId": "trader", "textId": "beacon.trader.axle", "unlockedBy": ["old-axle", "early-claims"], "contradictedBy": ["old-axle"] },
     { "id": "last-walk", "characterId": "porter", "textId": "beacon.porter.ropes" },
     { "id": "dropped-pencil", "characterId": "porter", "textId": "beacon.porter.west", "unlockedBy": ["clean-cut"] },
     { "id": "filing-rings", "characterId": "pump-keeper", "textId": "beacon.ivo.iron" },

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
-import type { Scene } from 'three/webgpu';
+import type { Camera, Mesh, Scene } from 'three/webgpu';
 import case1 from '../../../content/cases/case1.json' with { type: 'json' };
 import case2 from '../../../content/cases/case2.json' with { type: 'json' };
 import puzzle from '../../../content/cases/case3.json' with { type: 'json' };
@@ -14,12 +14,15 @@ import { examineClues } from '../hub/examine-clues';
 
 type Listening = Window & { spoken?: string[] };
 type Language = 'en' | 'zh-Hans';
+type Box = { left: number; top: number; right: number; bottom: number };
 
 declare global {
   interface Window {
     __THREE_DEVTOOLS__: EventTarget;
     /** Whether the named node is in the drawn scene with every ancestor visible. */
     shown(id: string): boolean;
+    /** The named node's meshes, through the camera of the last drawn frame, in page pixels. */
+    screenBox(id: string): Box | null;
   }
 }
 
@@ -32,7 +35,12 @@ const showFrame: Record<string, number> = { 'pump-house': 180, 'caravan-stop': 1
 // A case's track URL is relative to the site root, which serves public/.
 const recorded = (url: string) => JSON.parse(readFileSync(
   new URL('../../../public/' + url.replace(/^\.\//, '').replace(/#.*$/, ''), import.meta.url), 'utf8',
-)) as { breaks: { objectId: string }[] };
+)) as { breaks: { objectId: string; pieces: { id: string }[] }[] };
+// The clue pieces each replay moves. The rest of a case's clues are scenery models.
+const replayedClues = (data: (typeof cases)[number]) => {
+  const pieces = new Set(recorded(data.storm.trackUrl).breaks.flatMap(group => group.pieces.map(piece => piece.id)));
+  return data.clues.map(clue => clue.objectId).filter(id => pieces.has(id));
+};
 
 // The state badge is in the game language. The test hook reports the state id.
 const state = (page: Page) => page.evaluate(() => window.__salt!.state());
@@ -70,13 +78,58 @@ function observeScene() {
   window.__THREE_DEVTOOLS__.addEventListener('observe', event => {
     if (!(event instanceof CustomEvent) || !event.detail.isScene) return;
     const scene: Scene = event.detail;
+    // Keep the perspective camera that draws the scene. Shadow passes draw it with others.
+    let camera: Camera | undefined;
+    const drawn = scene.onAfterRender;
+    scene.onAfterRender = function (renderer, drawnScene, view, ...rest) {
+      if ('isPerspectiveCamera' in view) camera = view;
+      return drawn.call(this, renderer, drawnScene, view, ...rest);
+    };
     window.shown = id => {
       const found = scene.getObjectByName(id);
       if (!found) return false;
       for (let node: typeof found | null = found; node; node = node.parent) if (!node.visible) return false;
       return true;
     };
+    window.screenBox = id => {
+      const found = scene.getObjectByName(id);
+      const canvas = document.querySelector('canvas')?.getBoundingClientRect();
+      if (!found || !camera || !canvas) return null;
+      const box = { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity };
+      found.updateWorldMatrix(true, true);
+      found.traverse(node => {
+        if (!('isMesh' in node)) return;
+        const { geometry, matrixWorld } = node as Mesh;
+        geometry.computeBoundingBox();
+        const { min, max } = geometry.boundingBox!;
+        for (const x of [min.x, max.x]) for (const y of [min.y, max.y]) for (const z of [min.z, max.z]) {
+          const point = min.clone().set(x, y, z).applyMatrix4(matrixWorld).project(camera!);
+          const left = canvas.left + (point.x + 1) / 2 * canvas.width, top = canvas.top + (1 - point.y) / 2 * canvas.height;
+          box.left = Math.min(box.left, left); box.right = Math.max(box.right, left);
+          box.top = Math.min(box.top, top); box.bottom = Math.max(box.bottom, top);
+        }
+      });
+      return box.left <= box.right ? box : null;
+    };
   });
+}
+
+/** Each named piece is drawn on screen, clear of the ending caption and its buttons. */
+async function inView(page: Page, ids: string[], textSize: number) {
+  const caption = (await page.locator('.salt-ending .salt-paper').boundingBox())!;
+  const viewport = page.viewportSize()!;
+  for (const id of ids) {
+    const box = await page.evaluate(id => window.shown(id) ? window.screenBox(id) : null, id);
+    const where = `${id} at text size ${textSize}: ${JSON.stringify(box)} against caption ${JSON.stringify(caption)}`;
+    expect(box, where).not.toBeNull();
+    expect(box!.left >= 0 && box!.top >= 0 && box!.right <= viewport.width && box!.bottom <= viewport.height, where).toBe(true);
+    expect(box!.left >= caption.x + caption.width || box!.top >= caption.y + caption.height || box!.bottom <= caption.y, where).toBe(true);
+  }
+}
+
+async function setTextSize(page: Page, ui: typeof en, size: number) {
+  await page.getByRole('slider', { name: ui.textSize }).fill(String(size));
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('salt.settings') ?? '{}').textSize)).toBe(size);
 }
 
 const latinWords = (s: string) => s.match(/[A-Za-z]{3,}/g)?.filter(word =>
@@ -208,9 +261,14 @@ async function investigate(page: Page, text: Record<string, string>, ui: typeof 
     .toEqual([false, true]);
 }
 
+/** Steps to run at given frames of a replay, or a card to leave before its first break. */
+type Visit = { at?: Record<number, () => Promise<void>>; leave?: () => Promise<void> };
+const breaksAndStrikes = (events: Awaited<ReturnType<typeof drain>>) =>
+  events.filter(event => event.type === 'break' || event.type === 'impact');
+
 /** Watches each replay in the ending and returns how many frames it lasted. */
 async function watchEnding(page: Page, clock: Clock, text: Record<string, string>, ui: typeof en,
-  shoot: (caseId: string) => Promise<void>) {
+  visits: Record<string, Visit>) {
   const lengths: Record<string, number> = {};
   const card = page.locator('.salt-ending .salt-paper');
   for (const [index, data] of replayed.entries()) {
@@ -222,25 +280,76 @@ async function watchEnding(page: Page, clock: Clock, text: Record<string, string
     await expect(card).toContainText(text[data.title]);
     await expect(card).toContainText(text['ending.' + data.id]);
     await drain(page);
+    const last = index === replayed.length - 1;
+    const next = page.getByRole('button', { name: last ? ui.credits : ui.nextScene, exact: true });
+    const visit = visits[data.id] ?? {};
+    if (visit.leave) {
+      // Each replay keeps 45 calm frames before its first break.
+      await step(page, 40);
+      expect(breaksAndStrikes(await drain(page))).toEqual([]);
+      await visit.leave();
+      if (!last) await clock.run();
+      await next.click();
+      if (!last) await expect(card).toHaveAttribute('data-card', replayed[index + 1].id);
+      // Moving on leaves the unfinished replay to be cleared. None of its breaks or strikes fire.
+      expect(breaksAndStrikes(await drain(page))).toEqual([]);
+      continue;
+    }
     const breaks: string[] = [];
     let frames = 0;
-    const shown = showFrame[data.id];
+    const marks = Object.keys(visit.at ?? {}).map(Number).sort((a, b) => a - b);
     while (await card.getAttribute('data-replay') === 'playing' && frames < 1200) {
-      const chunk = frames < shown && frames + 60 > shown ? shown - frames : 60;
+      const mark = marks.find(frame => frame > frames);
+      const chunk = mark !== undefined && mark - frames < 60 ? mark - frames : 60;
       await step(page, chunk);
       frames += chunk;
       breaks.push(...ids(await drain(page), 'break'));
-      if (frames === shown) await shoot(data.id);
+      await visit.at?.[frames]?.();
     }
     await expect(card).toHaveAttribute('data-replay', 'done');
     lengths[data.id] = frames;
     // The replay is the case's own recording: every group breaks once, on screen.
     expect(breaks.sort()).toEqual(recorded(data.storm.trackUrl).breaks.map(group => group.objectId).sort());
-    const last = index === replayed.length - 1;
+    // At rest, every clue piece the replay moved lies in view, beside the caption.
+    await inView(page, replayedClues(data), 1);
     if (!last) await clock.run();
-    await page.getByRole('button', { name: last ? ui.credits : ui.nextScene, exact: true }).click();
+    await next.click();
   }
   return lengths;
+}
+
+/**
+ * Settings over the beacon replay, just after the cut: the replay waits in pause, the save
+ * still continues at the credits, and the cut stays in view with the largest text.
+ */
+async function settingsHoldReplay(page: Page, ui: typeof en) {
+  const card = page.locator('.salt-ending .salt-paper');
+  const settings = page.locator('.salt-ending [data-action=settings]');
+  expect(await page.evaluate(() => window.shown('guySW-tail'))).toBe(true);
+  await inView(page, ['guySW-tail'], 1);
+  await settings.click();
+  await expect(page.getByRole('heading', { name: ui.settings })).toBeVisible();
+  expect(await state(page)).toBe('pause');
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('salt.save')!).currentState)).toBe('ending');
+  // The frame snaps and the other guys tear out within 60 frames of the cut, had the replay run on.
+  await step(page, 300);
+  expect(breaksAndStrikes(await drain(page))).toEqual([]);
+  await expect(card).toHaveAttribute('data-replay', 'playing');
+  await setTextSize(page, ui, 2);
+  await page.getByRole('button', { name: ui.back, exact: true }).click();
+  expect(await state(page)).toBe('ending');
+  await expect(settings).toBeFocused();
+  await step(page, 0);
+  await inView(page, ['guySW-tail'], 2);
+}
+
+/** Back to the default text size, through the same Settings panel. */
+async function restoreTextSize(page: Page, ui: typeof en) {
+  await page.locator('.salt-ending [data-action=settings]').click();
+  await setTextSize(page, ui, 1);
+  await page.getByRole('button', { name: ui.back, exact: true }).click();
+  expect(await state(page)).toBe('ending');
+  expect(breaksAndStrikes(await drain(page))).toEqual([]);
 }
 
 async function finishAtCredits(page: Page, clock: Clock, text: Record<string, string>, ui: typeof en) {
@@ -277,9 +386,25 @@ test('the player solves the beacon tower from the hub, sees the ending and reach
   await clock.run();
   await page.locator('[data-action=ending]').click();
   await expect.poll(() => state(page)).toBe('ending');
-  const lengths = await watchEnding(page, clock, text, ui, async id => {
+  const shoot = (id: string) => async () => {
     await inspect(page, false);
     await capture(page, info, 'ending-' + id);
+  };
+  const lengths = await watchEnding(page, clock, text, ui, {
+    'pump-house': { at: { [showFrame['pump-house']]: shoot('pump-house') } },
+    'caravan-stop': { at: { [showFrame['caravan-stop']]: shoot('caravan-stop') } },
+    'beacon-tower': {
+      at: {
+        60: () => settingsHoldReplay(page, ui),
+        [showFrame['beacon-tower']]: async () => {
+          await inView(page, ['guySW-tail', 'guyNW-tail'], 2);
+          await capture(page, info, 'ending-beacon-tower-large');
+          await restoreTextSize(page, ui);
+          await inView(page, ['guySW-tail', 'guyNW-tail'], 1);
+          await shoot('beacon-tower')();
+        },
+      },
+    },
   });
   console.info('Replay lengths in frames: ' + JSON.stringify(lengths));
   // Each replay keeps the collapse and cuts the storm's long calm: at most 16 seconds.
@@ -313,7 +438,12 @@ test('case 3, the ending and the credits read in Chinese without English or clip
   await audit('result-zh');
   await clock.run();
   await page.locator('[data-action=ending]').click();
-  await watchEnding(page, clock, text, ui, async id => { if (id === 'beacon-tower') await audit('ending-zh'); else await audit(); });
+  await watchEnding(page, clock, text, ui, {
+    // Next before the first break moves on without settling the pump house.
+    'pump-house': { leave: () => audit() },
+    'caravan-stop': { at: { [showFrame['caravan-stop']]: () => audit() } },
+    'beacon-tower': { at: { [showFrame['beacon-tower']]: () => audit('ending-zh') } },
+  });
   await clock.run();
   await finishAtCredits(page, clock, text, ui);
   await audit('credits-zh');

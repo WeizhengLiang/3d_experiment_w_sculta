@@ -50,16 +50,16 @@ export function Ending({ ctx, ui, language, fontSize, settings }: {
   }, [ctx, card]);
 
   function next() {
-    // Settle the current replay without its remaining impact sounds.
-    if (replay === 'playing') ctx.services.get('collapse').skip();
+    // Leave an unfinished replay as it is. The next card's prepare and the credits both clear
+    // it, while settling it here would fire every remaining break at once.
     if (last) ctx.state.goto('credits');
     else setIndex(index + 1);
   }
 
   return <div class="salt-ui salt-stage salt-ending" style={{ fontSize }}>
-    <section class="salt-paper" aria-labelledby="salt-heading" data-card={card.caseId} data-replay={replay}>
-      {/* The replay is the picture. The card stays a short caption beneath it. */}
-      <h1 id="salt-heading" class="sr-only" tabIndex={-1}>{ui.title}</h1>
+    <section class="salt-paper" aria-labelledby="salt-ending-heading" data-card={card.caseId} data-replay={replay}>
+      {/* The replay is the picture. The card stays a narrow caption beside it. */}
+      <h1 id="salt-ending-heading" class="sr-only" tabIndex={-1}>{ui.title}</h1>
       <div class="salt-ending-card" aria-live="polite">
         <p class="salt-ending-place">{text[card.titleId]}</p>
         <p class="salt-ending-label">{ui.trueCause}</p>

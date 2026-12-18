@@ -15,7 +15,8 @@ const moves: Record<GameStateId, readonly GameStateId[]> = {
   deduce: ['investigate', 'caseResult', 'pause'],
   caseResult: ['hub', 'ending'], // The final case's result leads to the ending.
   pause: [], // Resume only the state that entered pause.
-  ending: ['credits'], // Replays each true cause, then rolls the credits.
+  // Replays each true cause, then rolls the credits. Settings holds the replay in pause.
+  ending: ['credits', 'pause'],
   credits: ['hub'],
 };
 

@@ -25,15 +25,15 @@
     },
     {
       "id": "guild-notice", "url": "./assets/models/notice-board.glb",
-      "at": [-4.3, 0, -3.7], "rotDeg": [0, 12, 0], "material": "wood", "clickable": true, "nameId": "beacon.object.notice"
+      "at": [-3.8, 0, -3.8], "rotDeg": [0, 12, 0], "material": "wood", "clickable": true, "nameId": "beacon.object.notice"
     },
     {
       "id": "rafi-cart", "url": "./assets/models/caravan-cart.glb",
-      "at": [-6.3, 0, 2.7], "rotDeg": [0, 80, 0], "material": "wood", "clickable": true, "nameId": "beacon.object.cart"
+      "at": [-6.3, 0, 2.7], "rotDeg": [0, 100, 0], "material": "wood", "clickable": true, "nameId": "beacon.object.cart"
     },
     {
       "id": "ivo-barrow", "url": "./assets/models/works-cart.glb",
-      "at": [-3.6, 0, 3.6], "rotDeg": [0, -35, 0], "material": "metal", "clickable": true, "nameId": "beacon.object.barrow"
+      "at": [-3.3, 0, 3.9], "rotDeg": [0, -45, 0], "material": "metal", "clickable": true, "nameId": "beacon.object.barrow"
     },
     {
       "id": "rope-line-near", "url": "./assets/models/guide-rope-line.glb",
@@ -45,19 +45,19 @@
     },
     {
       "id": "beacon-keeper", "url": "./assets/models/beacon-keeper.glb",
-      "at": [-4.5, 0, -1.3], "rotDeg": [0, 70, 0], "material": "clay", "clickable": true, "nameId": "beacon.keeper.name"
+      "at": [-4.2, 0, -1.3], "rotDeg": [0, 70, 0], "material": "clay", "clickable": true, "nameId": "beacon.keeper.name"
     },
     {
       "id": "trader", "url": "./assets/models/trader.glb",
-      "at": [-4.6, 0, 1.2], "rotDeg": [0, 75, 0], "material": "clay", "clickable": true, "nameId": "beacon.trader.name"
+      "at": [-4.0, 0, 0.7], "rotDeg": [0, 75, 0], "material": "clay", "clickable": true, "nameId": "beacon.trader.name"
     },
     {
       "id": "porter", "url": "./assets/models/harvester.glb",
-      "at": [-7.5, 0, 0.3], "rotDeg": [0, 95, 0], "material": "clay", "clickable": true, "nameId": "beacon.porter.name"
+      "at": [-7.6, 0, -0.3], "rotDeg": [0, 95, 0], "material": "clay", "clickable": true, "nameId": "beacon.porter.name"
     },
     {
       "id": "pump-keeper", "url": "./assets/models/pump-keeper.glb",
-      "at": [-4.7, 0, 4.0], "rotDeg": [0, 120, 0], "material": "clay", "clickable": true, "nameId": "beacon.ivo.name"
+      "at": [-4.6, 0, 4.4], "rotDeg": [0, 120, 0], "material": "clay", "clickable": true, "nameId": "beacon.ivo.name"
     }
   ]
 }

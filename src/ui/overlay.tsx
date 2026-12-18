@@ -29,8 +29,9 @@ export function Overlay({ ctx, loading }: { ctx: GameContext; loading: ReturnTyp
   const [layer, setLayer] = useState<Layer | null>(null);
   const currentLayer = useRef(layer);
   currentLayer.current = layer;
-  // True while the storm waits in pause behind a Settings panel opened during the case intro.
-  const stormHeld = useRef(false);
+  // True while play waits in pause behind a Settings panel: the storm, when Settings opened
+  // during the case intro, or an ending replay.
+  const held = useRef(false);
   const [draft, setDraft] = useState(blankBoard);
   const [deduction, setDeduction] = useState<{ correct: boolean; feedbackId: string } | null>(null);
   const previousLayer = useRef<Layer | null>(null);
@@ -49,6 +50,11 @@ export function Overlay({ ctx, loading }: { ctx: GameContext; loading: ReturnTyp
   function openSettings() {
     previousLayer.current = layer;
     setLayer({ kind: 'settings' });
+  }
+  // Only pause stops a replay. Hold the ending there so it is not over when Settings closes.
+  function openSettingsOverEnding() {
+    openSettings();
+    held.current = ctx.state.goto('pause');
   }
   const screen = layer?.kind ?? state;
   const statementId = layer?.kind === 'dialogue' ? layer.id : undefined;
@@ -82,14 +88,20 @@ export function Overlay({ ctx, loading }: { ctx: GameContext; loading: ReturnTyp
     const off = [
       ctx.events.on('state:change', ({ from, to }) => {
         if (to === 'pause') resumeState.current = from;
-        else stormHeld.current = false;
+        else held.current = false;
+        // The case runtime saves each state. A game closed behind Settings in the ending
+        // continues at the credits, as one closed during the ending does.
+        if (from === 'ending' && to === 'pause') {
+          const { save } = ctx.save.load();
+          ctx.save.save({ ...save, currentState: 'ending' });
+        }
         setState(to);
         previousLayer.current = null;
         setLayer(current => current?.kind === 'settings' ? current : null);
         // Settings stays open while the case loads. Hold the storm until it closes, so the
         // player still sees the collapse that leaves the evidence.
         if (from === 'caseIntro' && to === 'storm' && currentLayer.current?.kind === 'settings') {
-          stormHeld.current = ctx.state.goto('pause');
+          held.current = ctx.state.goto('pause');
         }
         // Let the case flow finish its storm and settle the evidence before reopening a saved panel.
         if (to === 'investigate') {
@@ -150,7 +162,8 @@ export function Overlay({ ctx, loading }: { ctx: GameContext; loading: ReturnTyp
   }, [screen, statementId]);
 
   function back() {
-    if (layer?.kind === 'settings' && stormHeld.current && state === 'pause') {
+    if (layer?.kind === 'settings' && held.current && state === 'pause') {
+      focusAfterClose.current = 'settings';
       setLayer(null);
       ctx.state.goto(resumeState.current);
     } else if (layer?.kind === 'settings' && previousLayer.current) {
@@ -255,9 +268,10 @@ export function Overlay({ ctx, loading }: { ctx: GameContext; loading: ReturnTyp
         if (!await start(undefined, id, true)) throw new Error(`Case ${id} did not open.`);
       }} />
   </div>;
-  const ending = state === 'ending' && <div
+  // The ending keeps its place in the replays while Settings holds it in pause.
+  const ending = (state === 'ending' || (state === 'pause' && resumeState.current === 'ending')) && <div
     style={{ display: screen === 'ending' ? 'contents' : 'none' }} ref={screen === 'ending' ? root : undefined}>
-    <Ending ctx={ctx} ui={ui} language={settings.language} fontSize={fontSize} settings={openSettings} />
+    <Ending ctx={ctx} ui={ui} language={settings.language} fontSize={fontSize} settings={openSettingsOverEnding} />
   </div>;
   let heading: string;
   let body: ComponentChildren;

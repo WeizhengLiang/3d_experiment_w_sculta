@@ -22,8 +22,16 @@ describe('state machine', () => {
   it('plays the ending after a case result, then rolls the credits and returns to the hub', () => {
     const machine = new StateMachine(new EventBus());
     follow(machine, 'title', 'hub', 'caseIntro', 'storm', 'investigate', 'deduce', 'caseResult', 'ending');
-    for (const wrong of ['hub', 'pause', 'caseResult', 'caseIntro'] as const) expect(machine.goto(wrong)).toBe(false);
+    for (const wrong of ['hub', 'caseResult', 'caseIntro'] as const) expect(machine.goto(wrong)).toBe(false);
     follow(machine, 'credits', 'hub', 'caseIntro');
+  });
+
+  it('holds the ending in pause and resumes only the ending', () => {
+    const machine = new StateMachine(new EventBus());
+    follow(machine, 'title', 'hub', 'caseIntro', 'storm', 'investigate', 'deduce', 'caseResult', 'ending', 'pause');
+    for (const wrong of ['credits', 'hub', 'investigate', 'caseResult'] as const) expect(machine.goto(wrong)).toBe(false);
+    follow(machine, 'ending', 'credits');
+    expect(machine.goto('pause')).toBe(false);
   });
 
   it('reaches the ending only from a case result', () => {
