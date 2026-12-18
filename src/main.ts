@@ -3,6 +3,7 @@ import {
   DirectionalLight, HemisphereLight, MathUtils, Mesh, type Object3D, PerspectiveCamera, Scene,
   Vector3, WebGPUCoordinateSystem, WebGPURenderer,
 } from 'three/webgpu';
+import { installAnalytics } from './core/analytics';
 import { GameClock } from './core/clock';
 import { createTestHook } from './core/debug';
 import { clearCrashNote, FrameWatchdog, installErrorReporter, takeCrashNote } from './core/errors';
@@ -260,6 +261,13 @@ async function boot() {
       }
     };
   }
+  installAnalytics({ url: import.meta.env.VITE_ANALYTICS_URL, site: import.meta.env.VITE_ANALYTICS_SITE }, {
+    bus, page: document, settings,
+    cluesFound(caseId) {
+      const view = cases?.view();
+      return view?.caseId === caseId ? view.clues.filter(clue => clue.found).length : undefined;
+    },
+  });
 
   let frameDrawn: (() => void) | undefined;
   function renderFrame(alpha: number) {
