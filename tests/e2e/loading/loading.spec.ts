@@ -58,29 +58,31 @@ test('a failed hub preload can be retried when the player opens the case', async
   await expect(page.getByRole('progressbar')).toHaveJSProperty('value', 99);
 });
 
-test('an outstanding Rapier download holds progress even after a storm draw', async ({ page }) => {
-  let release!: () => void;
-  const gate = new Promise<void>(resolve => { release = resolve; });
-  const rapier = '**/assets/rapier-*.js';
-  await page.route(rapier, async route => { await gate; await route.continue(); });
-  try {
-    await page.goto('/tests/e2e/loading/fixture.html');
-    const request = page.waitForRequest(rapier, { timeout: 5000 });
-    await page.getByText('Enter hub').click();
-    await request;
-    await page.getByText('Open case').click();
-    await page.getByText('Enter storm').click();
-    await page.getByText('Draw frame').click();
-    await expect(page.getByText('Loading case…')).toBeVisible();
-    await expect(page.getByRole('progressbar')).not.toHaveAttribute('value', /^(99|100)$/);
-    release();
-    await expect(page.getByText('Preparing the scene…')).toBeVisible();
-    await page.getByText('Draw frame').click();
-    await expect(page.locator('progress')).toHaveJSProperty('value', 100);
-  } finally {
-    release();
-  }
-});
+// Rapier's chunk fetches its WebAssembly only after the chunk itself arrives.
+for (const rapier of ['**/assets/rapier-*.js', '**/assets/rapier*.wasm']) {
+  test(`an outstanding Rapier download (${rapier}) holds progress even after a storm draw`, async ({ page }) => {
+    let release!: () => void;
+    const gate = new Promise<void>(resolve => { release = resolve; });
+    await page.route(rapier, async route => { await gate; await route.continue(); });
+    try {
+      await page.goto('/tests/e2e/loading/fixture.html');
+      const request = page.waitForRequest(rapier, { timeout: 5000 });
+      await page.getByText('Enter hub').click();
+      await request;
+      await page.getByText('Open case').click();
+      await page.getByText('Enter storm').click();
+      await page.getByText('Draw frame').click();
+      await expect(page.getByText('Loading case…')).toBeVisible();
+      await expect(page.getByRole('progressbar')).not.toHaveAttribute('value', /^(99|100)$/);
+      release();
+      await expect(page.getByText('Preparing the scene…')).toBeVisible();
+      await page.getByText('Draw frame').click();
+      await expect(page.locator('progress')).toHaveJSProperty('value', 100);
+    } finally {
+      release();
+    }
+  });
+}
 
 test('a solved case only loads when chosen for replay', async ({ page }) => {
   const save = { ...freshSave(), casesSolved: [firstCase.id] };

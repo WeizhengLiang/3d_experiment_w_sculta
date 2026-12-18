@@ -90,6 +90,11 @@ for (const mode of ['Chinese from title', 'switch in investigation', 'English th
       await page.goto('/?tier=webgl2');
       await page.waitForFunction(() => window.__salt?.ready());
       await page.evaluate(() => window.__salt!.pauseClock());
+      // The running browser clock fires an animation frame every 16 ms, whether or not Chromium
+      // has drawn the last one, and each redraws the title diorama. On a CI runner, software
+      // WebGL then holds back Chromium's own frames past an action's timeout, as in the storm
+      // below. Hold the clock while the title is checked. A capture still draws a game step.
+      await page.clock.pauseAt(new Date('2026-01-01T00:20:00Z'));
       await expect(page.locator('html')).toHaveAttribute('lang', chinese ? 'zh-Hans' : 'en');
       await expect(page.getByRole('heading', { name: chinese ? '盐暴之后' : 'After the Salt Storm' })).toBeVisible();
       await audit('title');
@@ -98,6 +103,8 @@ for (const mode of ['Chinese from title', 'switch in investigation', 'English th
       await expect(page.getByText(chinese ? zh.chineseFontCredit : en.chineseFontCredit)).toBeVisible();
       await audit();
       await button(chinese ? zh.back : en.back).click();
+      // The hub loads and draws on the running clock.
+      await page.clock.resume();
       await action('start').click();
       await expect(page.locator('[data-state=open]')).toBeVisible();
       await page.waitForFunction(() => !document.querySelector('.works-routes [role=status]'));

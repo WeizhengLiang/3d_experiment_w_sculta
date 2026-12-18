@@ -33,13 +33,15 @@ export function caseFiles(target: 'release' | 'fixture') {
     return files;
   }
   const boot = importsOf(Object.keys(build).filter(key => build[key].isEntry));
-  const roots = ['node_modules/@dimforge/rapier3d-deterministic-compat/',
-    'src/scene/load-models.ts', 'src/case/lib/catalog.ts', 'src/audio/score.ts'];
+  const roots = ['src/physics/rapier.ts', 'src/scene/load-models.ts', 'src/case/lib/catalog.ts', 'src/audio/score.ts'];
   const caseModules = roots.flatMap(root => {
     const keys = Object.keys(build).filter(key => key.startsWith(root));
     expect(keys, root).not.toHaveLength(0);
     return keys;
   });
-  const scripts = [...importsOf(caseModules)].filter(key => !boot.has(key)).map(key => '/' + build[key].file);
+  // Rapier's chunk fetches its WebAssembly as a separate file.
+  const scripts = [...importsOf(caseModules)].filter(key => !boot.has(key)).flatMap(key =>
+    [build[key].file, ...(build[key].assets ?? []).filter(file => file.endsWith('.wasm'))].map(file => '/' + file));
+  expect(scripts.filter(path => path.endsWith('.wasm'))).toHaveLength(1);
   return { data: [...data], scripts };
 }

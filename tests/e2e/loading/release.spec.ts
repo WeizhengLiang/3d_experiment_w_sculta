@@ -43,6 +43,10 @@ test('the release title reports downloaded bytes and waits for its live frame', 
   let release!: () => void;
   const gate = new Promise<void>(resolve => { release = resolve; });
   await page.route('**/models/pump-house.glb', async route => { await gate; await route.continue(); });
+  const physics: string[] = [];
+  page.on('request', request => {
+    if (new URL(request.url()).pathname.includes('/assets/rapier')) physics.push(request.url());
+  });
   try {
     await page.goto('/?tier=webgl2', { waitUntil: 'domcontentloaded' });
     await expect(page.locator('#state')).toHaveCount(0);
@@ -52,6 +56,7 @@ test('the release title reports downloaded bytes and waits for its live frame', 
     release();
     await expect(page.locator('progress')).toHaveJSProperty('value', 100, { timeout: 30_000 });
     await expect(page.getByRole('img', { name: 'Pump-house diorama at dusk' })).toBeVisible();
+    expect(physics, 'The title must not fetch the physics engine').toEqual([]);
   } finally {
     release();
   }
