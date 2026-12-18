@@ -7,7 +7,7 @@ import type { GameStateId } from '../../../src/core/state';
 const site = '5f2c9a4e-0b1d-4c3e-9a7f-2d6b8e1c4f30';
 const configured = { url: 'https://stats.example.test', site };
 
-function harness(config: AnalyticsConfig) {
+function harness(config: AnalyticsConfig, automated = false) {
   const fetch = vi.fn(async (_url: string, _init: RequestInit) => new Response('{}'));
   vi.stubGlobal('fetch', fetch);
   const bus = new EventBus();
@@ -17,7 +17,7 @@ function harness(config: AnalyticsConfig) {
   const clues = new Map<string, number>();
   let time = 0;
   installAnalytics(config, {
-    bus, page, settings: defaultSettings(), now: () => time, cluesFound: caseId => clues.get(caseId),
+    bus, page, automated, settings: defaultSettings(), now: () => time, cluesFound: caseId => clues.get(caseId),
   });
   let state: GameStateId = 'boot';
   const game = {
@@ -74,6 +74,18 @@ describe('with no endpoint', () => {
   ];
   it.each(unset)('sends no request and listens to nothing with %s', (_name, config) => {
     const game = harness(config);
+    playSession(game);
+    game.hide(true);
+    expect(game.requests()).toEqual([]);
+    expect(game.onAny).not.toHaveBeenCalled();
+    expect(game.pageListen).not.toHaveBeenCalled();
+  });
+});
+
+describe('in a browser under automation', () => {
+  // Soak and end-to-end runs inherit the build's variables, and their play is not a player's.
+  it('sends no request and listens to nothing even with an endpoint', () => {
+    const game = harness(configured, true);
     playSession(game);
     game.hide(true);
     expect(game.requests()).toEqual([]);

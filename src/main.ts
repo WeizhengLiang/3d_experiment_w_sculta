@@ -262,7 +262,7 @@ async function boot() {
     };
   }
   installAnalytics({ url: import.meta.env.VITE_ANALYTICS_URL, site: import.meta.env.VITE_ANALYTICS_SITE }, {
-    bus, page: document, settings,
+    bus, page: document, automated: navigator.webdriver, settings,
     cluesFound(caseId) {
       const view = cases?.view();
       return view?.caseId === caseId ? view.clues.filter(clue => clue.found).length : undefined;

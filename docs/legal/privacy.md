@@ -4,7 +4,7 @@ The game reports to its owner only through play analytics and error reports. Bot
 
 ## Play analytics
 
-If the owner sets both `VITE_ANALYTICS_URL` (the base URL of a self-hosted Umami server) and `VITE_ANALYTICS_SITE` (its website ID), the game posts a few play events to that server's `/api/send` address. If either is unset, the game sends no analytics request.
+If the owner sets both `VITE_ANALYTICS_URL` (the base URL of a self-hosted Umami server) and `VITE_ANALYTICS_SITE` (its website ID), the game posts a few play events to that server's `/api/send` address. If either is unset, or the browser reports that automation software controls it, the game sends no analytics request.
 
 Each event contains only these fields.
 
@@ -34,9 +34,9 @@ A sample request body:
 }
 ```
 
-The game sends at most 200 events per page load. It sets no cookie, stores no identifier for analytics, and sends no referrer, page title, screen size or language. Requests omit credentials. Because the body is JSON, the browser can first send an empty CORS check request to the same address.
+The game sends at most 200 events per page load. It sets no cookie and stores no identifier for analytics. The event body has no referrer, page title, screen size or language field. Requests omit credentials and the `Referer` header. Because the body is JSON, the browser can first send an empty CORS check request to the same address.
 
-As with any web request, the analytics server can see the connection's IP address and standard browser headers, such as the user agent. A default Umami server uses them to count visitors and to report browsers, operating systems and countries. The game adds nothing to them.
+As with any web request, the analytics server can see the connection's IP address and the headers the browser adds on its own. These include the user agent, the game's `Origin`, and `Accept-Language`, which can list the player's preferred languages. A default Umami server uses the IP address and user agent to count visitors and to report browsers, operating systems and countries. The game adds nothing to these headers.
 
 ## Error reports and crash recovery
 

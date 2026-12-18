@@ -4,7 +4,8 @@ import type { GameStateId } from './state';
 
 /**
  * Play analytics for a self-hosted Umami server. Analytics is off unless the build sets both
- * VITE_ANALYTICS_URL (the server's base URL) and VITE_ANALYTICS_SITE (its website ID).
+ * VITE_ANALYTICS_URL (the server's base URL) and VITE_ANALYTICS_SITE (its website ID),
+ * and it stays off in a browser under automation.
  * Keep the events and their fields in sync with docs/legal/privacy.md.
  */
 export type AnalyticsConfig = { url?: string; site?: string };
@@ -18,6 +19,11 @@ export type AnalyticsGame = {
   bus: EventBus;
   /** The document: its visibility pauses play time, and its host name labels the events. */
   page: Page;
+  /**
+   * The browser reports automation (navigator.webdriver). Soak and end-to-end builds inherit the
+   * analytics variables from the environment, and their play must not reach the owner's server.
+   */
+  automated: boolean;
   /** The settings when analytics starts, so that a change can name what differs. */
   settings: Settings;
   /** How many clues the player has found in the open case. */
@@ -59,7 +65,7 @@ function changedSettings(before: Settings, after: Settings): string[] {
 export function installAnalytics(config: AnalyticsConfig, game: AnalyticsGame) {
   const target = sendUrl(config.url);
   const website = config.site?.trim();
-  if (!target || !website) return;
+  if (!target || !website || game.automated) return;
   const { bus, page, cluesFound, now = () => performance.now() } = game;
   let sent = 0;
 
