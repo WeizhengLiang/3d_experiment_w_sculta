@@ -135,11 +135,12 @@ async function boot() {
   };
   loadingScreen?.onHide(restartDeadline);
   // The first storm frame can block the page for seconds. Skip one frame before it, so that
-  // the browser paints the loading screen that covers it.
+  // the browser paints the loading screen that covers it. A storm that Settings held in pause
+  // can still be undrawn when it resumes.
   let paintFirst = false;
-  bus.on('state:change', ({ from, to }) => {
+  bus.on('state:change', ({ to }) => {
     currentState = to;
-    paintFirst ||= from === 'caseIntro' && to === 'storm';
+    paintFirst ||= to === 'storm' && !!loadingScreen?.visible();
     // The game moved on after any earlier error, so it did not crash.
     if (!contextLost) clearCrashNote();
     drawHud();

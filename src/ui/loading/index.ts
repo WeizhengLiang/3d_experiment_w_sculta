@@ -135,8 +135,9 @@ export function installLoading({ events, uiRoot }: Pick<GameContext, 'events' | 
       showCase();
     } else if (from === 'caseIntro' && to === 'storm') {
       if (loaded) showCase();
-    } else if (to !== 'title' && !(to === 'pause' && loaded)) {
-      // Settings can hold a new storm in pause. Its first frame is drawn behind them.
+    } else if (to !== 'title' && !(loaded && (to === 'pause' || to === 'storm'))) {
+      // Settings can hold a new storm in pause. The screen stays until a frame is drawn, there or
+      // back in the storm.
       hide();
     }
   });
