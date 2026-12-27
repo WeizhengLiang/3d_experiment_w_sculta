@@ -1,18 +1,21 @@
-// Writes content/credits.json from the licence report, assets/LICENSES.json and names.json.
-//   node tools/licences/credits.mjs [--check]
+// Writes content/credits.json from the licence report, the licence files of the packages,
+// assets/LICENSES.json, names.json and notices.json.
+//   node tools/licences/credits.mjs [--check] [project folder]
 // With --check it writes nothing, and exits 1 if the file is out of date.
-import { readFile, writeFile } from 'node:fs/promises';
+import { readdir, readFile, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { allowed, readPackages } from './report.mjs';
+import { allowed, readPackages } from './packages.mjs';
 
 const ownWork = 'LicenseRef-Own-Work';
-const root = new URL('../../', import.meta.url);
-const target = new URL('content/credits.json', root);
-const json = async path => JSON.parse(await readFile(new URL(path, root), 'utf8'));
+const root = process.argv.slice(2).find(arg => arg !== '--check') ?? fileURLToPath(new URL('../../', import.meta.url));
+const target = join(root, 'content/credits.json');
+const json = async path => JSON.parse(await readFile(join(root, path), 'utf8'));
 
 const names = await json('tools/licences/names.json');
+const { mitTerms, embedded } = await json('tools/licences/notices.json');
 const { assets } = await json('assets/LICENSES.json');
-const { packages, failures } = await readPackages(fileURLToPath(root));
+const { packages, failures } = await readPackages(root);
 if (failures.length) throw new Error('The licence report fails:\n' + failures.join('\n'));
 
 function named(table, key) {
@@ -20,19 +23,51 @@ function named(table, key) {
   return names[table][key];
 }
 
-function withLicence(credit, licence) {
-  const name = named('licences', licence);
-  return { en: `${credit.en} (${name.en})`, 'zh-Hans': `${credit['zh-Hans']}（${name['zh-Hans']}）` };
+function withLicences(credit, licences) {
+  const list = licences.map(licence => named('licences', licence));
+  return {
+    en: `${credit.en} (${list.map(name => name.en).join(', ')})`,
+    'zh-Hans': `${credit['zh-Hans']}（${list.map(name => name['zh-Hans']).join('、')}）`,
+  };
+}
+
+/** Every version of a package. Two versions can ship together, under different licences. */
+function versionsOf(name) {
+  const versions = packages.filter(entry => entry.name === name);
+  if (!versions.length) throw new Error(`${name} no longer ships. Remove it from names.json and notices.json in tools/licences.`);
+  return versions;
 }
 
 function libraryLine({ packages: members, credit }) {
-  const licences = new Set(members.map(name => {
-    const found = packages.find(entry => entry.name === name);
-    if (!found) throw new Error(`${name} no longer ships. Remove it from tools/licences/names.json.`);
-    return found.licence;
-  }));
-  if (licences.size !== 1) throw new Error(`Credit ${members.join(', ')} on separate lines. Their licences differ.`);
-  return withLicence(credit, [...licences][0]);
+  const [licences, ...others] = members.map(name => [...new Set(versionsOf(name).map(entry => entry.licence))].sort());
+  if (others.some(other => other.join() !== licences.join())) {
+    throw new Error(`Credit ${members.join(', ')} on separate lines. Their licences differ.`);
+  }
+  return withLicences(credit, licences);
+}
+
+/** The copyright, permission and licence texts that must travel with the game, each with the works that it covers. */
+async function readNotices() {
+  const texts = new Map();
+  const add = (work, text) => texts.set(text, (texts.get(text) ?? new Set()).add(work));
+  const read = async path => (await readFile(path, 'utf8')).replaceAll('\r\n', '\n').trim();
+  for (const { name, licence, path } of packages) {
+    const files = (await readdir(path, { withFileTypes: true }))
+      .filter(entry => entry.isFile() && /^(licen[sc]e|copying|copyright|notice)/i.test(entry.name)).map(entry => entry.name).sort();
+    if (files.length) add(name, (await Promise.all(files.map(file => read(join(path, file))))).join('\n\n'));
+    else if (licence !== 'MIT' || !embedded.some(entry => entry.work === name)) {
+      throw new Error(`${name} (${licence}) has no licence text. If it is MIT, add it to "embedded" in tools/licences/notices.json.`);
+    }
+  }
+  for (const { work, package: name, file, notice } of embedded) {
+    for (const { path } of versionsOf(name)) {
+      if (!(await read(join(path, file))).includes(notice)) {
+        throw new Error(`"${notice}" is no longer in ${name}/${file}. Update tools/licences/notices.json.`);
+      }
+    }
+    add(work, [notice, '', ...mitTerms].join('\n'));
+  }
+  return [...texts].map(([text, works]) => ({ works: [...works], text }));
 }
 
 for (const { name } of packages) {
@@ -46,8 +81,8 @@ for (const { path, licence, credit } of thirdParty) {
   if (!credit) throw new Error(`${path}: a third-party asset needs a credit.`);
 }
 const kinds = new Set(assets.filter(asset => asset.licence === ownWork).map(asset => asset.kind));
-// A font and its licence text share one credit.
-const fonts = new Map(thirdParty.map(asset => [asset.credit.en, withLicence(asset.credit, asset.licence)]));
+// A font and its licence text share one credit. The same credit under another licence stays a line of its own.
+const fonts = new Map(thirdParty.map(asset => withLicences(asset.credit, [asset.licence])).map(line => [JSON.stringify(line), line]));
 
 const sections = [
   { title: names.titles.people, lines: names.people },
@@ -58,11 +93,14 @@ const sections = [
   { title: names.titles.references, lines: names.references },
   { lines: names.closing },
 ];
-const text = JSON.stringify({ sections }, null, 2) + '\n';
+// The credits screen shows the sections. The game's code includes this whole file, so the notices ship with every copy.
+const notices = await readNotices();
+const text = JSON.stringify({ sections, notices }, null, 2) + '\n';
 
 if (!process.argv.includes('--check')) {
   await writeFile(target, text);
-  console.log(`Wrote content/credits.json: ${sections.length} sections, ${sections.flatMap(section => section.lines).length} lines.`);
+  const lines = sections.flatMap(section => section.lines);
+  console.log(`Wrote content/credits.json: ${sections.length} sections, ${lines.length} lines, ${notices.length} notices.`);
 } else if (await readFile(target, 'utf8').catch(() => '') === text) {
   console.log('content/credits.json is up to date.');
 } else {

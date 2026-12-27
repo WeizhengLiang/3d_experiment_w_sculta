@@ -18,6 +18,7 @@
   "ownWork": {
     "model": { "en": "Clay models", "zh-Hans": "黏土模型" },
     "pieces": { "en": "Breakable pieces", "zh-Hans": "碎裂部件" },
+    "scene": { "en": "Scene layouts", "zh-Hans": "场景布局" },
     "track": { "en": "Recorded collapses", "zh-Hans": "坍塌过程记录" },
     "image": { "en": "Title picture and icon", "zh-Hans": "标题画面与图标" },
     "sound": { "en": "Sound effects and music", "zh-Hans": "音效与音乐" }

@@ -1,6 +1,6 @@
 {
   "about": [
-    "Every asset that ships with the game: all of public/, and the pictures that src/ imports.",
+    "Every asset that ships with the game: all of public/, and each file that the build emits from src/ or content/.",
     "The source is the web page or the project file that the asset was made from.",
     "No recorded sound ships. The listed src/audio files synthesise every sound and the music while the game runs.",
     "Run `node tools/licences/credits.mjs` after a change here."
@@ -52,6 +52,11 @@
     {"path":"public/assets/pieces/pump-house.glb","kind":"pieces","source":"tools/fracture/fracture.py","licence":"LicenseRef-Own-Work"},
     {"path":"public/assets/pieces/storm-sand-rig.glb","kind":"pieces","source":"tools/fracture/sand.py","licence":"LicenseRef-Own-Work"},
     {"path":"public/assets/pieces/storm-sand.glb","kind":"pieces","source":"tools/fracture/sand.py","licence":"LicenseRef-Own-Work"},
+    {"path":"content/dioramas/beacon-tower.json","kind":"scene","source":"content/dioramas/beacon-tower.json","licence":"LicenseRef-Own-Work"},
+    {"path":"content/dioramas/caravan-stop.json","kind":"scene","source":"content/dioramas/caravan-stop.json","licence":"LicenseRef-Own-Work"},
+    {"path":"content/dioramas/hub.json","kind":"scene","source":"content/dioramas/hub.json","licence":"LicenseRef-Own-Work"},
+    {"path":"content/dioramas/pump-house.json","kind":"scene","source":"content/dioramas/pump-house.json","licence":"LicenseRef-Own-Work"},
+    {"path":"content/dioramas/title.json","kind":"scene","source":"content/dioramas/title.json","licence":"LicenseRef-Own-Work"},
     {"path":"public/assets/tracks/case1.json","kind":"track","source":"assets/bake/case1.json","licence":"LicenseRef-Own-Work"},
     {"path":"public/assets/tracks/case2.json","kind":"track","source":"assets/bake/case2.json","licence":"LicenseRef-Own-Work"},
     {"path":"public/assets/tracks/case3.json","kind":"track","source":"assets/bake/case3.json","licence":"LicenseRef-Own-Work"},
