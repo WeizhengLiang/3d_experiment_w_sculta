@@ -26,6 +26,7 @@ document.querySelector('#intro')!.addEventListener('click', () => {
   state.goto('caseIntro');
   events.emit({ type: 'case:start', payload: { caseId: 'pump-house' } });
 });
+document.querySelector('#ready')!.addEventListener('click', () => loading.caseReady());
 document.querySelector('#storm')!.addEventListener('click', () => state.goto('storm'));
 document.querySelector('#frame')!.addEventListener('click', () => {
   renderer.render(scene, camera);

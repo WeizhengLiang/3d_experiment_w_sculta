@@ -84,6 +84,39 @@ for (const rapier of ['**/assets/rapier-*.js', '**/assets/rapier*.wasm']) {
   });
 }
 
+test('a case ready to begin hides progress, and a late download does not bring it back', async ({ page }) => {
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  await page.route('**' + track, async route => { await gate; await route.continue(); });
+  try {
+    await page.goto('/tests/e2e/loading/fixture.html');
+    await page.getByText('Enter hub').click();
+    await page.getByText('Open case').click();
+    const progress = page.locator('.salt-loading');
+    await expect(progress).toBeVisible();
+    await page.getByText('Show Begin').click();
+    await expect(progress).toBeHidden();
+    const late = page.waitForEvent('requestfinished', request => request.url().endsWith(track));
+    release();
+    await late;
+    await expect(progress).toBeHidden();
+    // The storm's first drawn frame still completes the load, for the budget check.
+    await page.getByText('Enter storm').click();
+    await expect(async () => {
+      await page.getByText('Draw frame').click();
+      expect(await page.evaluate(() => performance.getEntriesByName('drawn-storm', 'mark').length)).toBe(1);
+    }).toPass({ timeout: 15_000 });
+    await expect(progress).toBeHidden();
+    // The next case reports its own progress again.
+    await page.reload();
+    await page.getByText('Enter hub').click();
+    await page.getByText('Open case').click();
+    await expect(progress).toBeVisible();
+  } finally {
+    release();
+  }
+});
+
 test('a solved case only loads when chosen for replay', async ({ page }) => {
   const save = { ...freshSave(), casesSolved: [firstCase.id] };
   await page.addInitScript(save => localStorage.setItem('salt.save', JSON.stringify(save)), save);

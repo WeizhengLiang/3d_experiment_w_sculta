@@ -44,6 +44,8 @@
   "resume": "继续游戏",
   "hub": "盐场",
   "loading": "正在打开案件……",
+  "sceneLoading": "场景载入中……",
+  "begin": "开始调查",
   "loadError": "未能打开案件。",
   "retry": "重试",
   "investigate": "调查",

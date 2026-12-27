@@ -2,9 +2,9 @@
 
 These captures follow a new player from the title through a correct pump-house deduction. The notebook contains five discoveries and testimony from both witnesses. The screenshots use 1280 × 720 and the default text size.
 
-The localization Playwright suite also takes the same route in English and switches from English to Chinese during investigation. It checks text boxes at 1280 × 720 and 1920 × 1080, at text sizes 1 and 2. It records every live-region announcement, including each object passed during the clue sweep, and fails on any Latin word in Chinese. A delayed transfer keeps the case intro visible, then fails so the retry panel can be checked in both languages. The browser uses French number formatting by default.
+The localization Playwright suite also takes the same route in English and switches from English to Chinese during investigation. It checks text boxes at 1280 × 720 and 1920 × 1080, at text sizes 1 and 2. It records every live-region announcement, including each object passed during the clue sweep, and fails on any Latin word in Chinese. It checks the case intro in both languages, ready with Begin and while a delayed transfer keeps it loading. That transfer then fails so the retry panel can be checked too. The browser uses French number formatting by default.
 
-Three more tests cover a language chosen while its text is still downloading and Settings is then closed, a case that finishes loading behind Settings (the storm waits in pause until Settings closes), and menus that fail to download (the HUD keeps the language control and a reload).
+Four more tests cover a language chosen while its text is still downloading and Settings is then closed, a new and a continued case that finish loading behind Settings (the new one waits at Begin, and the continued one's storm waits in pause until Settings closes), and menus that fail to download (the HUD keeps the language control and a reload).
 
 ```sh
 npx playwright test -c tests/e2e/localization/playwright.config.ts

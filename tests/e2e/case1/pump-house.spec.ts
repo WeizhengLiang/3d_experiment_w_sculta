@@ -9,6 +9,7 @@ import { solveCase } from '../../../src/case/solver';
 import { freshSave } from '../../../src/core/save';
 import { collapseTrackSchema } from '../../../src/physics/track';
 import { dioramaSchema } from '../../../src/scene/manifest';
+import { beginStorm } from '../hub/begin';
 import { materials, observeView, projectedPiece } from './scene-probe';
 
 const data = authoredCaseSchema.parse(rawCase);
@@ -68,8 +69,9 @@ async function openStorm(page: Page, action: 'Start' | 'Continue', hubPreload?: 
   if (action === 'Start') {
     await hubPreload;
     await page.getByRole('button', { name: /^The pump house/ }).click();
+    await beginStorm(page);
   }
-  // A cold start fetches the diorama, decodes its meshes and prepares Rapier and the track.
+  // Continue loads the case here, then goes straight to the storm.
   const storm = page.locator('#state').filter({ hasText: /^storm$/ });
   const outcome = storm.or(page.getByRole('alert')).first();
   await outcome.waitFor({ state: 'visible', timeout: 90_000 });
@@ -174,6 +176,43 @@ async function finishCase(page: Page, retry: boolean) {
   expect(await page.evaluate(() => window.__salt!.events.filter(e => e.type === 'deduction:result').map(e => e.payload.correct)))
     .toEqual(retry ? [false, true] : [true]);
 }
+
+test('the intro says what to watch while the track loads, and the storm waits for Begin', async ({ page }, info) => {
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  await page.route('**/assets/tracks/case1.json', async route => { await gate; await route.continue(); });
+  try {
+    await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
+    await page.goto('/?tier=webgl2');
+    await page.waitForFunction(() => window.__salt?.ready() && window.__salt.state() === 'title');
+    await page.evaluate(() => window.__salt!.pauseClock());
+    await button(page, 'Start').click();
+    await page.getByRole('button', { name: /^The pump house/ }).click();
+    const heading = page.getByRole('heading', { level: 1 });
+    const intro = page.getByText(text['pump.intro'], { exact: true });
+    await expect(heading).toHaveText('The pump house');
+    await expect(intro).toContainText('Watch the joint above the wheel.');
+    await expect(page.getByText('The scene is loading…', { exact: true })).toBeVisible();
+    await expect(button(page, 'Begin')).toHaveCount(0);
+    await expect(page.locator('#state')).toHaveText('caseIntro');
+    await capture(page, info, 'intro-loading');
+    release();
+    await expect(button(page, 'Begin')).toBeFocused({ timeout: 90_000 });
+    await expect(page.getByText('The scene is loading…', { exact: true })).toHaveCount(0);
+    await expect(page.locator('.salt-loading')).toBeHidden();
+    // Longer than the whole storm. It does not start while the player reads.
+    await page.evaluate(() => window.__salt!.step(1800));
+    await expect(page.locator('#state')).toHaveText('caseIntro');
+    expect(await page.evaluate(() => window.__salt!.events.filter(e => e.type === 'storm:phase' || e.type === 'break'))).toEqual([]);
+    await expect(heading).toHaveText('The pump house');
+    await expect(intro).toBeVisible();
+    await capture(page, info, 'intro-ready');
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#state')).toHaveText('storm');
+  } finally {
+    release();
+  }
+});
 
 for (const retry of [false, true]) {
   test(retry ? 'a wrong submission gives feedback, then the player solves the case' : 'a new player solves the pump house from Start', async ({ page }, info) => {

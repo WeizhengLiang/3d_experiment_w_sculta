@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { beginStorm } from '../hub/begin';
 import { caseFiles, track } from './case-files';
 import { freshSave } from '../../../src/core/save';
 
@@ -15,6 +16,7 @@ async function waitForHubPreload(page: Page, paths: string[]) {
 async function expectCachedCase(page: Page, paths: string[]) {
   const opened = await page.evaluate(() => performance.now());
   await page.getByRole('button', { name: /^The pump house.*Open/i }).click();
+  await beginStorm(page);
   const pause = page.getByRole('button', { name: 'Pause', exact: true });
   const outcome = pause.or(page.getByRole('alert')).first();
   await outcome.waitFor({ state: 'visible', timeout: 90_000 });

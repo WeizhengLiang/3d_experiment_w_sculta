@@ -2,6 +2,9 @@ import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import en from '../../../src/ui/strings.en.json' with { type: 'json' };
 import zh from '../../../src/ui/strings.zh-Hans.json' with { type: 'json' };
 import puzzle from '../../../content/cases/case1.json' with { type: 'json' };
+import enContent from '../../../content/strings/en.json' with { type: 'json' };
+import zhContent from '../../../content/strings/zh-Hans.json' with { type: 'json' };
+import { freshSave } from '../../../src/core/save';
 import { examineClues } from '../hub/examine-clues';
 
 type Listening = Window & { spoken?: string[] };
@@ -110,11 +113,18 @@ for (const mode of ['Chinese from title', 'switch in investigation', 'English th
       await page.waitForFunction(() => !document.querySelector('.works-routes [role=status]'));
       await audit('hub');
       await page.locator('[data-state=open]').click();
-      await page.waitForFunction(() => window.__salt?.state() === 'storm');
+      await expect(action('begin')).toBeFocused({ timeout: 90_000 });
       // The game clock is paused, but the browser still draws the diorama on every animation
       // frame. On a CI runner, software WebGL then starves every later action. Once the case
       // has loaded, let only explicit game steps redraw it.
       await page.clock.pauseAt(new Date('2026-01-01T01:00:00Z'));
+      const content = chinese ? zhContent : enContent;
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText(content['pump.title']);
+      await expect(page.getByText(content['pump.intro'], { exact: true })).toBeVisible();
+      await expect(action('begin')).toHaveText((chinese ? zh : en).begin);
+      await audit('intro');
+      await action('begin').click();
+      await expect.poll(() => page.evaluate(() => window.__salt!.state())).toBe('storm');
       await page.evaluate(() => window.__salt!.step(1800));
       await expect(action('notebook')).toBeVisible();
       await audit();
@@ -217,13 +227,18 @@ test.describe('loading and recovery', () => {
         await expect(page.getByRole('img', { name: zh.titleCanvas })).toBeVisible();
         await page.locator('[data-action=start]').click();
         await page.locator('[data-state=open]').click();
+        await expect(page.getByRole('heading', { name: zhContent['pump.title'] })).toBeVisible();
         await expect(page.getByText(/留心水轮上方的接头/)).toBeVisible();
+        await expect(page.getByText(zh.sceneLoading, { exact: true })).toBeVisible();
+        await expect(page.locator('[data-action=begin]')).toHaveCount(0);
         await expect(page.getByRole('progressbar', { name: zh.progress })).toBeVisible();
         await check(true);
         await page.locator('[data-action=settings]').click();
         await page.getByRole('combobox', { name: zh.language, exact: true }).selectOption('en');
         await page.getByRole('button', { name: en.back }).click();
+        await expect(page.getByRole('heading', { name: enContent['pump.title'] })).toBeVisible();
         await expect(page.getByText(/Watch the joint above the wheel/)).toBeVisible();
+        await expect(page.getByText(en.sceneLoading, { exact: true })).toBeVisible();
         await check(false);
         failCase();
         await expect(page.getByRole('alert').filter({ hasText: en.loadError })).toBeVisible();
@@ -286,41 +301,58 @@ test('a language chosen while its text downloads still applies after Settings cl
   }
 });
 
-test('Settings opened during the case intro holds the storm until it closes', async ({ page }) => {
-  await page.addInitScript(() => Object.defineProperty(navigator, 'languages', { value: ['en-US'] }));
-  let release!: () => void;
-  const waiting = new Promise<void>(resolve => { release = resolve; });
-  await page.route('**/assets/pump-house-*.json', async route => { await waiting; await route.continue(); });
-  const state = () => page.evaluate(() => window.__salt!.state());
-  try {
-    await page.goto('/?tier=webgl2');
-    await page.locator('[data-action=start]').click();
-    await page.locator('[data-state=open]').click();
-    await page.locator('[data-action=settings]').click();
-    await page.getByRole('combobox', { name: en.language, exact: true }).selectOption('zh-Hans');
-    await expect(page.getByRole('heading', { name: zh.settings })).toBeVisible();
-    release();
-    await page.waitForFunction(() => window.__salt!.state() === 'pause');
-    // Longer than the whole storm. Nothing moves while Settings covers it.
-    await page.evaluate(() => window.__salt!.step(1800));
-    expect(await state()).toBe('pause');
-    await expect(page.getByRole('heading', { name: zh.settings })).toBeVisible();
-    const whileHeld = await page.evaluate(() => {
-      const events = window.__salt!.events.map(e => e.type === 'state:change' ? e.type + ':' + e.payload.to : e.type);
-      return events.slice(events.lastIndexOf('state:change:pause') + 1);
-    });
-    expect(whileHeld).not.toContain('storm:phase');
-    expect(whileHeld).not.toContain('break');
-    await page.getByRole('button', { name: zh.back, exact: true }).click();
-    expect(await state()).toBe('storm');
-    await expect(page.locator('[data-action=pause]')).toBeVisible();
-    await page.evaluate(() => window.__salt!.step(1800));
-    await page.waitForFunction(() => window.__salt!.state() === 'investigate');
-    expect(await page.evaluate(() => window.__salt!.events.some(e => e.type === 'storm:phase'))).toBe(true);
-  } finally {
-    release();
-  }
-});
+// A new case waits for Begin behind Settings. A continued one is past its intro, so the storm waits in pause.
+for (const continued of [false, true]) {
+  test(`Settings opened while ${continued ? 'a continued' : 'a new'} case loads holds the storm until it closes`, async ({ page }) => {
+    await page.addInitScript(save => {
+      Object.defineProperty(navigator, 'languages', { value: ['en-US'] });
+      if (save) localStorage.setItem('salt.save', JSON.stringify(save));
+    }, continued ? { ...freshSave(), currentState: 'investigate' } : null);
+    let release!: () => void;
+    const waiting = new Promise<void>(resolve => { release = resolve; });
+    await page.route('**/assets/pump-house-*.json', async route => { await waiting; await route.continue(); });
+    const state = () => page.evaluate(() => window.__salt!.state());
+    const held = continued ? 'pause' : 'caseIntro';
+    try {
+      await page.goto('/?tier=webgl2');
+      if (continued) await page.getByRole('button', { name: en.continue, exact: true }).click();
+      else {
+        await page.locator('[data-action=start]').click();
+        await page.locator('[data-state=open]').click();
+      }
+      await page.locator('[data-action=settings]').click();
+      await page.getByRole('combobox', { name: en.language, exact: true }).selectOption('zh-Hans');
+      await expect(page.getByRole('heading', { name: zh.settings })).toBeVisible();
+      release();
+      if (continued) await page.waitForFunction(() => window.__salt!.state() === 'pause');
+      else await expect(page.locator('.salt-loading')).toBeHidden({ timeout: 90_000 });
+      // Longer than the whole storm. Nothing moves while Settings covers it.
+      await page.evaluate(() => window.__salt!.step(1800));
+      expect(await state()).toBe(held);
+      await expect(page.getByRole('heading', { name: zh.settings })).toBeVisible();
+      const whileHeld = await page.evaluate(held => {
+        const events = window.__salt!.events.map(e => e.type === 'state:change' ? e.type + ':' + e.payload.to : e.type);
+        return events.slice(events.lastIndexOf('state:change:' + held) + 1);
+      }, held);
+      expect(whileHeld).not.toContain('storm:phase');
+      expect(whileHeld).not.toContain('break');
+      await page.getByRole('button', { name: zh.back, exact: true }).click();
+      if (!continued) {
+        // Begin arrived behind Settings, so it takes focus now.
+        await expect(page.getByRole('button', { name: zh.begin, exact: true })).toBeFocused();
+        expect(await state()).toBe('caseIntro');
+        await page.keyboard.press('Enter');
+      }
+      expect(await state()).toBe('storm');
+      await expect(page.locator('[data-action=pause]')).toBeVisible();
+      await page.evaluate(() => window.__salt!.step(1800));
+      await page.waitForFunction(() => window.__salt!.state() === 'investigate');
+      expect(await page.evaluate(() => window.__salt!.events.some(e => e.type === 'storm:phase'))).toBe(true);
+    } finally {
+      release();
+    }
+  });
+}
 
 test('menus that fail to download leave the language and a retry within reach', async ({ page }) => {
   await page.addInitScript(() => Object.defineProperty(navigator, 'languages', { value: ['en-US'] }));

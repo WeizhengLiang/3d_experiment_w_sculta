@@ -36,10 +36,13 @@ export function installLoading({ events, uiRoot }: Pick<GameContext, 'events' | 
   let state: GameStateId = 'boot';
   let bytes: AssetProgress = { loaded: 0 };
   let received = false;
+  // The player reads a ready intro. Downloads that arrive late stay quiet.
+  let introReady = false;
   let active: { id: string; request: AbortController } | undefined;
   let frame = 0;
 
   function showCase() {
+    if (introReady) return;
     screen.hidden = false;
     caption.textContent = received ? ui.prepareScene : ui.loadCase;
     count.textContent = byteCount(language, bytes.loaded);
@@ -55,7 +58,7 @@ export function installLoading({ events, uiRoot }: Pick<GameContext, 'events' | 
   }
 
   function frameDrawn() {
-    if (screen.hidden || bar.value === 100) return;
+    if (bar.value === 100) return;
     if (state !== 'title' && !(state === 'storm' && received)) return;
     titleResources.disconnect();
     bar.value = 100;
@@ -108,6 +111,7 @@ export function installLoading({ events, uiRoot }: Pick<GameContext, 'events' | 
     cancelAnimationFrame(frame);
     if (from === 'title') titleResources.disconnect();
     if (to === 'caseIntro') {
+      introReady = false;
       showCase();
     } else if (to !== 'title' && !(from === 'caseIntro' && to === 'storm')) {
       screen.hidden = true;
@@ -120,6 +124,11 @@ export function installLoading({ events, uiRoot }: Pick<GameContext, 'events' | 
   return {
     warm, frameDrawn,
     visible: () => !screen.hidden,
+    /** The case is loaded and its intro waits for the player. */
+    caseReady() {
+      introReady = true;
+      screen.hidden = true;
+    },
     dismiss() {
       titleResources.disconnect();
       warm(undefined);

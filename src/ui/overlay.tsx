@@ -4,18 +4,25 @@ import type { GameContext } from '../core/system';
 import type { GameEvents } from '../core/events';
 import type { GameStateId } from '../core/state';
 import { settingsSchema, type Settings } from '../core/settings';
+import { holdAtIntro } from '../case/flow';
 import { Board, blankBoard } from './board';
 import { caseText } from './catalog';
 import { Credits, Ending, finaleCaseId, useCreditsScene } from './ending';
 import { Dialogue, Notebook } from './evidence';
 import { Hub } from './hub';
+import { CaseIntro } from './intro';
 import type { installLoading } from './loading';
 import { SettingsPanel } from './settings';
 import { Message } from './message';
 import { uiStrings } from '../i18n';
 
 type Layer = { kind: 'settings' | 'credits' | 'notebook' } | { kind: 'dialogue'; id: string };
+/** The case being opened, or the last one opened. `resume` is the saved state that Continue restores. */
+type Visit = { caseId: string; resume?: GameStateId; status: 'opening' | 'ready' | 'failed' };
 const caseOne = 'pump-house';
+// Continue from one of these goes back to the case without its intro.
+const pastIntro: readonly GameStateId[] = ['storm', 'investigate', 'deduce', 'caseResult', 'pause'];
+const skipsIntro = (visit: Visit | null) => !!visit?.resume && pastIntro.includes(visit.resume);
 const focusable = 'button:enabled, input:enabled, select:enabled';
 
 export function Overlay({ ctx, loading }: { ctx: GameContext; loading: ReturnType<typeof installLoading> }) {
@@ -30,22 +37,23 @@ export function Overlay({ ctx, loading }: { ctx: GameContext; loading: ReturnTyp
   const currentLayer = useRef(layer);
   currentLayer.current = layer;
   // True while play waits in pause behind a Settings panel: the storm, when Settings opened
-  // during the case intro, or an ending replay.
+  // while a continued case loaded, or an ending replay.
   const held = useRef(false);
   const [draft, setDraft] = useState(blankBoard);
   const [deduction, setDeduction] = useState<{ correct: boolean; feedbackId: string } | null>(null);
   const previousLayer = useRef<Layer | null>(null);
-  const [opening, setOpening] = useState(false);
-  const [failure, setFailure] = useState<{ resume?: GameStateId; caseId: string } | null>(null);
+  const [visit, setVisit] = useState<Visit | null>(null);
   const [, refresh] = useState(0);
   const resumeState = useRef<GameStateId>('investigate');
   const savedDestination = useRef<GameStateId | undefined>(undefined);
   const focusAfterClose = useRef<string | undefined>(undefined);
+  const beginShown = useRef(false);
   const root = useRef<HTMLDivElement>(null);
   const backButton = useRef<HTMLButtonElement>(null);
   const view = runtime.view();
   const ui = uiStrings(settings.language);
-  const copy = caseText(view.caseId, settings.language);
+  // A case that failed to open has left the runtime. Its intro still names it.
+  const copy = caseText(view.caseId || visit?.caseId || '', settings.language);
   const feedback = deduction && (copy.feedback(deduction.feedbackId) || (deduction.correct ? ui.correct : ui.incorrect));
   function openSettings() {
     previousLayer.current = layer;
@@ -70,6 +78,8 @@ export function Overlay({ ctx, loading }: { ctx: GameContext; loading: ReturnTyp
     screen === 'settings' || screen === 'notebook' || screen === 'dialogue' || screen === 'pause' ? screen : null;
 
   const modal = panel !== null || layer !== null;
+  const failed = visit?.status === 'failed';
+  const canBegin = screen === 'caseIntro' && visit?.status === 'ready' && !skipsIntro(visit);
 
   function speak(id: string) {
     setLayer({ kind: 'dialogue', id });
@@ -92,6 +102,7 @@ export function Overlay({ ctx, loading }: { ctx: GameContext; loading: ReturnTyp
     }
     ctx.uiRoot.addEventListener('click', onActivate, true);
     const off = [
+      holdAtIntro(ctx),
       ctx.events.on('state:change', ({ from, to }) => {
         if (to === 'pause') resumeState.current = from;
         else held.current = false;
@@ -104,8 +115,8 @@ export function Overlay({ ctx, loading }: { ctx: GameContext; loading: ReturnTyp
         setState(to);
         previousLayer.current = null;
         setLayer(current => current?.kind === 'settings' ? current : null);
-        // Settings stays open while the case loads. Hold the storm until it closes, so the
-        // player still sees the collapse that leaves the evidence.
+        // Settings stays open while a continued case loads. Hold the storm until it closes, so
+        // the player still sees the collapse that leaves the evidence.
         if (from === 'caseIntro' && to === 'storm' && currentLayer.current?.kind === 'settings') {
           held.current = ctx.state.goto('pause');
         }
@@ -120,7 +131,6 @@ export function Overlay({ ctx, loading }: { ctx: GameContext; loading: ReturnTyp
       }),
       ctx.events.on('case:start', () => {
         setDraft(blankBoard());
-        setFailure(null);
         setDeduction(null);
         refresh(n => n + 1);
       }),
@@ -161,11 +171,14 @@ export function Overlay({ ctx, loading }: { ctx: GameContext; loading: ReturnTyp
   useLayoutEffect(() => {
     const element = root.current;
     if (!element) return;
+    // Begin takes focus when it first shows, even if Settings covered its arrival.
+    const wanted = canBegin && !beginShown.current ? 'begin' : focusAfterClose.current;
+    beginShown.current ||= canBegin;
     const target = Array.from(element.querySelectorAll<HTMLElement>('[data-action]'))
-      .find(el => el.dataset.action === focusAfterClose.current);
+      .find(el => el.dataset.action === wanted);
     (target ?? element.querySelector<HTMLElement>('[tabindex="-1"]'))?.focus({ preventScroll: true });
     focusAfterClose.current = undefined;
-  }, [screen, statementId]);
+  }, [screen, statementId, canBegin]);
 
   function back() {
     if (layer?.kind === 'settings' && held.current && state === 'pause') {
@@ -230,30 +243,30 @@ export function Overlay({ ctx, loading }: { ctx: GameContext; loading: ReturnTyp
   }
 
   // From the hub, a failed load stays on the hub and the hub reports it.
-  async function start(continueFrom?: GameStateId, caseId = caseOne, fromHub = false): Promise<boolean> {
-    if (opening) return false;
-    setFailure(null);
-    setOpening(true);
-    savedDestination.current = continueFrom;
+  async function start(resume?: GameStateId, caseId = caseOne, fromHub = false): Promise<boolean> {
+    if (visit?.status === 'opening') return false;
+    enterHub();
+    if (resume === 'hub') return true;
+    const opening: Visit = { caseId, resume, status: 'opening' };
+    setVisit(opening);
+    savedDestination.current = resume;
+    beginShown.current = false;
     try {
-      if (ctx.state.state === 'title') ctx.state.goto('hub');
-      if (continueFrom === 'hub') return true;
       await runtime.start(caseId);
       // A runtime may accept the case while leaving its intro transition to the caller.
       if (ctx.state.state === 'hub') ctx.state.goto('caseIntro', { caseId });
-      if (runtime.view().caseId) return true;
-      // The hub reports a failure only while it is still on screen.
-      loading.dismiss();
-      if (!fromHub || ctx.state.state !== 'hub') setFailure({ resume: continueFrom, caseId });
-      return false;
+      if (!runtime.view().caseId) throw new Error(`Case ${caseId} did not open.`);
     } catch {
       loading.dismiss();
       savedDestination.current = undefined;
-      if (!fromHub || ctx.state.state !== 'hub') setFailure({ resume: continueFrom, caseId });
+      // The hub reports a failure only while it is still on screen.
+      setVisit(fromHub && ctx.state.state === 'hub' ? null : { ...opening, status: 'failed' });
       return false;
-    } finally {
-      setOpening(false);
     }
+    setVisit({ ...opening, status: 'ready' });
+    if (skipsIntro(opening)) ctx.state.goto('storm');
+    else loading.caseReady();
+    return true;
   }
 
   function action(label: ComponentChildren, run: () => void, id?: string, primary = false) {
@@ -261,7 +274,7 @@ export function Overlay({ ctx, loading }: { ctx: GameContext; loading: ReturnTyp
       onClick={run}>{label}</button>;
   }
   const statement = view.statements.find(s => s.id === statementId);
-  const hub = state === 'hub' && !failure && <div
+  const hub = state === 'hub' && !failed && <div
     style={{ display: screen === 'hub' ? 'contents' : 'none' }} ref={screen === 'hub' ? root : undefined}>
     <Hub language={settings.language} textSize={textSize} settings={openSettings} ctx={ctx}
       warmCase={loading.warm} startCase={async id => {
@@ -316,15 +329,16 @@ export function Overlay({ ctx, loading }: { ctx: GameContext; loading: ReturnTyp
       break;
     case 'caseIntro':
     case 'hub':
-      heading = screen === 'hub' ? ui.hub : ui.loading;
-      body = failure ? <><p role="alert">{ui.loadError}</p>
+      heading = screen === 'hub' ? ui.hub : skipsIntro(visit) ? ui.loading : copy.title;
+      body = failed ? <><p role="alert">{ui.loadError}</p>
         <div class="salt-menu">
-          {action(ui.retry, () => void start(failure.resume, failure.caseId), 'retry', true)}
+          {action(ui.retry, () => void start(visit.resume, visit.caseId), 'retry', true)}
           {screen === 'caseIntro' && action(ui.returnHub, () => {
-            setFailure(null);
+            setVisit(null);
             ctx.state.goto('hub');
           }, 'return')}
-        </div></> : <p>{copy.intro}</p>;
+        </div></> : <CaseIntro ui={ui} intro={skipsIntro(visit) ? '' : copy.intro} ready={canBegin}
+          begin={() => ctx.state.goto('storm')} />;
       break;
     case 'storm':
     case 'investigate': {

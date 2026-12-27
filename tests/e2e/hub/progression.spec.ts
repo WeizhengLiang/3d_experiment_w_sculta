@@ -2,6 +2,7 @@ import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import puzzle from '../../../content/cases/case1.json' with { type: 'json' };
 import strings from '../../../content/strings/en.json' with { type: 'json' };
 import { freshSave } from '../../../src/core/save';
+import { beginStorm } from './begin';
 import { examineClues } from './examine-clues';
 
 async function captureHub(page: Page, info: TestInfo, name: string) {
@@ -34,16 +35,19 @@ test('a case that fails after leaving the hub offers a retry and a way back', as
   await page.getByRole('button', { name: /^The pump house/ }).click();
   await expect(page.getByRole('alert')).toHaveText('The case could not be opened.', { timeout: 90_000 });
   await expect(page.locator('#state')).toHaveText('caseIntro');
+  await expect(page.getByRole('heading', { name: strings['pump.title'] })).toBeVisible();
+  await expect(page.locator('[data-action=begin]')).toHaveCount(0);
   await page.getByRole('button', { name: 'Return to salt works' }).click();
   await expect(page.getByRole('heading', { name: 'The salt works' })).toBeVisible();
   await expect(page.locator('#state')).toHaveText('hub');
 
-  // Fail once more, then let the manifest load: Try again opens the case.
+  // Fail once more, then let the manifest load: Try again opens the case at its intro.
   await page.getByRole('button', { name: /^The pump house/ }).click();
   await expect(page.getByRole('alert')).toHaveText('The case could not be opened.', { timeout: 90_000 });
   await page.unroute(manifest);
   await page.getByRole('button', { name: 'Try again' }).click();
-  await expect(page.locator('#state')).toHaveText('storm', { timeout: 90_000 });
+  await beginStorm(page);
+  await expect(page.locator('#state')).toHaveText('storm');
 });
 
 async function solveCaseFromHub(page: Page, info: TestInfo) {
@@ -69,7 +73,10 @@ async function solveCaseFromHub(page: Page, info: TestInfo) {
   await captureHub(page, info, 'hub-before');
   expect(await page.evaluate(() => window.__salt!.events.filter(e => e.type === 'case:start'))).toHaveLength(0);
   await page.keyboard.press('Enter');
-  await expect(page.locator('#state')).toHaveText('storm', { timeout: 90_000 });
+  await expect(page.locator('[data-action=begin]')).toBeFocused({ timeout: 90_000 });
+  await expect(page.locator('#state')).toHaveText('caseIntro');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#state')).toHaveText('storm');
 
   await page.clock.pauseAt(new Date('2026-01-01T01:00:00Z'));
   await page.evaluate(() => window.__salt!.step(1800));
@@ -112,7 +119,8 @@ async function solveCaseFromHub(page: Page, info: TestInfo) {
   await captureHub(page, info, 'hub-after');
 
   await button(/The caravan stop.*Open/i).click();
-  await expect(page.locator('#state')).toHaveText('storm', { timeout: 90_000 });
+  await beginStorm(page);
+  await expect(page.locator('#state')).toHaveText('storm');
   expect(await page.evaluate(() => window.__salt!.events.filter(e => e.type === 'case:start').at(-1)?.payload.caseId))
     .toBe('caravan-stop');
 }

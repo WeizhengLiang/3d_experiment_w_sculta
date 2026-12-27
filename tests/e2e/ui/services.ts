@@ -14,6 +14,11 @@ export const caseSystem: GameSystem = {
     };
     ctx.events.on('state:change', redraw);
     ctx.events.on('pick:hover', redraw);
+    // The storm ends at once here, unless a test holds it.
+    ctx.events.on('state:change', ({ from, to }) => {
+      if (from !== 'caseIntro' || to !== 'storm') return;
+      if (!new URLSearchParams(location.search).has('holdStorm')) ctx.state.goto('investigate');
+    });
     const view: CaseView = {
       caseId: data.id, solved: ctx.save.load().save.casesSolved.includes(data.id),
       clues: data.clues.map(({ id }) => ({ id, found: id === 'latch' })),
@@ -27,9 +32,8 @@ export const caseSystem: GameSystem = {
         if (caseId !== data.id) throw new Error('Unexpected case ' + caseId);
         ctx.state.goto('caseIntro');
         ctx.events.emit({ type: 'case:start', payload: { caseId } });
+        // Like the game's own flow, this leaves a loaded case at its intro.
         await ctx.services.get('diorama').load(data.dioramaId);
-        ctx.state.goto('storm');
-        if (!new URLSearchParams(location.search).has('holdStorm')) ctx.state.goto('investigate');
       },
       view: () => structuredClone(view),
       findClue() {},

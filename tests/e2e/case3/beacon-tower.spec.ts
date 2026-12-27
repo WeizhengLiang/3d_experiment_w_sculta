@@ -10,6 +10,7 @@ import zhContent from '../../../content/strings/zh-Hans.json' with { type: 'json
 import en from '../../../src/ui/strings.en.json' with { type: 'json' };
 import zh from '../../../src/ui/strings.zh-Hans.json' with { type: 'json' };
 import { freshSave, type SaveData } from '../../../src/core/save';
+import { beginStorm } from '../hub/begin';
 import { examineClues } from '../hub/examine-clues';
 
 type Listening = Window & { spoken?: string[] };
@@ -205,7 +206,8 @@ async function openBeacon(page: Page, language: Language, progress: Partial<Save
   });
   await expect(page.getByRole('heading', { name: ui.hub })).toBeVisible();
   await page.getByRole('button', { name: new RegExp(text['beacon.title'] + '.*' + text['hub.open']) }).click();
-  await expect.poll(() => state(page), { timeout: 90_000 }).toBe('storm');
+  await beginStorm(page);
+  await expect.poll(() => state(page)).toBe('storm');
   await clock.hold();
   await drain(page);
   return { clock, ui, text };

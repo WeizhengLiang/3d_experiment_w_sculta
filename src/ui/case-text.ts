@@ -9,6 +9,7 @@ export function makeCaseText(cases: Case[], strings: Record<string, string>, ui 
   return (id: string) => {
     const data = cases.find(c => c.id === id);
     return {
+      title: read(data?.title, ui.loading),
       intro: read(data?.introTextId, ''),
       clue(id: string) {
         const clue = data?.clues.find(c => c.id === id);
