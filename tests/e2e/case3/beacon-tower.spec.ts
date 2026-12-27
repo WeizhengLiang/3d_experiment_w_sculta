@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
-import type { Camera, Mesh, Scene } from 'three/webgpu';
+import type { Mesh, PerspectiveCamera, Scene } from 'three/webgpu';
 import case1 from '../../../content/cases/case1.json' with { type: 'json' };
 import case2 from '../../../content/cases/case2.json' with { type: 'json' };
 import puzzle from '../../../content/cases/case3.json' with { type: 'json' };
@@ -9,7 +9,7 @@ import enContent from '../../../content/strings/en.json' with { type: 'json' };
 import zhContent from '../../../content/strings/zh-Hans.json' with { type: 'json' };
 import en from '../../../src/ui/strings.en.json' with { type: 'json' };
 import zh from '../../../src/ui/strings.zh-Hans.json' with { type: 'json' };
-import { freshSave } from '../../../src/core/save';
+import { freshSave, type SaveData } from '../../../src/core/save';
 import { examineClues } from '../hub/examine-clues';
 
 type Listening = Window & { spoken?: string[] };
@@ -23,6 +23,8 @@ declare global {
     shown(id: string): boolean;
     /** The named node's meshes, through the camera of the last drawn frame, in page pixels. */
     screenBox(id: string): Box | null;
+    /** Whether the last drawn frame was moved or scaled to clear the ending caption. */
+    reframed(): boolean;
   }
 }
 
@@ -79,10 +81,10 @@ function observeScene() {
     if (!(event instanceof CustomEvent) || !event.detail.isScene) return;
     const scene: Scene = event.detail;
     // Keep the perspective camera that draws the scene. Shadow passes draw it with others.
-    let camera: Camera | undefined;
+    let camera: PerspectiveCamera | undefined;
     const drawn = scene.onAfterRender;
     scene.onAfterRender = function (renderer, drawnScene, view, ...rest) {
-      if ('isPerspectiveCamera' in view) camera = view;
+      if ('isPerspectiveCamera' in view) camera = view as PerspectiveCamera;
       return drawn.call(this, renderer, drawnScene, view, ...rest);
     };
     window.shown = id => {
@@ -91,6 +93,7 @@ function observeScene() {
       for (let node: typeof found | null = found; node; node = node.parent) if (!node.visible) return false;
       return true;
     };
+    window.reframed = () => !!camera?.view?.enabled;
     window.screenBox = id => {
       const found = scene.getObjectByName(id);
       const canvas = document.querySelector('canvas')?.getBoundingClientRect();
@@ -171,14 +174,20 @@ async function capture(page: Page, info: TestInfo, name: string) {
   await info.attach(name, { path, contentType: 'image/png' });
 }
 
-async function openBeacon(page: Page, language: Language) {
-  const save = freshSave();
-  save.currentState = 'hub';
-  save.casesSolved = ['pump-house', 'caravan-stop'];
+/** Presses Continue on the title screen, on a first visit or after a reload. */
+async function continueGame(page: Page, ui: typeof en) {
+  await page.waitForFunction(() => window.__salt?.ready() && window.__salt.state() === 'title', null, { timeout: 120_000 });
+  await page.evaluate(() => window.__salt!.pauseClock());
+  await page.getByRole('button', { name: ui.continue, exact: true }).click();
+}
+
+/** Continues a saved game. A later reload finds what the game itself has saved since. */
+async function openSaved(page: Page, language: Language, progress: Partial<SaveData>) {
   await page.addInitScript(({ save, language }) => {
-    localStorage.setItem('salt.save', JSON.stringify(save));
+    if (!sessionStorage.getItem('seeded')) localStorage.setItem('salt.save', JSON.stringify(save));
+    sessionStorage.setItem('seeded', '1');
     Object.defineProperty(navigator, 'languages', { value: [language === 'en' ? 'en-GB' : 'zh-CN'] });
-  }, { save, language });
+  }, { save: { ...freshSave(), ...progress }, language });
   await page.addInitScript(observeScene);
   await page.addInitScript(listen);
   const clock = new Clock(page);
@@ -186,9 +195,14 @@ async function openBeacon(page: Page, language: Language) {
   const text: Record<string, string> = language === 'en' ? enContent : zhContent;
   await page.clock.install({ time: startTime });
   await page.goto('/?tier=webgl2', { waitUntil: 'domcontentloaded' });
-  await page.waitForFunction(() => window.__salt?.ready() && window.__salt.state() === 'title', null, { timeout: 120_000 });
-  await page.evaluate(() => window.__salt!.pauseClock());
-  await page.getByRole('button', { name: ui.continue, exact: true }).click();
+  await continueGame(page, ui);
+  return { clock, ui, text };
+}
+
+async function openBeacon(page: Page, language: Language, progress: Partial<SaveData> = {}) {
+  const { clock, ui, text } = await openSaved(page, language, {
+    currentState: 'hub', casesSolved: ['pump-house', 'caravan-stop'], ...progress,
+  });
   await expect(page.getByRole('heading', { name: ui.hub })).toBeVisible();
   await page.getByRole('button', { name: new RegExp(text['beacon.title'] + '.*' + text['hub.open']) }).click();
   await expect.poll(() => state(page), { timeout: 90_000 }).toBe('storm');
@@ -241,6 +255,10 @@ async function investigate(page: Page, text: Record<string, string>, ui: typeof 
     }
     await page.getByRole('button', { name: ui.back, exact: true }).click();
   }
+  await deduce(page, text, ui, audit);
+}
+
+async function deduce(page: Page, text: Record<string, string>, ui: typeof en, audit?: () => Promise<void>) {
   await page.locator('[data-action=board]').click();
   await expect(page.getByRole('heading', { name: ui.board })).toBeVisible();
   for (const { statementId, clueId } of puzzle.answer.links) {
@@ -261,8 +279,8 @@ async function investigate(page: Page, text: Record<string, string>, ui: typeof 
     .toEqual([false, true]);
 }
 
-/** Steps to run at given frames of a replay, or a card to leave before its first break. */
-type Visit = { at?: Record<number, () => Promise<void>>; leave?: () => Promise<void> };
+/** Steps to run at given frames of a replay or once it has ended, or a card to leave before its first break. */
+type Visit = { at?: Record<number, () => Promise<void>>; done?: () => Promise<void>; leave?: () => Promise<void> };
 const breaksAndStrikes = (events: Awaited<ReturnType<typeof drain>>) =>
   events.filter(event => event.type === 'break' || event.type === 'impact');
 
@@ -312,6 +330,7 @@ async function watchEnding(page: Page, clock: Clock, text: Record<string, string
     expect(breaks.sort()).toEqual(recorded(data.storm.trackUrl).breaks.map(group => group.objectId).sort());
     // At rest, every clue piece the replay moved lies in view, beside the caption.
     await inView(page, replayedClues(data), 1);
+    await visit.done?.();
     if (!last) await clock.run();
     await next.click();
   }
@@ -320,7 +339,7 @@ async function watchEnding(page: Page, clock: Clock, text: Record<string, string
 
 /**
  * Settings over the beacon replay, just after the cut: the replay waits in pause, the save
- * still continues at the credits, and the cut stays in view with the largest text.
+ * still continues at the ending, and the cut stays in view with the largest text.
  */
 async function settingsHoldReplay(page: Page, ui: typeof en) {
   const card = page.locator('.salt-ending .salt-paper');
@@ -452,26 +471,114 @@ test('case 3, the ending and the credits read in Chinese without English or clip
   await audit();
 });
 
-test('a game saved during the ending continues at the credits, then at the salt works', async ({ page }) => {
-  const save = freshSave();
-  save.currentState = 'ending';
-  save.casesSolved = ['pump-house', 'caravan-stop', 'beacon-tower'];
-  await page.addInitScript(save => {
-    if (!sessionStorage.getItem('seeded')) localStorage.setItem('salt.save', JSON.stringify(save));
-    sessionStorage.setItem('seeded', '1');
-  }, save);
-  await page.addInitScript(observeScene);
-  const text: Record<string, string> = enContent;
-  await page.goto('/?tier=webgl2');
-  await page.waitForFunction(() => window.__salt?.ready() && window.__salt.state() === 'title', null, { timeout: 120_000 });
-  await page.getByRole('button', { name: en.continue, exact: true }).click();
+const savedState = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('salt.save')!).currentState);
+
+test('a game closed at the final result, in the ending or at the credits continues there', async ({ page }) => {
+  // Every clue is found and every witness heard, so the board opens ready for the deduction.
+  const { clock, ui, text } = await openBeacon(page, 'en', {
+    cluesFound: { 'beacon-tower': puzzle.clues.map(clue => clue.id) },
+    statementsHeard: { 'beacon-tower': puzzle.statements.map(statement => statement.id) },
+  });
+  await step(page, 1800);
+  await deduce(page, text, ui);
+  const card = page.locator('.salt-ending .salt-paper');
+  const reopen = async () => {
+    await clock.run();
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await continueGame(page, ui);
+  };
+
+  // Close on the result, before Continue leads into the ending.
+  expect(await state(page)).toBe('caseResult');
+  await expect(page.locator('[data-action=ending]')).toBeVisible();
+  await reopen();
+  await expect.poll(() => state(page)).toBe('ending');
+  await expect(card).toHaveAttribute('data-card', replayed[0].id);
+  await expect(card).toHaveAttribute('data-replay', 'playing', { timeout: 90_000 });
+  // The beacon stays solved, and no case opened on the way.
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('salt.save')!).casesSolved)).toContain('beacon-tower');
+  expect(await page.evaluate(() => window.__salt!.events.filter(e => e.type === 'case:start'))).toEqual([]);
+
+  // Close part of the way through the ending, then behind Settings.
+  await page.getByRole('button', { name: ui.nextScene, exact: true }).click();
+  await expect(card).toHaveAttribute('data-card', replayed[1].id);
+  await page.locator('.salt-ending [data-action=settings]').click();
+  expect(await state(page)).toBe('pause');
+  expect(await savedState(page)).toBe('ending');
+  await reopen();
+  await expect.poll(() => state(page)).toBe('ending');
+  for (const { id } of replayed) {
+    await expect(card).toHaveAttribute('data-card', id);
+    await expect(card).toHaveAttribute('data-replay', 'playing', { timeout: 90_000 });
+    await card.locator('.salt-primary').click();
+  }
+
   await expect.poll(() => state(page)).toBe('credits');
-  await expect(page.getByText(text['ending.epilogue'], { exact: true })).toBeVisible();
-  await page.waitForFunction(() => window.shown?.('neighbour'), null, { timeout: 90_000 });
-  await returnToWorks(page, text, en);
-  await page.reload();
-  await page.waitForFunction(() => window.__salt?.ready() && window.__salt.state() === 'title', null, { timeout: 120_000 });
-  await page.getByRole('button', { name: en.continue, exact: true }).click();
-  await expect(page.getByRole('heading', { name: en.hub })).toBeVisible();
-  await expect.poll(() => state(page)).toBe('hub');
+  expect(await savedState(page)).toBe('credits');
+  await reopen();
+  await finishAtCredits(page, clock, text, ui);
+  await clock.run();
+  await returnToWorks(page, text, ui);
+  await reopen();
+  await expect(page.getByRole('heading', { name: ui.hub })).toBeVisible();
+  expect(await state(page)).toBe('hub');
+});
+
+test('the evidence and the whole explanation stay in reach in narrower windows and at the largest text', async ({ page }, info) => {
+  const windows = [[1024, 768], [390, 844], [768, 1024], [900, 900]] as const;
+  await page.setViewportSize({ width: 900, height: 900 });
+  const { clock, ui, text } = await openSaved(page, 'en', {
+    currentState: 'ending', casesSolved: ['pump-house', 'caravan-stop', 'beacon-tower'],
+  });
+  const card = page.locator('.salt-ending .salt-paper');
+  const explanation = page.getByRole('region', { name: /./ }).and(page.locator('.salt-ending-card'));
+  const scrolled = () => explanation.evaluate(el => el.scrollTop);
+  const settle = (ids: string[], size: number) => expect(async () => {
+    await step(page, 0);
+    await inView(page, ids, size);
+  }).toPass({ timeout: 15_000 });
+
+  const resize = (data: (typeof cases)[number]) => async () => {
+    for (const size of [1, 2]) {
+      await page.locator('.salt-ending [data-action=settings]').click();
+      await setTextSize(page, ui, size);
+      await page.getByRole('button', { name: ui.back, exact: true }).click();
+      // The last window is 900 × 900, where the next replay then plays at the largest text.
+      for (const [width, height] of windows) {
+        await page.setViewportSize({ width, height });
+        await settle(replayedClues(data), size);
+        await inspect(page, false);
+        if (data === puzzle) await capture(page, info, `ending-${width}x${height}-${size * 100}`);
+      }
+    }
+    // Read the large text to its end with the keyboard: Settings, Next, then the explanation.
+    await page.keyboard.press('Shift+Tab');
+    await page.keyboard.press('Shift+Tab');
+    await expect(explanation).toBeFocused();
+    expect(await explanation.evaluate(el => el.scrollHeight - el.clientHeight)).toBeGreaterThan(0);
+    await page.keyboard.press('End');
+    await expect.poll(() => explanation.evaluate(el => el.scrollHeight - el.clientHeight - el.scrollTop)).toBeLessThan(2);
+    expect(await scrolled()).toBeGreaterThan(0);
+  };
+  // Each explanation starts at its title, however far down the last one was read.
+  const startsAtTitle = async () => {
+    expect(await scrolled()).toBe(0);
+    const [region, title] = [(await explanation.boundingBox())!, (await card.locator('.salt-ending-place').boundingBox())!];
+    expect(title.y).toBeGreaterThanOrEqual(region.y);
+    expect(title.y + title.height).toBeLessThanOrEqual(region.y + region.height);
+  };
+  const cut = async () => {
+    expect(await page.evaluate(() => window.reframed())).toBe(true);
+    await inView(page, ['guySW-tail'], 2);
+  };
+  await watchEnding(page, clock, text, ui, {
+    'pump-house': { done: resize(case1) },
+    'caravan-stop': { at: { 1: startsAtTitle }, done: resize(case2) },
+    'beacon-tower': { at: { 1: startsAtTitle, 60: cut, 120: cut, [showFrame['beacon-tower']]: cut }, done: resize(puzzle) },
+  });
+  // The credits show the salt works in its own view again.
+  await clock.run();
+  await finishAtCredits(page, clock, text, ui);
+  await step(page, 0);
+  expect(await page.evaluate(() => window.reframed())).toBe(false);
 });

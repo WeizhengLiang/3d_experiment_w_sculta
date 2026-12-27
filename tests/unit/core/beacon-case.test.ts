@@ -112,7 +112,7 @@ async function beaconRuntime() {
   return { ctx, runtime };
 }
 
-it('rejects the right answer until the claims, the lamp and the knife are in the notebook', async () => {
+it('rejects the right answer until every clue it rests on is in the notebook', async () => {
   const { ctx, runtime } = await beaconRuntime();
   const examine = (...ids: string[]) => {
     if (ctx.state.state === 'deduce') ctx.state.goto('investigate');
@@ -122,25 +122,83 @@ it('rejects the right answer until the claims, the lamp and the knife are in the
     return runtime.submit(data.answer.causeId, data.answer.links);
   };
   // The three contradictions alone leave Rafi's claim and Ira's account unheard.
-  const early = examine('clean-cut', 'pump-bolt', 'old-axle');
+  const early = examine('clean-cut', 'pump-bolt', 'bed-drift');
   expect(early.correct).toBe(false);
   expect(early.wrongLinks).toEqual([
-    { statementId: 'gale-snapped', clueId: 'clean-cut' }, { statementId: 'pulled-free', clueId: 'old-axle' },
+    { statementId: 'gale-snapped', clueId: 'clean-cut' }, { statementId: 'stood-until-the-front', clueId: 'bed-drift' },
   ]);
+  expect(examine('old-axle').correct).toBe(false);
   expect(examine('early-claims').correct).toBe(false);
   expect(examine('lamp-downwind').correct).toBe(false);
-  expect(examine('dusty-knife')).toMatchObject({ correct: true, wrongLinks: [] });
+  expect(examine('sealed-knife')).toMatchObject({ correct: true, wrongLinks: [] });
   expect(ctx.state.state).toBe('caseResult');
   expect([...cluesBehindAnswer(data)].sort()).toEqual(data.clues.map(c => c.id).filter(id => id !== 'torn-guy').sort());
 });
 
-it('needs one clue from each earlier case, and each matches what that case recorded', () => {
-  const links = data.answer.links.map(link => link.clueId);
-  // Case 1: the rusted keeper bolt snapped. Case 2: the cart bearing came apart on flat cuts.
-  expect(links).toContain('pump-bolt');
-  expect(english[clue('pump-bolt').textId]).toContain('pump house');
+/** What each language's notebook says for a clue of any case. */
+const notes = (file: { clues: { id: string; textId: string }[] }, id: string) => {
+  const { textId } = file.clues.find(c => c.id === id)!;
+  return { en: english[textId], zh: chinese[textId] };
+};
+
+it('rests one contradiction on what the pump house established: a bolt rusted almost through', () => {
+  expect(data.answer.links).toContainEqual({ statementId: 'rusted-ring', clueId: 'pump-bolt' });
+  // Nobody reaches the tower without that observation: the pump house's own answer needs it.
+  expect(cluesBehindAnswer(authoredCaseSchema.parse(case1))).toContain('bolt-core');
+  for (const { en, zh } of [notes(case1, 'bolt-core'), notes(raw, 'pump-bolt')]) {
+    expect(en).toMatch(/almost to the middle/);
+    expect(zh).toMatch(/几乎.*中心/);
+  }
+  expect(notes(raw, 'pump-bolt').en).toContain('pump house');
   expect(group(1, 'keeperBolt-03')).toMatchObject({ objectId: 'keeperBolt', kind: 'snap' });
-  expect(links).toContain('old-axle');
+  expect(data.causes.find(c => c.id === 'rust')?.ruledOutBy).toEqual(['pump-bolt']);
+});
+
+it('rests one contradiction on what the caravan stop established: sand over the fallen cart', () => {
+  const link = { statementId: 'stood-until-the-front', clueId: 'bed-drift' };
+  expect(data.answer.links).toContainEqual(link);
+  // The clue is the caravan stop's own, and that case's answer cannot be given without it.
+  expect(case2.clues.find(c => c.id === link.clueId)).toMatchObject({ kind: 'layer', objectId: 'cart-bed-sand' });
+  expect(case2.answer.links.map(l => l.clueId)).toContain(link.clueId);
+  expect(hub.caseMarkers.map(m => m.caseId).indexOf('caravan-stop')).toBe(hub.caseMarkers.length - 2);
+  // Both notebooks record the same observation, and only the later one adds what it proves.
+  for (const { en, zh } of [notes(case2, 'bed-drift'), notes(raw, 'bed-drift')]) {
+    expect(en).toMatch(/ridge of fine sand.*across the tipped boards.*[Bb]are wood.*directly underneath/);
+    expect(zh).toMatch(/细沙.*在倾斜的木板上.*下面就是光木板/);
+  }
+  expect(notes(raw, 'bed-drift').en).toContain('caravan stop');
+  expect(notes(raw, 'bed-drift').zh).toContain('商队驿站');
+  // The recording agrees: the cart is down long before the sand lands on it.
+  expect(group(2, 'cart-bed').breakFrame).toBeLessThan(group(2, 'cart-bed-sand').breakFrame);
+  // Nothing found at the tower can stand in for it. Rafi's statement is about when the cart fell.
+  expect(data.statements.find(s => s.id === link.statementId)?.contradictedBy).toEqual(['bed-drift']);
+});
+
+it('rejects the deduction when the caravan stop clue is missing or swapped for the axle', async () => {
+  const { ctx, runtime } = await beaconRuntime();
+  for (const { id } of data.clues) if (id !== 'bed-drift') runtime.findClue(id);
+  for (const statement of runtime.view().statements) runtime.hear(statement.id);
+  ctx.state.goto('deduce');
+  const { causeId, links } = data.answer;
+  const caravan = links.find(link => link.clueId === 'bed-drift')!;
+  expect(runtime.submit(causeId, links)).toMatchObject({ correct: false, wrongLinks: [caravan] });
+  expect(runtime.submit(causeId, links.filter(link => link !== caravan)).correct).toBe(false);
+  const swapped = { ...caravan, clueId: 'old-axle' };
+  expect(runtime.submit(causeId, links.map(link => link === caravan ? swapped : link)))
+    .toMatchObject({ correct: false, wrongLinks: [swapped] });
+  ctx.state.goto('investigate');
+  runtime.findClue('bed-drift');
+  ctx.state.goto('deduce');
+  expect(runtime.submit(causeId, links).correct).toBe(true);
+});
+
+it('gives each linked statement one contradicting clue, so no fair link is refused', () => {
+  for (const { statementId, clueId } of data.answer.links) {
+    expect(data.statements.find(s => s.id === statementId)?.contradictedBy, statementId).toEqual([clueId]);
+  }
+});
+
+it('leaves the cut axle to the tower, and has it rule out bad luck', () => {
   expect(english[clue('old-axle').textId]).toContain('caravan stop');
   expect(group(2, 'cart-axle')).toMatchObject({ objectId: 'cart-bearing', kind: 'cut' });
   // The caravan notebook places the failure at the hub but leaves how the axle came apart to this case.
@@ -150,9 +208,25 @@ it('needs one clue from each earlier case, and each matches what that case recor
   }
   expect(english['caravan.clue.wheel.text']).toMatch(/whole|sound/);
   expect(english['caravan.clue.wheel.text']).toContain('hub');
-  expect(data.causes.find(c => c.id === 'rust')?.ruledOutBy).toEqual(['pump-bolt']);
   expect(data.causes.find(c => c.id === 'bad-luck')?.ruledOutBy).toContain('old-axle');
-  expect(data.causes.find(c => c.id === data.answer.causeId)?.supportedBy).toContain('old-axle');
+  expect(data.causes.find(c => c.id === data.answer.causeId)?.supportedBy).toEqual(expect.arrayContaining(['old-axle', 'bed-drift']));
+});
+
+it('rules the keeper out in both languages: the accused knife has been sealed in since before the ropes were cut', () => {
+  const keeper = data.causes.find(c => c.id === 'keeper-cut')!;
+  expect(keeper.ruledOutBy).toEqual(['sealed-knife']);
+  const knife = notes(raw, 'sealed-knife');
+  // The accusation names the knife, so the state of that knife answers it.
+  expect(english[keeper.textId]).toMatch(/hook knife/);
+  expect(chinese[keeper.textId]).toMatch(/钩刀/);
+  expect(knife.en).toMatch(/hook knife, the only blade kept at the tower/);
+  expect(knife.zh).toMatch(/钩刀是塔上.*唯一/);
+  // The crust took weeks to grow and is unbroken, so the knife was not drawn at any time tonight...
+  expect(knife.en).toMatch(/crust.*sheath.*weeks.*without a crack/);
+  expect(knife.zh).toMatch(/刀鞘.*盐壳.*星期.*没有一丝裂纹/);
+  // ...and the rope was cut tonight, whether before or after the first dust.
+  expect(knife.en).toMatch(/not left its sheath tonight.*four ropes.*whole when the storm began/);
+  expect(knife.zh).toMatch(/今晚.*没有出过鞘.*四根拉索.*完好/);
 });
 
 it('places the tower where it was baked and names every clue piece and villager in both languages', async () => {

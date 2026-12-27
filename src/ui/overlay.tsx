@@ -51,6 +51,12 @@ export function Overlay({ ctx, loading }: { ctx: GameContext; loading: ReturnTyp
     previousLayer.current = layer;
     setLayer({ kind: 'settings' });
   }
+  // The case runtime saves the state only while a case is open. An ending or credits continued
+  // from a save have none.
+  function saveState(currentState: GameStateId) {
+    const { save } = ctx.save.load();
+    if (save.currentState !== currentState) ctx.save.save({ ...save, currentState });
+  }
   // Only pause stops a replay. Hold the ending there so it is not over when Settings closes.
   function openSettingsOverEnding() {
     openSettings();
@@ -89,12 +95,12 @@ export function Overlay({ ctx, loading }: { ctx: GameContext; loading: ReturnTyp
       ctx.events.on('state:change', ({ from, to }) => {
         if (to === 'pause') resumeState.current = from;
         else held.current = false;
-        // The case runtime saves each state. A game closed behind Settings in the ending
-        // continues at the credits, as one closed during the ending does.
-        if (from === 'ending' && to === 'pause') {
-          const { save } = ctx.save.load();
-          ctx.save.save({ ...save, currentState: 'ending' });
-        }
+        // The case runtime has saved the new state, if a case is open. Its result and pause do not
+        // say which case they belong to. The ending follows the final result and waits behind
+        // Settings, so save it by name in both. Otherwise Continue would open the first case.
+        const finalResult = to === 'caseResult' && runtime.view().caseId === finaleCaseId;
+        if (finalResult || to === 'ending' || (from === 'ending' && to === 'pause')) saveState('ending');
+        if (to === 'credits' || (from === 'credits' && to === 'hub')) saveState(to);
         setState(to);
         previousLayer.current = null;
         setLayer(current => current?.kind === 'settings' ? current : null);
@@ -217,16 +223,10 @@ export function Overlay({ ctx, loading }: { ctx: GameContext; loading: ReturnTyp
   function enterHub() {
     if (ctx.state.state === 'title') ctx.state.goto('hub');
   }
-  // A game saved during the ending continues at the credits. The final case is already solved.
-  function rollCredits() {
+  // The final case is already solved, so its ending and the credits open without it.
+  function continueFinale(saved: 'ending' | 'credits') {
     enterHub();
-    ctx.state.goto('credits');
-  }
-  function leaveCredits() {
-    ctx.state.goto('hub');
-    // An open case records the hub itself. Credits continued from a save have no open case.
-    const { save } = ctx.save.load();
-    if (save.currentState !== 'hub') ctx.save.save({ ...save, currentState: 'hub' });
+    ctx.state.goto(saved);
   }
 
   // From the hub, a failed load stays on the hub and the hub reports it.
@@ -285,8 +285,11 @@ export function Overlay({ ctx, loading }: { ctx: GameContext; loading: ReturnTyp
       heading = ui.title;
       body = <div class="salt-menu">
         {action(ui.start, enterHub, 'start', true)}
-        {canContinue && action(ui.continue, save.currentState === 'ending' || save.currentState === 'credits'
-          ? rollCredits : () => void start(save.currentState))}
+        {canContinue && action(ui.continue, () => {
+          const saved = save.currentState;
+          if (saved === 'ending' || saved === 'credits') continueFinale(saved);
+          else void start(saved);
+        })}
         {action(ui.settings, openSettings, 'settings')}
         {action(ui.credits, () => setLayer({ kind: 'credits' }), 'credits')}
       </div>;
@@ -295,7 +298,7 @@ export function Overlay({ ctx, loading }: { ctx: GameContext; loading: ReturnTyp
     case 'credits':
       heading = ui.credits;
       body = <><Credits ui={ui} language={settings.language} finale={state === 'credits'} />
-        {!layer && action(ui.returnHub, leaveCredits, 'return', true)}</>;
+        {!layer && action(ui.returnHub, () => ctx.state.goto('hub'), 'return', true)}</>;
       close = !!layer;
       break;
     case 'settings':

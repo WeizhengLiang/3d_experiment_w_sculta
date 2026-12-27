@@ -8,7 +8,7 @@ export type GameStateId = typeof gameStates[number];
 const moves: Record<GameStateId, readonly GameStateId[]> = {
   boot: ['title'],
   title: ['hub'],
-  hub: ['caseIntro', 'credits'],
+  hub: ['caseIntro', 'ending', 'credits'], // A saved game can continue at the ending or the credits.
   caseIntro: ['storm', 'hub'], // A case that fails to open returns to the hub.
   storm: ['investigate', 'pause'],
   investigate: ['deduce', 'pause'],

@@ -34,11 +34,18 @@ describe('state machine', () => {
     expect(machine.goto('pause')).toBe(false);
   });
 
-  it('reaches the ending only from a case result', () => {
+  it('continues a saved ending from the hub, without opening a case', () => {
     const machine = new StateMachine(new EventBus());
-    follow(machine, 'title', 'hub');
+    follow(machine, 'title');
     expect(machine.goto('ending')).toBe(false);
-    follow(machine, 'caseIntro', 'storm', 'investigate');
+    follow(machine, 'hub', 'ending', 'pause', 'ending', 'credits', 'hub');
+  });
+
+  it('reaches the ending from an open case only through its result', () => {
+    const machine = new StateMachine(new EventBus());
+    follow(machine, 'title', 'hub', 'caseIntro');
+    expect(machine.goto('ending')).toBe(false);
+    follow(machine, 'storm', 'investigate');
     expect(machine.goto('ending')).toBe(false);
     follow(machine, 'deduce');
     expect(machine.goto('ending')).toBe(false);

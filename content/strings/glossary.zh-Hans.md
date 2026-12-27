@@ -34,6 +34,9 @@
 | rope line (guide rope across the flats) | 引路绳 |
 | snapped (rope) | 扯断（绳股长短不一） |
 | hook knife | 钩刀 |
+| sheath | 刀鞘 |
+| salt crust | 盐壳 |
+| storm front | 盐暴前锋 |
 | axle | 车轴 |
 | guild | 行会 |
 | claim | 索赔单 |

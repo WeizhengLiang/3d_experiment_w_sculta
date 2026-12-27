@@ -1,11 +1,15 @@
 import { readFileSync } from 'node:fs';
-import { Quaternion, Vector3 } from 'three';
-import { expect, it, vi } from 'vitest';
+import { Box3, MathUtils, Matrix4, Quaternion, Vector3 } from 'three';
+import { PerspectiveCamera } from 'three/webgpu';
+import { describe, expect, it, vi } from 'vitest';
 import hub from '../../../content/dioramas/hub.json';
 import en from '../../../content/strings/en.json';
 import zh from '../../../content/strings/zh-Hans.json';
 import { collapseTrackSchema, type CollapseTrack, type Pose } from '../../../src/physics/track';
+import { CameraRig } from '../../../src/scene/camera-rig';
+import { dioramaSchema } from '../../../src/scene/manifest';
 import { condenseTrack, creditSections, endingCards, epilogueId, finaleCaseId, replayPace } from '../../../src/ui/ending/data';
+import { collapseReach, frameReplay, type Box } from '../../../src/ui/ending/framing';
 
 const english: Record<string, string> = en;
 const chinese: Record<string, string> = zh;
@@ -137,4 +141,95 @@ it('reads credits sections in the chosen language, with English as the fallback'
   expect(creditSections(['not', 'credits'], 'en')).toBeNull();
   expect(warn).toHaveBeenCalledTimes(2);
   warn.mockRestore();
+});
+
+describe('the replay beside its caption', () => {
+  const read = (path: string) => JSON.parse(readFileSync(path, 'utf8'));
+  const replays = endingCards().map(card => ({
+    caseId: card.caseId,
+    spec: dioramaSchema.parse(read(`content/dioramas/${card.dioramaId}.json`)).camera,
+    track: condenseTrack(collapseTrackSchema.parse(read('public/' + card.trackUrl.replace('./', ''))), replayPace),
+  }));
+
+  /** The camera as main.ts sizes it for a window and the scene loader places it. */
+  function cameraFor(spec: (typeof replays)[number]['spec'], width: number, height: number) {
+    const camera = new PerspectiveCamera();
+    camera.aspect = width / height;
+    camera.fov = MathUtils.radToDeg(2 * Math.atan(Math.max(3, 3 / camera.aspect) / Math.hypot(7, 7 - 0.8, 10)));
+    camera.updateProjectionMatrix();
+    new CameraRig(camera).configure(spec);
+    return camera;
+  }
+
+  /** The tallest caption that ending.css allows: a column, or a band under a square or tall window. */
+  function captionFor(width: number, height: number): Box {
+    const left = 0.02 * width, bottom = height - Math.max(60.8, 0.08 * height);
+    if (width > height) return { left, top: 12, right: left + Math.max(208, 0.48 * (width - height) - 6), bottom };
+    return { left, top: bottom - Math.max(0.46 * height, 0.88 * height - 0.8 * width), right: width - left, bottom };
+  }
+
+  /** A piece's box in pixels at one recorded sample. */
+  function onScreen(camera: PerspectiveCamera, width: number, height: number, halfExtents: number[], sample: Pose): Box {
+    const box = new Box3();
+    const placed = new Matrix4().compose(new Vector3().fromArray(sample), new Quaternion().fromArray(sample, 3), new Vector3().fromArray(halfExtents));
+    for (const x of [-1, 1]) for (const y of [-1, 1]) for (const z of [-1, 1]) {
+      box.expandByPoint(new Vector3(x, y, z).applyMatrix4(placed).project(camera));
+    }
+    return {
+      left: (box.min.x + 1) / 2 * width, right: (box.max.x + 1) / 2 * width,
+      top: (1 - box.max.y) / 2 * height, bottom: (1 - box.min.y) / 2 * height,
+    };
+  }
+
+  const windows = [
+    [1920, 1080], [1280, 720], [1280, 800], [1024, 768], [1000, 900], [900, 900], [768, 1024], [390, 844], [844, 390],
+  ] as const;
+  it.each(windows)('keeps every recorded piece clear of the caption at %i × %i', (width, height) => {
+    for (const { caseId, spec, track } of replays) {
+      const camera = cameraFor(spec, width, height);
+      const caption = captionFor(width, height);
+      frameReplay(camera, collapseReach(track, camera), { width, height }, caption);
+      for (const group of track.breaks) for (const { id, halfExtents, frames } of group.pieces) {
+        for (const [i, sample] of frames.entries()) {
+          const box = onScreen(camera, width, height, halfExtents, sample);
+          const where = `${caseId}: ${id}, ${i} frames after its break: ${JSON.stringify(box)} against ${JSON.stringify(caption)}`;
+          expect(box.left > caption.right || box.bottom < caption.top, where).toBe(true);
+          expect(box.left >= 0 && box.right <= width && box.bottom <= height, where).toBe(true);
+          // The standing tower is taller than the diorama's own view. It is whole once it falls.
+          if (i === frames.length - 1) expect(box.top, where).toBeGreaterThanOrEqual(0);
+        }
+      }
+    }
+  });
+
+  it('leaves the picture of a 16:9 window as the diorama frames it', () => {
+    for (const { spec, track } of replays) for (const [width, height] of [[1280, 720], [1920, 1080], [2560, 1440]]) {
+      const camera = cameraFor(spec, width, height);
+      const before = camera.projectionMatrix.clone();
+      frameReplay(camera, collapseReach(track, camera), { width, height }, captionFor(width, height));
+      camera.projectionMatrix.elements.forEach((value, i) => expect(value).toBeCloseTo(before.elements[i], 10));
+    }
+  });
+
+  it('uncovers the cut rope that a 208 px column hides at 900 × 900', () => {
+    const { spec, track } = replays.find(replay => replay.caseId === finaleCaseId)!;
+    const rope = track.breaks.flatMap(group => group.pieces).find(piece => piece.id === 'guySW-tail')!;
+    const camera = cameraFor(spec, 900, 900);
+    const column = { left: 18, top: 12, right: 226, bottom: 828 };
+    const hidden = onScreen(camera, 900, 900, rope.halfExtents, rope.frames.at(-1)!);
+    expect(hidden.right).toBeLessThan(column.right);
+    frameReplay(camera, collapseReach(track, camera), { width: 900, height: 900 }, column);
+    const shown = onScreen(camera, 900, 900, rope.halfExtents, rope.frames.at(-1)!);
+    expect(shown.left).toBeGreaterThan(column.right);
+    // Still large enough to read: more than half the size the diorama gives it.
+    expect(shown.right - shown.left).toBeGreaterThan((hidden.right - hidden.left) / 2);
+  });
+
+  it('changes nothing when the window has no room beside or above the caption', () => {
+    const { spec, track } = replays[0];
+    const camera = cameraFor(spec, 200, 200);
+    const before = camera.projectionMatrix.clone();
+    frameReplay(camera, collapseReach(track, camera), { width: 200, height: 200 }, { left: 0, top: 0, right: 200, bottom: 200 });
+    camera.projectionMatrix.elements.forEach((value, i) => expect(value).toBeCloseTo(before.elements[i], 10));
+  });
 });
