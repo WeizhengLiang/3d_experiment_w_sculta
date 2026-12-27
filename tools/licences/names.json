@@ -3,12 +3,12 @@
     "The names and Chinese text that the licence report and assets/LICENSES.json cannot supply. Run `node tools/licences/credits.mjs` after a change.",
     "A library line names the packages that it credits, or one work from \"embedded\" in notices.json, which has its own licence.",
     "The browser tests allow no Latin word of three or more letters in the Chinese game, so Chinese lines give a component's use instead of its name.",
-    "A Chinese section title takes the brush font only for the glyphs in tools/fonts/subset.mjs. Use a title that is all brush (人员) or all body font."
+    "A Chinese section title takes the brush font only for the glyphs in tools/fonts/subset.mjs. Use a title that is all brush (人员) or all body font.",
+    "\"ownWork\" has a line, and \"thirdParty\" a section title, for each \"kind\" in assets/LICENSES.json."
   ],
   "titles": {
     "people": { "en": "People", "zh-Hans": "人员" },
     "ownWork": { "en": "Made for this game", "zh-Hans": "原创" },
-    "fonts": { "en": "Fonts", "zh-Hans": "字体" },
     "libraries": { "en": "Software libraries", "zh-Hans": "程序库" },
     "tools": { "en": "Tools", "zh-Hans": "工具" },
     "references": { "en": "Reference photographs", "zh-Hans": "参考照片" }
@@ -23,6 +23,15 @@
     "track": { "en": "Recorded collapses", "zh-Hans": "坍塌过程记录" },
     "image": { "en": "Title picture and icon", "zh-Hans": "标题画面与图标" },
     "sound": { "en": "Sound effects and music", "zh-Hans": "音效与音乐" }
+  },
+  "thirdParty": {
+    "model": { "en": "Models", "zh-Hans": "模型" },
+    "pieces": { "en": "Breakable pieces", "zh-Hans": "碎块" },
+    "scene": { "en": "Scenes", "zh-Hans": "布景" },
+    "track": { "en": "Recorded collapses", "zh-Hans": "坍塌模拟" },
+    "image": { "en": "Pictures", "zh-Hans": "图片" },
+    "font": { "en": "Fonts", "zh-Hans": "字体" },
+    "sound": { "en": "Sounds and music", "zh-Hans": "声音" }
   },
   "licences": {
     "MIT": { "en": "MIT licence", "zh-Hans": "麻省理工学院许可证" },
