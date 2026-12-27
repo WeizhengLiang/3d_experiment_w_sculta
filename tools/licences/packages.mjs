@@ -11,21 +11,22 @@ const Arborist = checkerRequire('@npmcli/arborist');
 const PackageJson = checkerRequire('@npmcli/package-json');
 const parseLicence = checkerRequire('spdx-expression-parse');
 
-const bsdTerms = 'redistribution and use in source and binary forms, with or without modification, are permitted';
-const iscTerms = 'distribute this software for any purpose with or without fee is hereby granted';
+const read = path => readFile(new URL(path, import.meta.url), 'utf8');
+const { mitTerms } = JSON.parse(await read('notices.json'));
+/** Only the words count. Files differ in their line breaks, bullets, quotes and capitals. */
+const wordsOf = text => text.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+/** Finds a text that has all of these terms, in order. A "…" in the terms stands for words that differ, such as an author's name. */
+const matcher = terms => new RegExp(terms.split('…').map(wordsOf).join(' (?:.* )?'));
+
 /**
  * The allow list of issue #30, as SPDX ids. "BSD" covers the forms without an advertising clause.
- * Each has words that its full text contains, and that a notice which only names the licence does not.
+ * Each has its complete terms, from the SPDX licence list. They leave out the title, the copyright lines
+ * and Apache's appendix, which are not terms.
  */
-export const allowed = new Map([
-  ['MIT', 'to any person obtaining a copy of this software and associated documentation files'],
-  ['Apache-2.0', 'terms and conditions for use, reproduction, and distribution'],
-  ['BSD-2-Clause', bsdTerms], ['BSD-3-Clause', bsdTerms], ['0BSD', iscTerms], ['ISC', iscTerms],
-  ['Zlib', 'altered source versions must be plainly marked as such'],
-  ['MPL-2.0', 'covered software is provided under this license on an'],
-  ['OFL-1.1', 'to any person obtaining a copy of the font software'],
-  ['CC0-1.0', 'affirmer hereby overtly, fully, permanently, irrevocably and unconditionally waives'],
-]);
+export const allowed = new Map([['MIT', matcher(mitTerms.join('\n'))]]);
+for (const id of ['Apache-2.0', 'BSD-2-Clause', 'BSD-3-Clause', '0BSD', 'ISC', 'Zlib', 'MPL-2.0', 'OFL-1.1', 'CC0-1.0']) {
+  allowed.set(id, matcher(await read(`terms/${id}.txt`)));
+}
 
 function accepts({ conjunction, left, right, license, plus, exception }, test) {
   if (conjunction === 'or') return accepts(left, test) || accepts(right, test);
@@ -33,7 +34,7 @@ function accepts({ conjunction, left, right, license, plus, exception }, test) {
   return allowed.has(license) && !plus && !exception && test(license);
 }
 
-/** Anything unclear fails, such as a licence that the checker guessed from a file, which ends in "*". */
+/** Anything unclear fails, such as a licence that is not an SPDX expression. */
 function isAllowed(licence, test = () => true) {
   try {
     return accepts(parseLicence(licence), test);
@@ -42,57 +43,72 @@ function isAllowed(licence, test = () => true) {
   }
 }
 
-/** Whether a text has the terms of these licences, and not only their names or a copyright line. Every licence must be allowed. */
+/** Whether a text has the complete terms of these licences, and not only a name, a heading or a part. Every licence must be allowed. */
 export function hasTerms(licences, text) {
-  const words = text.replace(/\s+/g, ' ').toLowerCase();
-  return licences.every(licence => isAllowed(licence, id => words.includes(allowed.get(id))));
+  const words = wordsOf(text);
+  return licences.every(licence => isAllowed(licence, id => allowed.get(id).test(words)));
+}
+
+/** The licences that a package gives in its own package.json, in `license` and in an old-style `licenses` list. */
+async function declaredLicences(path) {
+  const { license, licenses } = (await PackageJson.load(path)).content;
+  const names = [license ?? [], licenses ?? []].flat().map(entry => entry?.type ?? entry?.name ?? entry);
+  return names.length ? [...new Set(names.map(name => typeof name === 'string' && name ? name : 'UNKNOWN'))] : ['UNKNOWN'];
+}
+
+/** Arborist marks a dependency as a development tool even when package.json lists it for production too. */
+function ships({ dev, name, from }) {
+  const { dependencies, optionalDependencies, peerDependencies } = from.package;
+  return !dev || [dependencies, optionalDependencies, peerDependencies].some(list => list && Object.hasOwn(list, name));
 }
 
 /**
- * Follows every dependency to find what the checker hides without a warning: a package that it cannot find or name,
- * and a second copy of the same name and version, of which it reports only one.
+ * Follows every dependency to each installed copy, and reads its own package.json. npm's lock data can misstate a licence,
+ * and the checker reports only one copy of a name and version. A package that the checker leaves out is a gap.
  */
 async function readInstalled(root, found) {
-  const game = await new Arborist({ path: root }).loadActual();
+  const { target: game } = await new Arborist({ path: root }).loadActual({ forceActual: true }); // Without npm's lock data.
   const gaps = [];
-  const folders = new Map();
+  const installed = new Map();
   const shipped = new Set([game]);
   for (const node of shipped) { // The loop also visits the packages that it adds.
     const id = `${node.packageName}@${node.version}`;
-    if (node !== game) folders.set(id, [...folders.get(id) ?? [], node.path]);
-    if (node !== game && !found[id]) gaps.push(`${node.name}: the checker did not report it, so its licence is unknown`);
+    if (node !== game) {
+      installed.set(id, [...installed.get(id) ?? [], { path: node.path, licences: await declaredLicences(node.path) }]);
+      if (!found[id]) gaps.push(`${node.name}: the checker did not report it, so check ${id} by hand`);
+    }
     for (const edge of node.edgesOut.values()) {
-      if (edge.dev) continue;
+      if (!ships(edge)) continue;
       if (edge.to) shipped.add(edge.to.target);
       else if (edge.missing) gaps.push(`${edge.name}: not installed, so its licence is unknown (needed by ${id})`);
     }
   }
-  for (const [id, paths] of folders) {
-    // Read the packages again. Arborist can take its data from npm's lock file, which leaves out old-style licence lists.
-    const declared = new Set(await Promise.all(paths.map(async path => {
-      const { license, licenses } = (await PackageJson.load(path)).content;
-      return JSON.stringify(license ?? licenses ?? 'UNKNOWN');
-    })));
+  for (const id of Object.keys(found)) {
+    if (!installed.has(id)) gaps.push(`${id}: the checker reported it, but no dependency leads to it`);
+  }
+  for (const [id, copies] of installed) {
+    const declared = new Set(copies.map(({ licences }) => licences.join(' AND ')));
     if (declared.size > 1) gaps.push(`${id}: its installed copies declare different licences (${[...declared].join(', ')})`);
   }
-  return { gaps, folders };
+  return { gaps, installed };
 }
 
 export async function readPackages(root) {
   const project = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'));
   const found = await promisify(init)({ start: root, production: true });
-  const { gaps, folders } = await readInstalled(root, found);
-  delete found[`${project.name}@${project.version}`]; // The game itself.
-  const packages = Object.entries(found).map(([id, info]) => {
-    const licences = [info.licenses ?? 'UNKNOWN'].flat();
+  // The game itself. The checker leaves out a dependency with the same name and version, which is then a gap.
+  delete found[`${project.name}@${project.version}`];
+  const { gaps, installed } = await readInstalled(root, found);
+  const packages = [...installed].sort(([a], [b]) => a < b ? -1 : 1).map(([id, copies]) => {
+    const licences = [...new Set(copies.flatMap(copy => copy.licences))];
     return {
       name: id.slice(0, id.lastIndexOf('@')),
       version: id.slice(id.lastIndexOf('@') + 1),
       licence: licences.join(' AND '),
       licences,
       allowed: licences.every(licence => isAllowed(licence)),
-      repository: info.repository ?? '',
-      paths: folders.get(id) ?? [info.path],
+      repository: found[id]?.repository ?? '',
+      paths: copies.map(copy => copy.path),
     };
   });
   const failures = [

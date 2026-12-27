@@ -64,7 +64,7 @@ async function readNotices() {
       if (text) add(name, text);
       // A NOTICE or COPYRIGHT file can add to the licence terms, but seldom has them.
       if (!hasTerms(licences, text) && !embedded.some(entry => entry.work === name && entry.licence === licence)) {
-        throw new Error(`${name} (${licence}) has no licence text. Add it to "embedded" in tools/licences/notices.json.`);
+        throw new Error(`${name} (${licence}) has no licence text with all of its terms. Add it to "embedded" in tools/licences/notices.json.`);
       }
     }
   }
@@ -75,7 +75,7 @@ async function readNotices() {
         throw new Error(`"${notice}" is no longer in ${name}/${file}. Update tools/licences/notices.json.`);
       }
       const text = notice ? [notice, '', ...mitTerms].join('\n') : source;
-      if (!hasTerms([licence], text)) throw new Error(`${work}: its notice does not have the terms of an allowed licence (${licence}).`);
+      if (!hasTerms([licence], text)) throw new Error(`${work}: its notice does not have all the terms of an allowed licence (${licence}).`);
       add(work, text);
     }
   }
@@ -99,13 +99,16 @@ for (const { path, licence, credit } of thirdParty) {
   if (!credit) throw new Error(`${path}: a third-party asset needs a credit.`);
 }
 const kinds = new Set(assets.filter(asset => asset.licence === ownWork).map(asset => asset.kind));
-// A font and its licence text share one credit. The same credit under another licence stays a line of its own.
-const fonts = new Map(thirdParty.map(asset => withLicences(asset.credit, [asset.licence])).map(line => [JSON.stringify(line), line]));
+/** A font and its licence text share one credit. The same credit under another licence stays a line of its own. */
+function assetLines(list) {
+  return [...new Map(list.map(asset => withLicences(asset.credit, [asset.licence])).map(line => [JSON.stringify(line), line])).values()];
+}
 
 const sections = [
   { title: names.titles.people, lines: names.people },
   { title: names.titles.ownWork, lines: [...kinds].map(kind => named('ownWork', kind)) },
-  { title: names.titles.fonts, lines: [...fonts.values()] },
+  ...Object.entries(Object.groupBy(thirdParty, asset => asset.kind))
+    .map(([kind, list]) => ({ title: named('thirdParty', kind), lines: assetLines(list) })),
   { title: names.titles.libraries, lines: names.libraries.map(libraryLine) },
   { title: names.titles.tools, lines: names.tools },
   { title: names.titles.references, lines: names.references },
