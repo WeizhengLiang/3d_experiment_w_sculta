@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { build, type Rolldown } from 'vite';
 import { beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { creditSections } from '../../../src/ui/ending/data';
@@ -50,7 +50,7 @@ the following restrictions:
 3. This notice may not be removed or altered from any source distribution.`;
 /** A complete text for every allowed licence, from a real file where the project has one. */
 const completeTexts: Record<string, () => string> = {
-  MIT: () => mitText('one'),
+  MIT: () => legalFile('node_modules/preact/LICENSE'),
   'Apache-2.0': () => apacheText,
   'BSD-2-Clause': () => bsdText.replace(/\* Neither[^]*?permission\./, ''),
   'BSD-3-Clause': () => bsdText,
@@ -69,11 +69,12 @@ const filesIn = (folder: string): string[] => readdirSync(folder).filter(name =>
 });
 const unlisted = (files: string[]) => files.filter(file => !assets.some(asset => asset.path === file));
 
-function run(script: string, ...args: string[]) {
+function runFile(...args: string[]) {
   // A tool that hangs is stopped, and then has no status.
-  const { status, stdout, stderr } = spawnSync(process.execPath, ['tools/licences/' + script, ...args], { encoding: 'utf8', timeout: 20_000 });
+  const { status, stdout, stderr } = spawnSync(process.execPath, args, { encoding: 'utf8', timeout: 20_000 });
   return { status, output: stdout + stderr };
 }
+const run = (script: string, ...args: string[]) => runFile('tools/licences/' + script, ...args);
 
 function folder() {
   const root = mkdtempSync(join(tmpdir(), 'salt-licences-'));
@@ -493,6 +494,26 @@ it('keeps the notice file of a package whose licence terms come from notices.jso
 }, 30_000);
 
 it.each([
+  ['everything after its first line', mitTerms.split('\n').slice(0, 1)],
+  ['its conditions', mitTerms.split('\n').filter(line => !/^(The above|copies or)/.test(line))],
+  ['its warranty disclaimer', mitTerms.slice(0, mitTerms.indexOf('THE SOFTWARE IS')).trim().split('\n')],
+])('refuses an embedded notice when notices.json has lost %s', (_, truncated) => {
+  const root = creditsProject(['silent']);
+  rmSync(join(root, 'node_modules/silent/LICENSE'));
+  write(root, 'node_modules/silent/NOTICE', 'Copyright 2020 Someone');
+  embed(root, [{ work: 'silent', licence: 'MIT', package: 'silent', file: 'NOTICE', notice: 'Copyright 2020 Someone' }], []);
+  // The project has its own copy of the tools, as the game does, so both read the same notices.json.
+  cpSync('tools/licences', join(root, 'tools/licences'), { recursive: true, filter: path => !path.endsWith('.json') });
+  symlinkSync(resolve('node_modules/license-checker-rseidelsohn'), join(root, 'node_modules/license-checker-rseidelsohn'));
+  const credits = join(root, 'tools/licences/credits.mjs');
+  expect(runFile(credits).output).toContain('Wrote content/credits.json');
+  write(root, 'tools/licences/notices.json', { ...json(join(root, 'tools/licences/notices.json')), mitTerms: truncated });
+  const { status, output } = runFile(credits);
+  expect(output).toContain('silent: its notice does not have all the terms');
+  expect(status).toBe(1);
+}, 30_000);
+
+it.each([
   ['Apache-2.0', 'Licensed under the Apache License, Version 2.0', apacheText],
   ['ISC', 'ISC licence', iscText],
   ['(MIT OR GPL-3.0-only)', 'GNU GENERAL PUBLIC LICENSE', mitTerms],
@@ -527,6 +548,12 @@ it.each(Object.keys(completeTexts))('accepts the complete text of %s, and refuse
 }, 30_000);
 
 it.each<[string, string, string | RegExp, string]>([
+  ['MIT', 'no conditions', /The above copyright[^]*?Software\./, ''],
+  ['MIT', 'no warranty disclaimer', /THE SOFTWARE IS[^]*/, ''],
+  ['MIT', 'a refusal', 'Permission is', 'No permission is'],
+  ['MIT', 'a refusal over two lines', 'Permission is', 'This gives no\npermission is'],
+  ['MIT', 'a refusal in a comment', 'Permission is', ' * There is NO\n * permission is'],
+  ['MIT', 'a refusal after an address', 'Permission is', 'anne@example.no gives no permission is'],
   ['0BSD', 'no name', /THE AUTHOR/g, ''],
   ['0BSD', 'no name in one place', 'SHALL THE AUTHOR BE', 'SHALL BE'],
   ['0BSD', 'half a name', 'AND THE AUTHOR DISCLAIMS', 'AND THE DISCLAIMS'],
@@ -535,6 +562,14 @@ it.each<[string, string, string | RegExp, string]>([
   ['0BSD', 'no conjunction', 'and/or distribute', 'distribute'],
   ['0BSD', 'a statement for a name', 'AND THE AUTHOR DISCLAIMS', 'AND THE AUTHOR NEVER DISCLAIMS'],
   ['ISC', 'an exception for a name', 'SHALL SOMEONE BE', 'SHALL ANYONE EXCEPT SOMEONE BE'],
+  ['ISC', 'a promise before a name', 'AND SOMEONE DISCLAIMS', 'AND SOMEONE WILL REPAIR IT AND SOMEONE DISCLAIMS'],
+  ['ISC', 'a promise without a subject', 'AND SOMEONE DISCLAIMS', 'AND WILL WORK AND SOMEONE DISCLAIMS'],
+  ['ISC', 'a liability', 'SHALL SOMEONE BE', 'SHALL ANYONE COMPLAIN AND SOMEONE WILL BE'],
+  ['BSD-3-Clause', 'an exception for a name in small letters', 'its contributors', 'anyone except its contributors'],
+  ['BSD-3-Clause', 'an exception after "Copyright Holder"', /Yahoo! Inc\.[^]*?its contributors/,
+    'Copyright Holder nor the names of anyone, except Someone,'],
+  ['BSD-3-Clause', 'an exception in one long line with the notice', /Inc\.\s+Redistribution[^]*?permission\./,
+    bsdText.slice(bsdText.indexOf('Inc.'), bsdText.indexOf('THIS SOFTWARE')).trim().replace('its contributors', 'anyone, except Someone,').replace(/\s+/g, ' ')],
   ['BSD-2-Clause', 'no name', /PROVIDED BY[^]*?"AS IS"/, 'PROVIDED BY "AS IS"'],
   ['BSD-2-Clause', 'no end of a name', 'HOLDERS AND CONTRIBUTORS', 'HOLDERS AND'],
   ['BSD-2-Clause', 'no start of a name', 'THE COPYRIGHT HOLDERS AND CONTRIBUTORS', 'AND CONTRIBUTORS'],
@@ -555,6 +590,12 @@ it.each<[string, string, string | RegExp, string]>([
 it.each<[string, string, string | RegExp, string]>([
   ['0BSD', 'another conjunction', 'and/or distribute', 'and distribute'],
   ['ISC', 'a name in other letters', /SOMEONE/g, '梁伟 AND JOSÉ NÚÑEZ'],
+  // The copyright line still names Yahoo or Someone in these, so only the terms show that this is a name.
+  ['BSD-3-Clause', 'a holder named Will', /Yahoo! Inc\./gi, 'Will Smith'],
+  ['BSD-3-Clause', 'a holder named May', /Yahoo! Inc\./gi, 'Theresa May'],
+  ['0BSD', 'a holder named Will', /THE AUTHOR/g, 'Will Smith'],
+  ['ISC', 'a holder named Will in capitals', /SOMEONE/g, 'WILL SMITH'],
+  ['ISC', 'a holder named May in capitals', /SOMEONE/g, 'MAY CHEN'],
   // css-select, entities and other packages have this wording.
   ['BSD-2-Clause', 'no word for the software', /(?<=THIS\s+)SOFTWARE(?= IS PROVIDED|, EVEN)/g, ''],
   ['BSD-2-Clause', 'a long name', 'THE COPYRIGHT HOLDERS AND', 'THE REGENTS OF THE UNIVERSITY OF CALIFORNIA, THE COPYRIGHT HOLDERS AND'],
@@ -565,6 +606,31 @@ it.each<[string, string, string | RegExp, string]>([
   const changed = text.replace(from, to);
   expect(changed).not.toBe(text);
   expect(generate(licensedProject(license, changed)).notices).toEqual([{ works: ['other'], text: changed }]);
+}, 30_000);
+
+it.each([
+  'Will Smith', 'Theresa May', 'Mary Will Jones', 'J. May', 'Jane Doe and Can Yılmaz', 'The Will Smith Company', 'No Starch Press, Inc.', 'never-settle', 'Will',
+])('accepts terms that name the copyright holder %s, but not a statement about that holder', holder => {
+  const named = (line: string) => iscText.replace('Copyright Someone', () => line).replaceAll('SOMEONE', () => holder.toUpperCase());
+  for (const line of [`Copyright (c) 2015-2020, ${holder}`, `Copyright 2020 ${holder}. All rights reserved.`, `COPYRIGHT © ${holder.toUpperCase()} <a@example.com>`]) {
+    const root = licensedProject('ISC', named(line));
+    expect(generate(root).notices).toEqual([{ works: ['other'], text: named(line) }]);
+    for (const [from, to] of [['SHALL ', 'SHALL ANYONE EXCEPT '], [' DISCLAIMS', ' NEVER DISCLAIMS'], [' DISCLAIMS', ' WILL PAY AND SOMEONE DISCLAIMS']]) {
+      const changed = named(line).replace(from, to);
+      expect(changed).not.toBe(named(line));
+      write(root, 'node_modules/other/LICENSE', changed);
+      expect(run('credits.mjs', root).output, to).toContain('other (ISC) has no licence text');
+    }
+  }
+}, 30_000);
+
+it.each([
+  'Copyright (c) Anne <anne@example.no>\n\n', 'Copyright (c) Anne, anne@example.no\n', 'Copyright (c) Anne (https://example.no)\n',
+  'Copyright (c) Anne, https://example.no/\n', 'Copyright (c) example.no\n', 'COPYRIGHT ANNE@EXAMPLE.NO\n', 'Copyright (c) Kim No\n\n', ' * Copyright (c) Kim No\n *\n * ',
+  'Is there a fee? No. ',
+])('does not take the end of an earlier notice for a refusal: %j', before => {
+  const text = before + mitTerms;
+  expect(generate(licensedProject('MIT', text)).notices).toEqual([{ works: ['other'], text: text.trim() }]);
 }, 30_000);
 
 it('soon refuses a long file of incomplete notices, and finds a complete one after them', () => {
