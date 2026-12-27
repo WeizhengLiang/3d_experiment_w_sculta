@@ -80,6 +80,8 @@ export function Overlay({ ctx, loading }: { ctx: GameContext; loading: ReturnTyp
   const modal = panel !== null || layer !== null;
   const failed = visit?.status === 'failed';
   const canBegin = screen === 'caseIntro' && visit?.status === 'ready' && !skipsIntro(visit);
+  // The first storm frame blocks the page while it is prepared. Offer no control until it is drawn.
+  const preparing = state === 'storm' && loading.visible();
 
   function speak(id: string) {
     setLayer({ kind: 'dialogue', id });
@@ -103,6 +105,7 @@ export function Overlay({ ctx, loading }: { ctx: GameContext; loading: ReturnTyp
     ctx.uiRoot.addEventListener('click', onActivate, true);
     const off = [
       holdAtIntro(ctx),
+      loading.onHide(() => refresh(n => n + 1)),
       ctx.events.on('state:change', ({ from, to }) => {
         if (to === 'pause') resumeState.current = from;
         else held.current = false;
@@ -154,7 +157,7 @@ export function Overlay({ ctx, loading }: { ctx: GameContext; loading: ReturnTyp
       ctx.uiRoot.removeEventListener('click', onActivate, true);
       ctx.events.emit({ type: 'ui:panel', payload: { panel: null } });
     };
-  }, [ctx, runtime, audio]);
+  }, [ctx, runtime, audio, loading]);
 
   // Settings can open over the credits without reloading the scene behind them.
   useCreditsScene(ctx, state === 'credits');
@@ -178,7 +181,7 @@ export function Overlay({ ctx, loading }: { ctx: GameContext; loading: ReturnTyp
       .find(el => el.dataset.action === wanted);
     (target ?? element.querySelector<HTMLElement>('[tabindex="-1"]'))?.focus({ preventScroll: true });
     focusAfterClose.current = undefined;
-  }, [screen, statementId, canBegin]);
+  }, [screen, statementId, canBegin, preparing]);
 
   function back() {
     if (layer?.kind === 'settings' && held.current && state === 'pause') {
@@ -198,7 +201,7 @@ export function Overlay({ ctx, loading }: { ctx: GameContext; loading: ReturnTyp
     } else if (state === 'deduce') {
       focusAfterClose.current = 'board';
       ctx.state.goto('investigate');
-    } else if (state === 'investigate' || state === 'storm') {
+    } else if (state === 'investigate' || (state === 'storm' && !preparing)) {
       ctx.state.goto('pause');
     }
   }
@@ -264,8 +267,8 @@ export function Overlay({ ctx, loading }: { ctx: GameContext; loading: ReturnTyp
       return false;
     }
     setVisit({ ...opening, status: 'ready' });
+    loading.caseReady();
     if (skipsIntro(opening)) ctx.state.goto('storm');
-    else loading.caseReady();
     return true;
   }
 
@@ -342,6 +345,7 @@ export function Overlay({ ctx, loading }: { ctx: GameContext; loading: ReturnTyp
       break;
     case 'storm':
     case 'investigate': {
+      if (preparing) return null;
       const witnesses = new Set(view.statements.filter(s => s.unlocked).map(s => s.characterId));
       return <div ref={root} class="salt-ui salt-tools" style={{ fontSize }}>
         <nav class="salt-toolbar" aria-label={ui.investigate} tabIndex={-1}>

@@ -82,3 +82,60 @@ test('release scene and collapse loaders reuse files warmed by the loading compo
   await page.getByRole('button', { name: 'Start', exact: true }).click();
   await expectCachedCase(page, data);
 });
+
+interface StormOpening { draws: number; coveredFrames: number; caption: string; drawsWhenOpen?: number }
+type Watched = Window & { stormOpening: StormOpening };
+
+/** Records what the page shows and draws after the press of Begin. */
+function watchBegin() {
+  const opening: StormOpening = { draws: 0, coveredFrames: 0, caption: '' };
+  (window as unknown as Watched).stormOpening = opening;
+  const gl = WebGL2RenderingContext.prototype;
+  for (const name of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced'] as const) {
+    const draw = gl[name] as (...args: unknown[]) => void;
+    Object.assign(gl, { [name](...args: unknown[]) {
+      opening.draws++;
+      draw.apply(this, args);
+    } });
+  }
+  const covered = () => !document.querySelector<HTMLElement>('.salt-loading')!.hidden;
+  // Runs before the game's own handler.
+  window.addEventListener('click', ({ target }) => {
+    if (!(target instanceof Element && target.closest('[data-action=begin]'))) return;
+    opening.draws = 0;
+    new MutationObserver((_, observer) => {
+      if (covered() && !document.querySelector('[data-action=pause]')) return;
+      opening.drawsWhenOpen = opening.draws;
+      observer.disconnect();
+    }).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ['hidden'] });
+    // The game asked for its next frame first, so this sees whether that frame drew the scene.
+    requestAnimationFrame(function look() {
+      if (opening.draws) return;
+      if (covered()) {
+        opening.coveredFrames++;
+        opening.caption = document.querySelector('.salt-loading')!.firstElementChild!.textContent;
+        // Escape is Pause on the keyboard.
+        document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+      }
+      requestAnimationFrame(look);
+    });
+  }, true);
+}
+
+test('the loading screen covers the first storm frame, and Pause works once it is gone', async ({ page }) => {
+  await page.addInitScript(watchBegin);
+  await page.goto('/?tier=webgl2');
+  await page.getByRole('button', { name: 'Start', exact: true }).click();
+  await page.getByRole('button', { name: /^The pump house.*Open/i }).click();
+  const pause = page.getByRole('button', { name: 'Pause', exact: true });
+  await beginStorm(page, { storm: pause });
+  await expect(page.locator('.salt-loading')).toBeHidden();
+  const opening = await page.evaluate(() => (window as unknown as Watched).stormOpening);
+  expect(opening.drawsWhenOpen, 'Draw calls before the storm opened to the player').toBeGreaterThan(0);
+  // The first storm frame blocks the page, so the screen must be painted in a frame before it.
+  expect(opening.coveredFrames, 'Frames that showed the loading screen before the first draw').toBeGreaterThan(0);
+  expect(opening.caption).toBe('Preparing the scene…');
+  await expect(page.getByRole('navigation', { name: 'Investigation' })).toBeFocused();
+  await pause.click();
+  await expect(page.getByRole('heading', { name: 'Paused' })).toBeVisible();
+});

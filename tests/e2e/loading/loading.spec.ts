@@ -84,10 +84,11 @@ for (const rapier of ['**/assets/rapier-*.js', '**/assets/rapier*.wasm']) {
   });
 }
 
-test('a case ready to begin hides progress, and a late download does not bring it back', async ({ page }) => {
+test('a case ready to begin hides progress until its storm, and a late download does not bring it back', async ({ page }) => {
   let release!: () => void;
   const gate = new Promise<void>(resolve => { release = resolve; });
   await page.route('**' + track, async route => { await gate; await route.continue(); });
+  const drawnStorms = () => page.evaluate(() => performance.getEntriesByName('drawn-storm', 'mark').length);
   try {
     await page.goto('/tests/e2e/loading/fixture.html');
     await page.getByText('Enter hub').click();
@@ -96,15 +97,20 @@ test('a case ready to begin hides progress, and a late download does not bring i
     await expect(progress).toBeVisible();
     await page.getByText('Show Begin').click();
     await expect(progress).toBeHidden();
+    // The screen covers the first storm frame, and only that: the case itself has loaded.
+    await page.getByText('Enter storm').click();
+    await expect(progress).toBeVisible();
+    await expect(progress).toContainText('Preparing the scene…');
+    await page.getByText('Draw frame').click();
+    await expect(progress).toBeHidden();
+    // The budget check's milestone still waits for every download.
+    expect(await drawnStorms()).toBe(0);
     const late = page.waitForEvent('requestfinished', request => request.url().endsWith(track));
     release();
     await late;
-    await expect(progress).toBeHidden();
-    // The storm's first drawn frame still completes the load, for the budget check.
-    await page.getByText('Enter storm').click();
     await expect(async () => {
       await page.getByText('Draw frame').click();
-      expect(await page.evaluate(() => performance.getEntriesByName('drawn-storm', 'mark').length)).toBe(1);
+      expect(await drawnStorms()).toBe(1);
     }).toPass({ timeout: 15_000 });
     await expect(progress).toBeHidden();
     // The next case reports its own progress again.

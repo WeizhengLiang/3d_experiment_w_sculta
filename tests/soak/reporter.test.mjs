@@ -364,14 +364,28 @@ test('a lost WebGL context is reported and its crash note outlives later state c
 });
 
 // Animation frames run through a gate. The test can drop every frame after a count, as a
-// renderer that stops delivering callbacks does, or stall the next WebGL clear for 11 s,
-// as a long shader compile does inside a frame.
+// renderer that stops delivering callbacks does, hold the frames back until it releases
+// them, as a busy machine does, or stall the next WebGL clear for 11 s, as a long shader
+// compile does inside a frame.
 function frameGate() {
-  const gate = { inFrame: false, stalledInFrame: undefined, stopAfter: Infinity, stallClear: false };
+  let held;
+  const gate = {
+    inFrame: false, stalledInFrame: undefined, stopAfter: Infinity, stallClear: false,
+    hold() { held = []; },
+    release() {
+      const waiting = held;
+      held = undefined;
+      waiting.forEach(callback => window.requestAnimationFrame(callback));
+    },
+  };
   window.frameGate = gate;
   const raf = window.requestAnimationFrame.bind(window);
   let tick;
   window.requestAnimationFrame = callback => raf(time => {
+    if (held) {
+      held.push(callback);
+      return;
+    }
     if (time !== tick) {
       tick = time;
       gate.stopAfter--;
@@ -451,6 +465,53 @@ test('a long first frame after a scene load compiles shaders and is not a hang',
   assert.equal(await page.evaluate(() => window.frameGate.stalledInFrame), true);
   await page.waitForTimeout(3_000);
   assert.deepEqual(reports, []);
+});
+
+test('a case that loads for over 10 s without one frame is quiet, and a later gap on its intro is reported', async t => {
+  const preview = await plainPreview();
+  const browser = await chromium.launch(launchOptions);
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  page.setDefaultTimeout(browserTimeout);
+  const reports = [];
+  page.on('console', msg => {
+    if (msg.type() === 'error' && msg.text().includes('[game-error]')) reports.push(msg.text());
+  });
+  await page.addInitScript(frameGate);
+  const track = Promise.withResolvers();
+  t.after(() => track.resolve());
+  await page.route('**/assets/tracks/case1.json', async route => {
+    await track.promise;
+    await route.continue();
+  });
+  await page.goto(preview.url + '?tier=webgl2');
+  await page.getByRole('button', { name: 'Start', exact: true }).click();
+  await page.getByText('Opening the salt works…').waitFor({ state: 'hidden', timeout: 90_000 });
+  // Let the hub draw ordinary frames so the watchdog is watching.
+  await page.waitForTimeout(1_000);
+  await page.getByRole('button', { name: /^The pump house/ }).evaluate(marker => {
+    window.frameGate.hold();
+    marker.click();
+  });
+  await page.waitForTimeout(11_000);
+  assert.deepEqual(reports, []);
+  track.resolve();
+  // The held frames would also stop Playwright's own waits, so poll on a timer.
+  await page.waitForFunction(() => document.querySelector('[data-action=begin]'), undefined,
+    { polling: 100, timeout: 90_000 });
+  // The game's own timer looks for a hang once a second.
+  await page.waitForTimeout(2_500);
+  assert.deepEqual(reports, []);
+  await page.evaluate(() => window.frameGate.release());
+  await page.waitForTimeout(1_000);
+  assert.deepEqual(reports, []);
+  // The ready intro is play: the deadline started again when the load ended.
+  await page.evaluate(() => {
+    const end = performance.now() + 11_000;
+    while (performance.now() < end) { /* A stalled intro. */ }
+  });
+  await t.waitFor(() => assert.equal(reports.length, 1), { timeout: browserTimeout });
+  assert.match(reports[0], / caseIntro hang Error No game frame for \d+ ms$/);
 });
 
 test('a frame gap on the screen of a case that failed to open is reported', async t => {

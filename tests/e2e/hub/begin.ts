@@ -3,7 +3,9 @@ import { expect, type Locator, type Page } from '@playwright/test';
 // A cold start fetches the diorama, decodes its meshes and prepares Rapier and the track.
 const limit = { timeout: 90_000 };
 
-const stormState = (page: Page) => page.locator('#state').filter({ hasText: /^storm$/ });
+/** The state label in the storm, once the loading screen has left it to the player. */
+export const stormState = (page: Page, label = 'storm') =>
+  page.locator('body:has(.salt-loading[hidden]) #state').filter({ hasText: new RegExp(`^${label}$`) });
 
 /** Waits for the storm of a case that is opening. A failed load ends the wait at once. */
 export async function expectStorm(page: Page, storm = stormState(page)) {

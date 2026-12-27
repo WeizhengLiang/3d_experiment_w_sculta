@@ -133,8 +133,13 @@ async function boot() {
   const restartDeadline = () => {
     if (playing()) watchdog.reset(performance.now());
   };
-  bus.on('state:change', ({ to }) => {
+  loadingScreen?.onHide(restartDeadline);
+  // The first storm frame can block the page for seconds. Skip one frame before it, so that
+  // the browser paints the loading screen that covers it.
+  let paintFirst = false;
+  bus.on('state:change', ({ from, to }) => {
     currentState = to;
+    paintFirst ||= from === 'caseIntro' && to === 'storm';
     // The game moved on after any earlier error, so it did not crash.
     if (!contextLost) clearCrashNote();
     drawHud();
@@ -321,6 +326,11 @@ async function boot() {
     if (!playing()) watchdog.reset();
     else if (!watchdog.watching()) watchdog.reset(time);
     else watchdog.frame(time);
+    if (paintFirst) {
+      paintFirst = false;
+      previous = now;
+      return;
+    }
     const alpha = clock.advance(previous === undefined ? 0 : Math.max(0, now - previous) / 1000);
     previous = now;
     renderFrame(alpha);

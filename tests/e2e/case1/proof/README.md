@@ -50,7 +50,7 @@ The scene material test reads every baked inner face from the shipped pieces GLB
 
 ## Case intro
 
-The intro shows the case title and what to watch while the diorama and the collapse track load. Begin replaces the loading line when both are ready, and takes focus. The storm waits for it: the case test steps 1,800 game frames on the ready intro and finds no storm phase and no break. The first image was taken with the track download held. [Case intro](../../../../src/ui/intro.tsx)
+The intro shows the case title and what to watch while the diorama and the collapse track load. Begin replaces the loading line when both are ready, and takes focus. The storm waits for it: the case test steps 1,800 game frames on the ready intro and finds no storm phase and no break. After Begin, the loading screen covers the first storm frame, which can block the page for a second or more. Pause appears once that frame is on show. The first image was taken with the track download held. [Case intro](../../../../src/ui/intro.tsx)
 
 ![The pump house intro with its introduction, the line "The scene is loading…" and the download progress](intro-loading.webp)
 

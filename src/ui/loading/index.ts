@@ -36,17 +36,32 @@ export function installLoading({ events, uiRoot }: Pick<GameContext, 'events' | 
   let state: GameStateId = 'boot';
   let bytes: AssetProgress = { loaded: 0 };
   let received = false;
-  // The player reads a ready intro. Downloads that arrive late stay quiet.
-  let introReady = false;
+  // The case has loaded, so only its first storm frame can bring the screen back. Downloads
+  // that arrive later stay quiet.
+  let loaded = false;
   let active: { id: string; request: AbortController } | undefined;
   let frame = 0;
+  const hideListeners = new Set<() => void>();
+
+  function hide() {
+    if (screen.hidden) return;
+    screen.hidden = true;
+    for (const listener of hideListeners) listener();
+  }
+  // The drawn frame is on show before the screen leaves it.
+  function hideNextFrame() {
+    frame ||= requestAnimationFrame(() => {
+      frame = 0;
+      hide();
+    });
+  }
 
   function showCase() {
-    if (introReady) return;
+    const ready = received || loaded;
     screen.hidden = false;
-    caption.textContent = received ? ui.prepareScene : ui.loadCase;
+    caption.textContent = ready ? ui.prepareScene : ui.loadCase;
     count.textContent = byteCount(language, bytes.loaded);
-    if (received) {
+    if (ready) {
       bar.value = 99;
       count.textContent = format(ui.almostReady, { bytes: count.textContent, percent: percent(0.99) });
     } else if (bytes.total && bytes.loaded < bytes.total) {
@@ -57,7 +72,11 @@ export function installLoading({ events, uiRoot }: Pick<GameContext, 'events' | 
     }
   }
 
+  const downloading = () => !loaded && (state === 'caseIntro' || state === 'storm');
+
   function frameDrawn() {
+    // The storm of a loaded case waited only for this frame.
+    if (loaded && !screen.hidden) hideNextFrame();
     if (bar.value === 100) return;
     if (state !== 'title' && !(state === 'storm' && received)) return;
     titleResources.disconnect();
@@ -65,7 +84,7 @@ export function installLoading({ events, uiRoot }: Pick<GameContext, 'events' | 
     caption.textContent = ui.ready;
     count.textContent = percent(1);
     performance.mark('drawn-' + state);
-    frame = requestAnimationFrame(() => { screen.hidden = true; });
+    hideNextFrame();
   }
 
   function warm(id: string | undefined) {
@@ -80,17 +99,17 @@ export function installLoading({ events, uiRoot }: Pick<GameContext, 'events' | 
     void preloadCase(id, request.signal, update => {
       if (request.signal.aborted) return;
       bytes = update;
-      if (state === 'caseIntro' || state === 'storm') showCase();
+      if (downloading()) showCase();
     }).then(() => {
       if (request.signal.aborted) return;
       received = true;
-      if (state === 'caseIntro' || state === 'storm') showCase();
+      if (downloading()) showCase();
     }).catch(() => {
       if (request.signal.aborted) return;
       request.abort();
       active = undefined;
       // The foreground loader owns its error message and retry action.
-      if (state === 'caseIntro' || state === 'storm') screen.hidden = true;
+      if (downloading()) hide();
     });
   }
 
@@ -109,12 +128,16 @@ export function installLoading({ events, uiRoot }: Pick<GameContext, 'events' | 
   const offState = events.on('state:change', ({ from, to }) => {
     state = to;
     cancelAnimationFrame(frame);
+    frame = 0;
     if (from === 'title') titleResources.disconnect();
     if (to === 'caseIntro') {
-      introReady = false;
+      loaded = false;
       showCase();
-    } else if (to !== 'title' && !(from === 'caseIntro' && to === 'storm')) {
-      screen.hidden = true;
+    } else if (from === 'caseIntro' && to === 'storm') {
+      if (loaded) showCase();
+    } else if (to !== 'title' && !(to === 'pause' && loaded)) {
+      // Settings can hold a new storm in pause. Its first frame is drawn behind them.
+      hide();
     }
   });
   const offStart = events.on('case:start', ({ caseId }) => {
@@ -124,15 +147,19 @@ export function installLoading({ events, uiRoot }: Pick<GameContext, 'events' | 
   return {
     warm, frameDrawn,
     visible: () => !screen.hidden,
-    /** The case is loaded and its intro waits for the player. */
+    onHide(listener: () => void) {
+      hideListeners.add(listener);
+      return () => { hideListeners.delete(listener); };
+    },
+    /** The case has loaded. The screen returns when its storm starts, until the first frame of it is drawn. */
     caseReady() {
-      introReady = true;
-      screen.hidden = true;
+      loaded = true;
+      hide();
     },
     dismiss() {
       titleResources.disconnect();
       warm(undefined);
-      screen.hidden = true;
+      hide();
     },
     dispose() {
       offSettings();

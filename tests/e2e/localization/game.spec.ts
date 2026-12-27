@@ -323,9 +323,19 @@ for (const continued of [false, true]) {
       await page.locator('[data-action=settings]').click();
       await page.getByRole('combobox', { name: en.language, exact: true }).selectOption('zh-Hans');
       await expect(page.getByRole('heading', { name: zh.settings })).toBeVisible();
+      if (continued) await page.evaluate(() => {
+        const loading = document.querySelector<HTMLElement>('.salt-loading')!;
+        new MutationObserver((_, observer) => {
+          if (!loading.hidden) return;
+          observer.disconnect();
+          // True once the held storm has drawn a frame.
+          loading.dataset.drawn = String(window.__salt!.ready());
+        }).observe(loading, { attributes: true, attributeFilter: ['hidden'] });
+      });
       release();
       if (continued) await page.waitForFunction(() => window.__salt!.state() === 'pause');
-      else await expect(page.locator('.salt-loading')).toBeHidden();
+      await expect(page.locator('.salt-loading')).toBeHidden();
+      if (continued) await expect(page.locator('.salt-loading')).toHaveAttribute('data-drawn', 'true');
       // Longer than the whole storm. Nothing moves while Settings covers it.
       await page.evaluate(() => window.__salt!.step(1800));
       expect(await state()).toBe(held);
