@@ -16,6 +16,39 @@ describe('state machine', () => {
     follow(machine, 'title', 'hub', 'caseIntro', 'storm', 'investigate',
       'deduce', 'investigate', 'deduce', 'caseResult', 'hub', 'credits');
     expect(machine.goto('caseIntro')).toBe(false);
+    expect(machine.goto('ending')).toBe(false);
+  });
+
+  it('plays the ending after a case result, then rolls the credits and returns to the hub', () => {
+    const machine = new StateMachine(new EventBus());
+    follow(machine, 'title', 'hub', 'caseIntro', 'storm', 'investigate', 'deduce', 'caseResult', 'ending');
+    for (const wrong of ['hub', 'caseResult', 'caseIntro'] as const) expect(machine.goto(wrong)).toBe(false);
+    follow(machine, 'credits', 'hub', 'caseIntro');
+  });
+
+  it('holds the ending in pause and resumes only the ending', () => {
+    const machine = new StateMachine(new EventBus());
+    follow(machine, 'title', 'hub', 'caseIntro', 'storm', 'investigate', 'deduce', 'caseResult', 'ending', 'pause');
+    for (const wrong of ['credits', 'hub', 'investigate', 'caseResult'] as const) expect(machine.goto(wrong)).toBe(false);
+    follow(machine, 'ending', 'credits');
+    expect(machine.goto('pause')).toBe(false);
+  });
+
+  it('continues a saved ending from the hub, without opening a case', () => {
+    const machine = new StateMachine(new EventBus());
+    follow(machine, 'title');
+    expect(machine.goto('ending')).toBe(false);
+    follow(machine, 'hub', 'ending', 'pause', 'ending', 'credits', 'hub');
+  });
+
+  it('reaches the ending from an open case only through its result', () => {
+    const machine = new StateMachine(new EventBus());
+    follow(machine, 'title', 'hub', 'caseIntro');
+    expect(machine.goto('ending')).toBe(false);
+    follow(machine, 'storm', 'investigate');
+    expect(machine.goto('ending')).toBe(false);
+    follow(machine, 'deduce');
+    expect(machine.goto('ending')).toBe(false);
   });
 
   it('returns to the hub from a case that failed to open', () => {
