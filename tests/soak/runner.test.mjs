@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('../..', import.meta.url));
 const faults = new URL('./soak-faults.mjs', import.meta.url).href;
 // CI builds the preview and loads the hub two to three times slower than a laptop.
-// Every fault below stops the run before case 1 opens.
+// No fault below lets the run play past the first second of case 1's storm.
 const runLimitMs = 5 * 60_000;
 
 // Run the real soak runner for one cycle with a fault in its page.
@@ -64,6 +64,17 @@ test('a page that stops answering fails the soak at a named checkpoint instead o
   assert.equal(report.failedCheckpoint, 'forget case 1 clues');
   assert.deepEqual(report.errors.map(({ source, message }) => [source, message]),
     [['deadline', 'forget case 1 clues did not finish within 60 s']]);
+});
+
+test('the soak presses Begin on the case 1 intro and reaches the storm', async t => {
+  const { code, log, report } = await soakWith(t, 'storm-close');
+  assert.equal(code, 1, log);
+  assert.equal(report.passed, false);
+  // The storm step passed, and the run was waiting for the investigation when its page closed.
+  assert.equal(report.failedCheckpoint, 'investigation', log);
+  // Closing the page can also abort a download, which the report lists beside this error.
+  const stopped = report.errors.find(({ source }) => source === 'runner');
+  assert.match(stopped.message, /^investigation: .*has been closed/);
 });
 
 test('a browser that starts after the launch deadline is ended, and the runner exits', async t => {

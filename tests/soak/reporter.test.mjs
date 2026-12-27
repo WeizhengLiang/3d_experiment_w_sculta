@@ -18,12 +18,20 @@ after(async () => (await sharedPreview?.catch(() => undefined))?.close());
 const landmarks = {
   title: page => page.getByRole('heading', { name: 'After the Salt Storm' }),
   hub: page => page.getByRole('heading', { name: 'The salt works' }),
-  caseIntro: page => page.getByRole('heading', { name: 'Opening the case…' }),
+  // The intro says that the scene is loading until Begin replaces that line.
+  caseIntro: page => page.getByText('The scene is loading…', { exact: true }),
   // The storm toolbar holds only Pause; investigation adds the scene and evidence tools.
   storm: page => page.getByRole('navigation', { name: 'Investigation' })
     .filter({ has: page.getByRole('button', { name: 'Pause', exact: true }) })
     .filter({ hasNot: page.getByRole('button', { name: 'Explore scene', exact: true }) }),
 };
+
+// Begin appears when the case has loaded, and the storm waits for it (#63). Both waits start
+// together, so one time limit still covers the load and the storm.
+const beginStorm = (page, options) => Promise.all([
+  page.getByRole('button', { name: 'Begin', exact: true }).click(options),
+  landmarks.storm(page).waitFor(options),
+]);
 
 for (const enabled of [false, true]) {
   test(`crash survives reload and restores saved progress (DSN ${enabled ? 'set' : 'unset'})`, async t => {
@@ -133,7 +141,7 @@ test('a delayed case load is quiet and a subsequent gameplay frame gap is report
   await landmarks.caseIntro(page).waitFor();
   await page.clock.fastForward(12_000);
   track.resolve();
-  await landmarks.storm(page).waitFor();
+  await beginStorm(page);
   assert.deepEqual(hangs, []);
   // The watchdog re-arms once the loading screen closes and the first storm frames are drawn.
   await page.locator('.salt-loading').waitFor({ state: 'hidden', timeout: browserTimeout });
@@ -188,7 +196,7 @@ test('a main-thread stall that starts in a non-loading transition is reported on
   await page.goto(preview.url + '?tier=webgl2');
   await page.getByRole('button', { name: 'Start', exact: true }).click();
   await page.getByRole('button', { name: /^The pump house/ }).click();
-  await landmarks.storm(page).waitFor({ timeout: 90_000 });
+  await beginStorm(page, { timeout: 90_000 });
   await page.locator('.salt-loading').waitFor({ state: 'hidden' });
   await page.getByRole('button', { name: 'Pause', exact: true }).click();
   const resume = page.getByRole('button', { name: 'Resume', exact: true });
@@ -271,7 +279,7 @@ test('a superseded hub load does not keep the watchdog down in case 1', async t 
   // The pump-house marker opens case 1 while the hub is still loading.
   await page.getByText('Opening the salt works…').waitFor();
   await page.getByRole('button', { name: /^The pump house/ }).click();
-  await landmarks.storm(page).waitFor({ timeout: 90_000 });
+  await beginStorm(page, { timeout: 90_000 });
   await page.locator('.salt-loading').waitFor({ state: 'hidden' });
   await page.waitForTimeout(1_000);
   assert.deepEqual(hangs, []);
