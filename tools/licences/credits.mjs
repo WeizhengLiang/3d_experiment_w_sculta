@@ -5,7 +5,7 @@
 import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { allowed, readPackages } from './packages.mjs';
+import { allowed, hasTerms, readPackages } from './packages.mjs';
 
 const ownWork = 'LicenseRef-Own-Work';
 const root = process.argv.slice(2).find(arg => arg !== '--check') ?? fileURLToPath(new URL('../../', import.meta.url));
@@ -38,7 +38,12 @@ function versionsOf(name) {
   return versions;
 }
 
-function libraryLine({ packages: members, credit }) {
+function libraryLine({ packages: members, work, credit }) {
+  if (work) {
+    const entry = embedded.find(entry => entry.work === work);
+    if (!entry) throw new Error(`${work} is not in "embedded" in tools/licences/notices.json. Remove its line from names.json.`);
+    return withLicences(credit, [entry.licence]);
+  }
   const [licences, ...others] = members.map(name => [...new Set(versionsOf(name).map(entry => entry.licence))].sort());
   if (others.some(other => other.join() !== licences.join())) {
     throw new Error(`Credit ${members.join(', ')} on separate lines. Their licences differ.`);
@@ -51,28 +56,41 @@ async function readNotices() {
   const texts = new Map();
   const add = (work, text) => texts.set(text, (texts.get(text) ?? new Set()).add(work));
   const read = async path => (await readFile(path, 'utf8')).replaceAll('\r\n', '\n').trim();
-  for (const { name, licence, path } of packages) {
-    const files = (await readdir(path, { withFileTypes: true }))
-      .filter(entry => entry.isFile() && /^(licen[sc]e|copying|copyright|notice)/i.test(entry.name)).map(entry => entry.name).sort();
-    if (files.length) add(name, (await Promise.all(files.map(file => read(join(path, file))))).join('\n\n'));
-    else if (licence !== 'MIT' || !embedded.some(entry => entry.work === name)) {
-      throw new Error(`${name} (${licence}) has no licence text. If it is MIT, add it to "embedded" in tools/licences/notices.json.`);
-    }
-  }
-  for (const { work, package: name, file, notice } of embedded) {
-    for (const { path } of versionsOf(name)) {
-      if (!(await read(join(path, file))).includes(notice)) {
-        throw new Error(`"${notice}" is no longer in ${name}/${file}. Update tools/licences/notices.json.`);
+  for (const { name, licence, licences, paths } of packages) {
+    for (const path of paths) {
+      const files = (await readdir(path, { withFileTypes: true }))
+        .filter(entry => entry.isFile() && /^(licen[sc]e|copying|copyright|notice)/i.test(entry.name)).map(entry => entry.name).sort();
+      const text = (await Promise.all(files.map(file => read(join(path, file))))).join('\n\n');
+      if (text) add(name, text);
+      // A NOTICE or COPYRIGHT file can add to the licence terms, but seldom has them.
+      if (!hasTerms(licences, text) && !embedded.some(entry => entry.work === name && entry.licence === licence)) {
+        throw new Error(`${name} (${licence}) has no licence text. Add it to "embedded" in tools/licences/notices.json.`);
       }
     }
-    add(work, [notice, '', ...mitTerms].join('\n'));
+  }
+  for (const { work, licence, package: name, file, notice } of embedded) {
+    for (const path of versionsOf(name).flatMap(entry => entry.paths)) {
+      const source = await read(join(path, file));
+      if (notice && !source.includes(notice)) {
+        throw new Error(`"${notice}" is no longer in ${name}/${file}. Update tools/licences/notices.json.`);
+      }
+      const text = notice ? [notice, '', ...mitTerms].join('\n') : source;
+      if (!hasTerms([licence], text)) throw new Error(`${work}: its notice does not have the terms of an allowed licence (${licence}).`);
+      add(work, text);
+    }
   }
   return [...texts].map(([text, works]) => ({ works: [...works], text }));
 }
 
 for (const { name } of packages) {
-  if (!names.libraries.some(entry => entry.packages.includes(name))) {
+  if (!names.libraries.some(entry => entry.packages?.includes(name))) {
     throw new Error(`Add ${name} to "libraries" in tools/licences/names.json.`);
+  }
+}
+for (const { work } of embedded) {
+  // A package without a licence file has its line already.
+  if (!names.libraries.some(entry => entry.work === work || entry.packages?.includes(work))) {
+    throw new Error(`Add ${work} to "libraries" in tools/licences/names.json.`);
   }
 }
 const thirdParty = assets.filter(asset => asset.licence !== ownWork);

@@ -11,7 +11,7 @@ console.log([
   '| Package | Version | Licence | Repository |', '| --- | --- | --- | --- |',
   ...packages.map(entry => `| ${entry.name} | ${entry.version} | ${entry.licence} | ${entry.repository} |`), '',
   `Packages: ${packages.length} (${counts.join(', ')}).`,
-  `Allowed: ${[...allowed].join(', ')}.`, '',
+  `Allowed: ${[...allowed.keys()].join(', ')}.`, '',
   failures.length ? 'FAIL' : 'PASS: every licence is on the allow list.',
   ...failures.map(failure => '- ' + failure),
 ].join('\n'));

@@ -1,14 +1,16 @@
 {
   "about": [
-    "MIT notices that no licence file supplies: code that a package took from another author, and a package without a licence file.",
-    "credits.mjs finds each notice in the named file of the installed package, and fails if an update changed it.",
+    "Notices that no licence file of a package supplies: code that it took from another author, and a package without a licence file.",
+    "With a \"notice\", credits.mjs finds that line in the named file, fails if an update changed it, and adds the MIT terms below.",
+    "Without one, the whole file is the notice, so it must have the terms of its licence itself.",
     "stats-gl publishes no copyright line. Its package.json names the author, and its README.md gives the MIT licence."
   ],
   "embedded": [
-    { "work": "meshoptimizer decoder (in three)", "package": "three", "file": "examples/jsm/libs/meshopt_decoder.module.js", "notice": "Copyright (C) 2016-2026, by Arseny Kapoulkine (arseny.kapoulkine@gmail.com)" },
-    { "work": "MicroEvent (in tone)", "package": "tone", "file": "build/esm/core/util/Emitter.js", "notice": "MIT (c) 2011 Jerome Etienne." },
-    { "work": "Automation curves (in tone)", "package": "tone", "file": "build/esm/core/context/Param.js", "notice": "MIT License, copyright (c) 2014 Jordan Santell" },
-    { "work": "stats-gl", "package": "stats-gl", "file": "package.json", "notice": "Renaud ROHLINGER (https://github.com/RenaudRohlinger)" }
+    { "work": "MaterialX (in three)", "licence": "Apache-2.0", "package": "three", "file": "src/nodes/materialx/DISCLAIMER.md" },
+    { "work": "meshoptimizer decoder (in three)", "licence": "MIT", "package": "three", "file": "examples/jsm/libs/meshopt_decoder.module.js", "notice": "Copyright (C) 2016-2026, by Arseny Kapoulkine (arseny.kapoulkine@gmail.com)" },
+    { "work": "MicroEvent (in tone)", "licence": "MIT", "package": "tone", "file": "build/esm/core/util/Emitter.js", "notice": "MIT (c) 2011 Jerome Etienne." },
+    { "work": "Automation curves (in tone)", "licence": "MIT", "package": "tone", "file": "build/esm/core/context/Param.js", "notice": "MIT License, copyright (c) 2014 Jordan Santell" },
+    { "work": "stats-gl", "licence": "MIT", "package": "stats-gl", "file": "package.json", "notice": "Renaud ROHLINGER (https://github.com/RenaudRohlinger)" }
   ],
   "mitTerms": [
     "Permission is hereby granted, free of charge, to any person obtaining a copy",

@@ -10,6 +10,8 @@ type Asset = { path: string; kind: string; source: string; licence: string };
 type Notice = { works: string[]; text: string };
 
 const json = (path: string) => JSON.parse(readFileSync(path, 'utf8'));
+const mitTerms: string = json('tools/licences/notices.json').mitTerms.join('\n');
+const mitText = (author: string) => `Copyright the ${author} authors\n\n${mitTerms}`;
 const assets: Asset[] = json('assets/LICENSES.json').assets;
 /** Follows links, as Vite does when it copies public/. Paths have forward slashes on every system, as in the manifest. */
 const filesIn = (folder: string): string[] => readdirSync(folder).filter(name => name !== '.DS_Store').flatMap(name => {
@@ -48,7 +50,7 @@ function project(licences: Record<string, string | null>, devLicences: Record<st
 /** Writes a project that credits these MIT packages and these assets. */
 function creditsProject(packages: string[], assets: object[] = []) {
   const root = project(Object.fromEntries(packages.map(name => [name, 'MIT'])));
-  for (const name of packages) write(root, `node_modules/${name}/LICENSE`, `Copyright the ${name} authors`);
+  for (const name of packages) write(root, `node_modules/${name}/LICENSE`, mitText(name));
   write(root, 'assets/LICENSES.json', { assets });
   write(root, 'tools/licences/names.json', {
     ...json('tools/licences/names.json'), libraries: packages.map(name => ({ packages: [name], credit: { en: name, 'zh-Hans': name } })),
@@ -56,6 +58,20 @@ function creditsProject(packages: string[], assets: object[] = []) {
   write(root, 'tools/licences/notices.json', { ...json('tools/licences/notices.json'), embedded: [] });
   write(root, 'content/credits.json', {});
   return root;
+}
+
+/** Installs another package with the name and version of `shared`, as a fork or a second source does. */
+function secondCopy(root: string, metadata: object) {
+  write(root, 'node_modules/parent/package.json', { name: 'parent', version: '1.0.0', license: 'MIT', dependencies: { shared: '1.0.0' } });
+  write(root, 'node_modules/parent/node_modules/shared/package.json', { name: 'shared', version: '1.0.0', ...metadata });
+}
+
+/** Puts these entries in notices.json, and a credit line for each in names.json. */
+function embed(root: string, embedded: { work: string; [key: string]: string }[], credited = embedded) {
+  write(root, 'tools/licences/notices.json', { ...json('tools/licences/notices.json'), embedded });
+  const names = json(join(root, 'tools/licences/names.json'));
+  names.libraries.push(...credited.map(({ work }) => ({ work, credit: { en: work, 'zh-Hans': work } })));
+  write(root, 'tools/licences/names.json', names);
 }
 
 function generate(root: string) {
@@ -138,6 +154,41 @@ it('fails when the checker leaves out an installed dependency', () => {
   expect(status).toBe(1);
 }, 30_000);
 
+it.each([
+  ['a licence', { license: 'GPL-3.0-only' }], ['an old-style list', { licenses: [{ type: 'GPL-3.0-only' }] }], ['no licence', {}],
+])('fails when a second copy of the same version declares %s that differs', (_, metadata) => {
+  const root = project({ parent: 'MIT', shared: 'MIT' });
+  secondCopy(root, metadata);
+  // npm's own record of the installed packages leaves out old-style lists. The check must read the packages.
+  write(root, 'node_modules/.package-lock.json', { name: 'test-game', version: '1.0.0', lockfileVersion: 3, packages: {
+    'node_modules/parent': { version: '1.0.0', dependencies: { shared: '1.0.0' } },
+    'node_modules/parent/node_modules/shared': { version: '1.0.0' },
+    'node_modules/shared': { version: '1.0.0' },
+  } });
+  const { status, output } = run('report.mjs', root);
+  expect(output).toMatch(/- shared@1\.0\.0: its installed copies declare different licences/);
+  expect(output).not.toMatch(/- parent/);
+  expect(status).toBe(1);
+}, 30_000);
+
+it('fails when an alias installs the same version under another licence', () => {
+  const root = project({ shared: 'MIT' });
+  write(root, 'package.json', { name: 'test-game', version: '1.0.0', dependencies: { shared: '1.0.0', twin: 'npm:shared@1.0.0' } });
+  // The checker reads the folders by name, so it reports only the first.
+  write(root, 'node_modules/twin/package.json', { name: 'shared', version: '1.0.0', license: 'GPL-3.0-only' });
+  const { status, output } = run('report.mjs', root);
+  expect(output).toMatch(/- shared@1\.0\.0: .*GPL-3\.0-only/);
+  expect(status).toBe(1);
+}, 30_000);
+
+it('accepts two copies of the same version under the same licence', () => {
+  const root = project({ parent: 'MIT', shared: 'MIT' });
+  secondCopy(root, { license: 'MIT' });
+  const { status, output } = run('report.mjs', root);
+  expect(output).toContain('PASS');
+  expect(status).toBe(0);
+}, 30_000);
+
 it('lists every file in public/ in the asset manifest', () => {
   expect(unlisted(filesIn('public'))).toEqual([]);
   expect(unlisted(['public/assets/models/planted.glb'])).toEqual(['public/assets/models/planted.glb']);
@@ -210,17 +261,31 @@ it('includes the copyright, permission and licence texts that the libraries requ
   for (const name of ['stats-gl', 'meshoptimizer decoder (in three)', 'MicroEvent (in tone)', 'Automation curves (in tone)']) {
     expect(textFor(name), name).toMatch(/Permission is hereby granted[^]*WITHOUT WARRANTY/);
   }
+  // three.js took its noise functions from MaterialX, which has a licence of its own.
+  expect(textFor('MaterialX (in three)')).toMatch(/project of the\s+\[Academy Software Foundation\][^]*TERMS AND CONDITIONS[^]*You must give any other recipients/);
 });
 
 it('takes every licence, copyright and notice file of a package', () => {
   const root = creditsProject(['one', 'two']);
   write(root, 'node_modules/one/NOTICE.txt', 'Notice of one\r\nSecond line\r\n');
-  write(root, 'node_modules/two/LICENSE', 'Copyright the one authors');
+  write(root, 'node_modules/two/LICENSE', mitText('one'));
   write(root, 'node_modules/two/index.js', 'code');
   expect(generate(root).notices).toEqual([
-    { works: ['one'], text: 'Copyright the one authors\n\nNotice of one\nSecond line' },
-    { works: ['two'], text: 'Copyright the one authors' },
+    { works: ['one'], text: mitText('one') + '\n\nNotice of one\nSecond line' },
+    { works: ['two'], text: mitText('one') },
   ]);
+}, 30_000);
+
+it('takes the notice of every installed copy of the same version', () => {
+  const root = creditsProject(['parent', 'shared']);
+  secondCopy(root, { license: 'MIT' });
+  write(root, 'node_modules/parent/node_modules/shared/LICENSE', mitText('fork'));
+  expect(generate(root).notices.filter(({ works }) => works.includes('shared')).map(({ text }) => text).sort())
+    .toEqual([mitText('fork'), mitText('shared')]);
+  write(root, 'node_modules/parent/node_modules/shared/LICENSE', 'Copyright the fork authors');
+  const { status, output } = run('credits.mjs', root);
+  expect(output).toMatch(/shared \(MIT\) has no licence text/);
+  expect(status).toBe(1);
 }, 30_000);
 
 it('refuses a package without a licence text, and an embedded notice that has changed', () => {
@@ -229,12 +294,64 @@ it('refuses a package without a licence text, and an embedded notice that has ch
   const missing = run('credits.mjs', root);
   expect(missing.output).toMatch(/silent.*no licence text/);
   expect(missing.status).toBe(1);
-  const notices = json('tools/licences/notices.json');
-  const embedded = [{ work: 'silent', package: 'silent', file: 'package.json', notice: 'Copyright 2020 Someone' }];
-  write(root, 'tools/licences/notices.json', { ...notices, embedded });
+  embed(root, [{ work: 'silent', licence: 'MIT', package: 'silent', file: 'package.json', notice: 'Copyright 2020 Someone' }], []);
   const changed = run('credits.mjs', root);
   expect(changed.output).toMatch(/Copyright 2020 Someone.*silent/);
   expect(changed.status).toBe(1);
+}, 30_000);
+
+it.each(['NOTICE.txt', 'COPYRIGHT', 'LICENSE'])('refuses a package whose only legal file is a %s without the licence terms', file => {
+  const root = creditsProject(['silent']);
+  rmSync(join(root, 'node_modules/silent/LICENSE'));
+  write(root, 'node_modules/silent/' + file, 'Copyright 2020 Someone. MIT licence.');
+  const { status, output } = run('credits.mjs', root);
+  expect(output).toMatch(/silent \(MIT\) has no licence text/);
+  expect(status).toBe(1);
+}, 30_000);
+
+it('keeps the notice file of a package whose licence terms come from notices.json', () => {
+  const root = creditsProject(['silent']);
+  rmSync(join(root, 'node_modules/silent/LICENSE'));
+  write(root, 'node_modules/silent/NOTICE', 'Copyright 2020 Someone');
+  embed(root, [{ work: 'silent', licence: 'MIT', package: 'silent', file: 'NOTICE', notice: 'Copyright 2020 Someone' }], []);
+  expect(generate(root).notices).toEqual([
+    { works: ['silent'], text: 'Copyright 2020 Someone' },
+    { works: ['silent'], text: 'Copyright 2020 Someone\n\n' + mitTerms },
+  ]);
+}, 30_000);
+
+it.each([
+  ['Apache-2.0', 'Licensed under the Apache License, Version 2.0', 'TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION'],
+  ['ISC', 'ISC licence', 'Permission to use, copy, modify, and/or distribute this software for any\npurpose with or without fee is hereby granted'],
+  ['(MIT OR GPL-3.0-only)', 'GNU GENERAL PUBLIC LICENSE', mitTerms],
+  ['(MIT AND Zlib)', mitTerms, mitTerms + '\nAltered source versions must be plainly marked as such'],
+])('requires the terms of %s itself, not only its name', (license, named, terms) => {
+  const root = creditsProject(['other']);
+  write(root, 'node_modules/other/package.json', { name: 'other', version: '1.0.0', license });
+  const names = json(join(root, 'tools/licences/names.json'));
+  write(root, 'tools/licences/names.json', { ...names, licences: { ...names.licences, [license]: { en: license, 'zh-Hans': license } } });
+  write(root, 'node_modules/other/LICENSE', named);
+  expect(run('credits.mjs', root).output).toContain(`other (${license}) has no licence text`);
+  write(root, 'node_modules/other/LICENSE', terms);
+  expect(generate(root).notices).toEqual([{ works: ['other'], text: terms }]);
+}, 30_000);
+
+it('credits code inside a package under its own licence', () => {
+  const root = creditsProject(['host']);
+  const terms = 'Noise by Someone\n\nTERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION';
+  const noise = { work: 'noise (in host)', licence: 'Apache-2.0', package: 'host', file: 'noise/DISCLAIMER.md' };
+  write(root, 'node_modules/host/noise/DISCLAIMER.md', terms);
+  embed(root, [noise], []);
+  expect(run('credits.mjs', root).output).toMatch(/Add noise \(in host\) to "libraries"/);
+  embed(root, [noise]);
+  const { lines, notices } = generate(root);
+  expect(lines).toContain('host (MIT licence)');
+  expect(lines).toContain('noise (in host) (Apache License 2.0)');
+  expect(notices).toContainEqual({ works: ['noise (in host)'], text: terms });
+  write(root, 'node_modules/host/noise/DISCLAIMER.md', 'Noise by Someone, under the Apache License');
+  const { status, output } = run('credits.mjs', root);
+  expect(output).toMatch(/noise \(in host\).*Apache-2\.0/);
+  expect(status).toBe(1);
 }, 30_000);
 
 it('credits the licence and the notice of every installed version', () => {
@@ -242,12 +359,13 @@ it('credits the licence and the notice of every installed version', () => {
   const nested = 'node_modules/parent/node_modules/shared/';
   write(root, 'node_modules/parent/package.json', { name: 'parent', version: '1.0.0', license: 'MIT', dependencies: { shared: '2.0.0' } });
   write(root, nested + 'package.json', { name: 'shared', version: '2.0.0', license: 'Apache-2.0' });
-  write(root, nested + 'LICENSE', 'Apache text');
+  const apache = 'TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION';
+  write(root, nested + 'LICENSE', apache);
   const { lines, notices } = generate(root);
   expect(lines).toContain('shared (Apache License 2.0, MIT licence)');
   expect(lines).toContain('parent (MIT licence)');
   expect(notices.filter(({ works }) => works.includes('shared')).map(({ text }) => text).sort())
-    .toEqual(['Apache text', 'Copyright the shared authors']);
+    .toEqual([mitText('shared'), apache]);
 }, 30_000);
 
 it('credits the same author once for each licence', () => {
@@ -263,6 +381,7 @@ it('credits the people, tools, fonts and libraries in both languages', () => {
   const lines = english.flatMap(section => section.lines).join('\n');
   for (const name of ['Weizheng Liang', 'Sculta', 'Blender', 'Kalam', 'Ma Shan Zheng', 'three.js', 'Rapier', 'Preact', 'zod',
     'Tone.js', 'ZzFX', 'Sentry', 'stats-gl']) expect(lines).toContain(name);
+  expect(lines).toMatch(/^MaterialX .*\(Apache License 2\.0\)$/m);
   expect(chinese.map(section => section.lines.length)).toEqual(english.map(section => section.lines.length));
   // The browser tests allow no English word in the Chinese game (tests/e2e/localization, tests/e2e/case3).
   const text = chinese.flatMap(section => section.title ? [section.title, ...section.lines] : section.lines);
