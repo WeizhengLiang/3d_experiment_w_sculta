@@ -1,6 +1,7 @@
 // Runs in the captured page, before main.ts (see game.mjs). It takes the game's frame loop
 // off the wall clock: game time moves, and a frame is drawn, only when a capture tool asks.
 import { RenderTarget } from 'three/webgpu';
+import { FrameWatchdog } from '../../src/core/errors';
 import type { GameContext, GameSystem } from '../../src/core/system';
 import { Picking } from '../../src/input/picking';
 import { rigFor } from '../../src/scene/camera-rig';
@@ -35,6 +36,9 @@ function takeOver(ctx: GameContext) {
   const { clock, renderer, services } = ctx;
   const present = ctx.tier === 'webgl2' ? undefined : readback(ctx);
   clock.pause();
+  // From here a frame comes when a tool asks for it, however long that takes. The game would
+  // report the wait as a hang. The tools have their own deadlines (see game.mjs).
+  FrameWatchdog.prototype.check = () => {};
   let hovered: string | null = null;
   ctx.events.on('pick:hover', ({ objectId }) => { hovered = objectId; });
 

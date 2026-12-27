@@ -19,16 +19,16 @@ const glowing = { 'pump-house': 'mainBeam-01', 'caravan-stop': 'stamped-sack', '
 
 const solvedBefore = data => cases.slice(0, cases.indexOf(data)).map(({ id }) => id);
 
-export async function openHub(studio, casesSolved = []) {
-  const game = await studio.open({ casesSolved });
+export async function openHub(job, casesSolved = []) {
+  const game = await job.open({ casesSolved });
   await game.press('[data-action=start]');
   await game.reach('hub');
   return game;
 }
 
 /** Opens a case at the first tick of its storm, with every clue and statement in the notebook. */
-export async function openCase(studio, data, atIntro) {
-  const game = await studio.open({
+export async function openCase(job, data, atIntro) {
+  const game = await job.open({
     casesSolved: solvedBefore(data),
     cluesFound: { [data.id]: data.clues.map(({ id }) => id) },
     statementsHeard: { [data.id]: data.statements.map(({ id }) => id) },
@@ -47,8 +47,9 @@ export async function openCase(studio, data, atIntro) {
   }
   await game.press(`.works-markers button:nth-child(${cases.indexOf(data) + 1})`);
   if (atIntro) {
-    await game.until('the held intro', () => window.__salt.state() === 'caseIntro' && window.__salt.ready() &&
-      document.querySelector('.salt-loading progress').value === 99);
+    // The bar follows the preload. The scene loads beside it, and shows the hub until its own models are ready.
+    await game.until('the held intro', diorama => window.__salt.state() === 'caseIntro' && window.__salt.ready() &&
+      window.__capture.diorama() === diorama && document.querySelector('.salt-loading progress').value === 99, data.dioramaId);
     await atIntro(game);
     release();
   }
@@ -75,30 +76,28 @@ export async function openBoard(game, data, links = data.answer.links) {
   }
 }
 
-export async function openEnding(studio) {
-  const game = await studio.open({ casesSolved: cases.map(({ id }) => id), currentState: 'ending' });
+export async function openEnding(job) {
+  const game = await job.open({ casesSolved: cases.map(({ id }) => id), currentState: 'ending' });
   // Continue is the one title control without an action name.
   await game.press('.salt-menu button:not([data-action])');
   return game;
 }
 
-async function titleScreens(studio, shoot) {
-  const game = await studio.open();
+async function titleScreens(job, shoot) {
+  const game = await job.open();
   await shoot(game, 'title');
   await game.press('[data-action=settings]');
   await shoot(game, 'settings');
-  return game;
 }
 
-async function hubScreens(studio, shoot, solved) {
-  const game = await openHub(studio, cases.slice(0, solved).map(({ id }) => id));
+async function hubScreens(job, shoot, solved) {
+  const game = await openHub(job, cases.slice(0, solved).map(({ id }) => id));
   await shoot(game, solved ? 'hub-rebuilt' : 'hub');
-  return game;
 }
 
-async function caseScreens(studio, shoot, data) {
+async function caseScreens(job, shoot, data) {
   const { id } = data;
-  const game = await openCase(studio, data, game => shoot(game, id + '-intro'));
+  const game = await openCase(job, data, game => shoot(game, id + '-intro'));
   await game.step(collapseTick[id]);
   await shoot(game, id + '-storm');
   await game.press('[data-action=pause]');
@@ -121,11 +120,10 @@ async function caseScreens(studio, shoot, data) {
   await game.reach('caseResult');
   await game.step(collapseTick[id]);
   await shoot(game, id + '-result');
-  return game;
 }
 
-async function endingScreens(studio, shoot) {
-  const game = await openEnding(studio);
+async function endingScreens(job, shoot) {
+  const game = await openEnding(job);
   for (const { id } of cases) {
     await game.until('the replay of ' + id, id =>
       document.querySelector('.salt-ending .salt-paper')?.matches(`[data-card="${id}"][data-replay=playing]`), id);
@@ -137,17 +135,16 @@ async function endingScreens(studio, shoot) {
   // The salt works load behind the credits, and the page itself does not say when they are there.
   await game.until('the salt works', () => window.__capture.diorama() === 'hub');
   await shoot(game, 'credits');
-  return game;
 }
 
-/** Each walk opens its own browser, so walks can run side by side. */
+/** Each walk opens its own browser through its job (see game.mjs), so walks can run side by side. */
 export const walks = [
   { shots: ['title', 'settings'], run: titleScreens },
-  { shots: ['hub'], run: (studio, shoot) => hubScreens(studio, shoot, 0) },
-  { shots: ['hub-rebuilt'], run: (studio, shoot) => hubScreens(studio, shoot, 3) },
+  { shots: ['hub'], run: (job, shoot) => hubScreens(job, shoot, 0) },
+  { shots: ['hub-rebuilt'], run: (job, shoot) => hubScreens(job, shoot, 3) },
   ...cases.map(data => ({
     shots: ['intro', 'storm', 'pause', 'investigate', 'dialogue', 'notebook', 'board', 'result'].map(name => `${data.id}-${name}`),
-    run: (studio, shoot) => caseScreens(studio, shoot, data),
+    run: (job, shoot) => caseScreens(job, shoot, data),
   })),
   { shots: [...cases.map(({ id }) => 'ending-' + id), 'credits'], run: endingScreens },
 ];

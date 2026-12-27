@@ -32,10 +32,8 @@ try {
     }
     await game.hud(true);
   }
-  await pool(walks.filter(walk => walk.shots.some(name => wanted.has(name))), async walk => {
-    const game = await walk.run(studio, shoot);
-    await game.close();
-  });
+  await pool(walks.filter(walk => walk.shots.some(name => wanted.has(name))),
+    walk => studio.job(job => walk.run(job, shoot)));
 } finally {
   await studio.close();
 }

@@ -101,26 +101,70 @@ async function choose() {
   throw new Error('No Chromium could draw the game. Run npx playwright install chromium\n' + refused.join('\n'));
 }
 
-/** @param {string} [tier] a lower tier for quick drafts; by default the game picks its highest. */
-export async function openStudio(tier) {
+class TierError extends Error {}
+
+/** @param {string} [requested] a lower tier for quick drafts; by default the highest that the game can run. */
+export async function openStudio(requested) {
   const { outDir, remove } = await bundle();
   try {
     const { options, version, graphics } = await choose();
-    const about = { ...source(), browser: version, graphics, tier: undefined };
-    return {
-      about,
-      /** Opens the game on its title screen, on a first visit or with saved progress. */
-      async open(save) {
-        // A new browser each time: no capture inherits another's cache, storage or GPU state.
-        const browser = await chromium.launch(options);
+
+    async function open(tier, save) {
+      // A new browser each time: no capture inherits another's cache, storage or GPU state.
+      const browser = await chromium.launch(options);
+      try {
+        const game = await Game.open(browser, outDir, tier, save);
+        const runs = await game.page.evaluate(() => window.__salt.tier);
+        if (runs !== tier) throw new TierError(`The game runs ${runs}, not ${tier}`);
+        return game;
+      } catch (error) {
+        await browser.close();
+        throw error;
+      }
+    }
+
+    /** The game falls back to WebGL 2 where WebGPU does not start. That can pass, so ask three times. */
+    async function openAt(tier, save) {
+      for (let attempt = 1; ; attempt++) {
         try {
-          const game = await Game.open(browser, outDir, tier, save);
-          about.tier = await game.page.evaluate(() => window.__salt.tier);
-          if (tier && about.tier !== tier) throw new Error(`This browser runs ${about.tier}, not ${tier}`);
-          return game;
+          return await open(tier, save);
         } catch (error) {
-          await browser.close();
-          throw error;
+          if (!(error instanceof TierError) || attempt === 3) throw error;
+        }
+      }
+    }
+
+    /** An adapter on offer does not prove that the game can use it, so open the game once to see. */
+    async function highest() {
+      if (!graphics.webgpu) return 'webgl2';
+      try {
+        await (await openAt('webgpu-high')).close();
+        return 'webgpu-high';
+      } catch (error) {
+        if (!(error instanceof TierError)) throw error;
+        console.warn('The game could not start WebGPU here. Every capture of this run uses webgl2.');
+        return 'webgl2';
+      }
+    }
+
+    // Settled once, before the first job, so that one run never mixes tiers.
+    const tier = requested ?? await highest();
+    return {
+      about: { ...source(), browser: version, graphics, tier },
+      /** Runs one job. Every browser that the job opens closes when it ends, also when it fails. */
+      async job(run) {
+        const games = [];
+        try {
+          return await run({
+            /** Opens the game on its title screen, on a first visit or with saved progress. */
+            async open(save) {
+              const game = await openAt(tier, save);
+              games.push(game);
+              return game;
+            },
+          });
+        } finally {
+          await Promise.all(games.map(game => game.close()));
         }
       },
       close: remove,
@@ -147,7 +191,7 @@ export class Game {
     await page.addInitScript(save => {
       if (save) localStorage.setItem('salt.save', JSON.stringify(save));
     }, save && { version: 1, casesSolved: [], cluesFound: {}, statementsHeard: {}, currentState: 'hub', ...save });
-    await page.goto(origin + (tier ? '?tier=' + tier : ''));
+    await page.goto(origin + '?tier=' + tier);
     // #hud holds only the build footer and error notices. picture() refuses to run over a notice.
     await page.addStyleTag({ content: '#hud { display: none } .plate :is(#ui, .salt-loading) { visibility: hidden }' });
     await page.waitForFunction(() => window.__salt, null, { timeout: 60_000 })

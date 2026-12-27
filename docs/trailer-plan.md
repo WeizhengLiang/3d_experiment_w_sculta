@@ -31,12 +31,14 @@ node tools/capture/shots.mjs --check    # again: fails if any image differs, and
 node tools/capture/film.mjs             # every take, then trailer.mp4
 node tools/capture/film.mjs beam-breaks # one take
 node tools/capture/film.mjs --fps 12 --tier webgl2 # a quick draft, to check the framing
-node --test tools/capture/*.test.mjs    # the schedule, the take list and this table
+node --test tools/capture/*.test.mjs    # the schedule, this table, and the tools in real browsers
 ```
 
 - The output goes to `captures/`, which git ignores. Its `about.json` files name the commit, browser, graphics and tier.
-- The tools use the best tier that the browser offers and print it. If they print `swiftshader`, the browser had no GPU:
-  the picture is the same tier, drawn slowly in software. Run the final capture where Chromium can reach the GPU.
+- The tools open the game once to find the best tier that it can run, print that tier, and hold every capture of the
+  run to it. A browser that falls back to a lower tier is replaced. After three tries, that capture fails.
+- If the tools print `swiftshader`, the browser had no GPU: the picture is the same tier, drawn slowly in software.
+  Run the final capture where Chromium can reach the GPU.
 - It needs ffmpeg, and Chromium from `npx playwright install chromium`.
 
 ## Left to the edit
