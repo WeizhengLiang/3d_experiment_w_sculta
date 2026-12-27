@@ -1,0 +1,37 @@
+/*
+ * The replay is the picture, so the caption keeps to a column on the left. Through each
+ * diorama's camera, no recorded piece of any of the three collapses comes left of
+ * 50vw - 48vh, and in a wide window the column ends before that line. Its size does not
+ * depend on the text: the text scrolls, with Next and Settings below it. Where the column
+ * would still cover a piece, framing.ts moves the picture clear of it.
+ */
+.salt-ending {
+  justify-items: start;
+  align-items: end;
+  padding-inline: 2vw;
+  background: linear-gradient(90deg, #4833214a, transparent 32%);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.salt-ending .salt-paper {
+  display: flex;
+  flex-direction: column;
+  width: max(13rem, calc(48vw - 48vh - 6px));
+  padding: 1em clamp(12px, 1.3vw, 24px) 1.1em;
+  overflow: hidden;
+}
+.salt-ending .salt-paper > .sr-only + * { margin-block-start: 0; }
+.salt-ending-card { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
+.salt-ending-card:focus-visible { outline: 3px solid #14555e; outline-offset: -3px; }
+.salt-ending-card > * + * { margin-block-start: .3em; }
+.salt-ending-place { color: var(--rust); font-size: 1.15em; font-weight: 700; }
+.salt-ending-label { color: var(--faded); font-size: .88em; }
+.salt-ending-actions { display: flex; flex: none; flex-wrap: wrap; gap: .6em; }
+/* Beside a column, a square or tall window has no room for the picture. Put it above a band. */
+@media (max-aspect-ratio: 1/1) {
+  .salt-ending { background: linear-gradient(0deg, #4833214a, transparent 45%); }
+  /* The band grows with large text, up to 46vh, and takes the height that a tall window has to spare. */
+  .salt-ending .salt-paper { width: 100%; height: max(36vh, min(15em, 46vh), 88vh - 80vw); }
+  .salt-ending .salt-ending-actions { margin-block-start: auto; padding-block-start: .9em; }
+}
+.salt-credits-section > * + * { margin-block-start: .3em; }
