@@ -16,7 +16,7 @@ Each event contains only these fields.
 | `game-start` | The player leaves the title screen. This happens once per page load. | None |
 | `case-start` | A case opens: it has loaded and its storm begins. This includes when a saved game continues it. A load that fails sends nothing, so a retried load counts once. | The case ID |
 | `deduction` | The player submits a deduction. | The case ID, the number of clues found in that case, and the result, `correct` or `wrong` |
-| `case-solved` | A deduction is correct. | The case ID and the play time in whole seconds since the case opened in this page load. Only time in the storm, investigation and deduction screens counts, while the game is not paused and the tab is visible. |
+| `case-solved` | A deduction is correct. | The case ID and the play time in whole seconds since the case opened in this page load. Only time in the storm, investigation and deduction screens counts, while the game is not paused, Settings is closed and the tab is visible. The notebook and dialogues are part of the investigation. |
 | `settings-change` | A setting changes. | The setting's name, such as `textSize`, `volumes.music` or `keyBindings`, never its value. Each name is sent once per page load. |
 
 A sample request body:

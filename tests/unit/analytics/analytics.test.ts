@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { installAnalytics, type AnalyticsConfig } from '../../../src/core/analytics';
-import { EventBus } from '../../../src/core/events';
+import { EventBus, type GameEvents } from '../../../src/core/events';
 import { defaultSettings } from '../../../src/core/settings';
 import type { GameStateId } from '../../../src/core/state';
 import { game as caseGame } from '../case/game';
@@ -232,6 +232,112 @@ describe('with an endpoint', () => {
     expect(solved).toEqual([expect.objectContaining({
       payload: expect.objectContaining({ data: { case: 'caravan', seconds: 183 } }),
     })]);
+  });
+
+  describe('leaves time in Settings out of a solved case', () => {
+    type Game = ReturnType<typeof harness>;
+    type Panel = GameEvents['ui:panel']['panel'];
+    const show = (game: Game, panel: Panel) => game.bus.emit({ type: 'ui:panel', payload: { panel } });
+
+    /** Solve a case with 10 seconds of play, and whatever `visit` adds in the investigation. */
+    function solve(visit: (game: Game) => void) {
+      const game = harness(configured);
+      show(game, null); // The overlay reports its panel when it mounts.
+      game.go('title');
+      game.go('hub');
+      game.go('caseIntro');
+      game.bus.emit({ type: 'case:start', payload: { caseId: 'caravan' } });
+      game.go('storm');
+      game.wait(2);
+      game.go('investigate');
+      game.wait(3);
+      visit(game);
+      game.wait(4);
+      game.go('deduce');
+      show(game, 'board');
+      game.wait(1);
+      game.go('caseResult');
+      game.bus.emit({ type: 'deduction:result', payload: { caseId: 'caravan', correct: true, feedbackId: 'correct' } });
+      show(game, null);
+      return game.sent().filter(body => body.payload.name === 'case-solved').map(body => body.payload.data);
+    }
+
+    // The overlay's events on each route. Only Pause changes the game state: a notebook or a
+    // dialogue, and Settings over them, stay in the investigation.
+    const routes: [string, (game: Game, inSettings: () => void) => void][] = [
+      ['the notebook', (game, inSettings) => {
+        show(game, 'notebook');
+        show(game, 'settings');
+        inSettings();
+        show(game, 'notebook');
+        show(game, null);
+      }],
+      ['a dialogue', (game, inSettings) => {
+        show(game, 'dialogue');
+        show(game, 'settings');
+        inSettings();
+        show(game, 'dialogue');
+        show(game, null);
+      }],
+      ['Pause', (game, inSettings) => {
+        game.go('pause');
+        show(game, 'pause');
+        show(game, 'settings');
+        inSettings();
+        show(game, 'pause');
+        game.go('investigate');
+        show(game, null);
+      }],
+    ];
+
+    it.each(routes)('opened from %s', (_name, route) => {
+      expect(solve(game => route(game, () => game.wait(120)))).toEqual([{ case: 'caravan', seconds: 10 }]);
+    });
+
+    it.each(routes)('opened from %s, when the tab hides and shows again meanwhile', (_name, route) => {
+      expect(solve(game => route(game, () => {
+        game.wait(20);
+        game.hide(true);
+        game.wait(60);
+        game.hide(false);
+        game.wait(40);
+      }))).toEqual([{ case: 'caravan', seconds: 10 }]);
+    });
+
+    it('but counts time in the notebook and a dialogue', () => {
+      expect(solve(game => {
+        for (const panel of ['notebook', 'dialogue'] as const) {
+          show(game, panel);
+          game.wait(5);
+          show(game, 'settings');
+          game.wait(120);
+          show(game, panel);
+          game.wait(5);
+          show(game, null);
+        }
+      })).toEqual([{ case: 'caravan', seconds: 30 }]);
+    });
+
+    it('when Settings stays open from the title until the storm', () => {
+      const game = harness(configured);
+      game.go('title');
+      show(game, 'settings');
+      game.go('hub');
+      game.go('caseIntro');
+      game.bus.emit({ type: 'case:start', payload: { caseId: 'caravan' } });
+      game.go('storm');
+      game.go('pause'); // The overlay holds the storm until Settings closes.
+      game.wait(120);
+      game.go('storm');
+      show(game, null);
+      game.wait(6);
+      game.go('investigate');
+      game.go('deduce');
+      game.wait(4);
+      game.go('caseResult');
+      game.bus.emit({ type: 'deduction:result', payload: { caseId: 'caravan', correct: true, feedbackId: 'correct' } });
+      expect(game.sent().at(-1).payload.data).toEqual({ case: 'caravan', seconds: 10 });
+    });
   });
 
   it('starts the timer again when the case opens again', () => {

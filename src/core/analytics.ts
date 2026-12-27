@@ -1,4 +1,4 @@
-import type { EventBus } from './events';
+import type { EventBus, GameEvents } from './events';
 import { settingsSchema, type Settings } from './settings';
 import type { GameStateId } from './state';
 
@@ -33,7 +33,8 @@ export type AnalyticsGame = {
 
 // A fault that repeats an event cannot flood the server.
 const maxEvents = 200;
-// Play time counts in these states while the page is visible. Loading, pause and results do not count.
+// Play time counts in these states while the page is visible and Settings is closed.
+// Loading, pause and results do not count.
 const playStates: ReadonlySet<GameStateId> = new Set(['storm', 'investigate', 'deduce']);
 
 function sendUrl(url?: string): string | undefined {
@@ -84,6 +85,8 @@ export function installAnalytics(config: AnalyticsConfig, game: AnalyticsGame) {
   };
 
   let state: GameStateId | undefined;
+  // Settings can open over the notebook or a dialogue without a state change, so its panel stops the timer.
+  let panel: GameEvents['ui:panel']['panel'] = null;
   // The case flow announces a case before it loads, and a failed load can be retried. A case
   // counts as open only when its storm begins.
   let opening: string | undefined;
@@ -93,9 +96,14 @@ export function installAnalytics(config: AnalyticsConfig, game: AnalyticsGame) {
     if (!open) return;
     const time = now();
     if (open.since !== undefined) open.ms += time - open.since;
-    open.since = state && playStates.has(state) && !page.hidden ? time : undefined;
+    const playing = state && playStates.has(state) && panel !== 'settings' && !page.hidden;
+    open.since = playing ? time : undefined;
   }
   page.addEventListener('visibilitychange', lap);
+  bus.on('ui:panel', change => {
+    panel = change.panel;
+    lap();
+  });
 
   bus.on('state:change', ({ from, to }) => {
     state = to;
