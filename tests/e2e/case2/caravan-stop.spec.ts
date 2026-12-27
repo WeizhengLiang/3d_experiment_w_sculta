@@ -56,7 +56,6 @@ async function openCaravan(page: Page) {
   await expect(page.getByRole('heading', { name: 'The salt works' })).toBeVisible();
   await page.getByRole('button', { name: /The caravan stop.*Open/i }).click();
   await beginStorm(page);
-  await expect(page.locator('#state')).toHaveText('storm');
   await page.clock.pauseAt(new Date('2026-01-01T01:00:00Z'));
 }
 

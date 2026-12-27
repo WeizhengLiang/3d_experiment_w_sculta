@@ -9,7 +9,7 @@ import { solveCase } from '../../../src/case/solver';
 import { freshSave } from '../../../src/core/save';
 import { collapseTrackSchema } from '../../../src/physics/track';
 import { dioramaSchema } from '../../../src/scene/manifest';
-import { beginStorm } from '../hub/begin';
+import { beginStorm, expectStorm } from '../hub/begin';
 import { materials, observeView, projectedPiece } from './scene-probe';
 
 const data = authoredCaseSchema.parse(rawCase);
@@ -70,12 +70,10 @@ async function openStorm(page: Page, action: 'Start' | 'Continue', hubPreload?: 
     await hubPreload;
     await page.getByRole('button', { name: /^The pump house/ }).click();
     await beginStorm(page);
+  } else {
+    // Continue goes straight to the storm.
+    await expectStorm(page);
   }
-  // Continue loads the case here, then goes straight to the storm.
-  const storm = page.locator('#state').filter({ hasText: /^storm$/ });
-  const outcome = storm.or(page.getByRole('alert')).first();
-  await outcome.waitFor({ state: 'visible', timeout: 90_000 });
-  expect(await outcome.innerText(), 'Case load').toBe('storm');
   // The game clock is paused, but the browser still draws the diorama on every animation frame.
   // Once assets are ready, let only explicit game steps redraw it during the investigation.
   await page.clock.pauseAt(new Date('2026-01-01T01:00:00Z'));

@@ -206,8 +206,8 @@ async function openBeacon(page: Page, language: Language, progress: Partial<Save
   });
   await expect(page.getByRole('heading', { name: ui.hub })).toBeVisible();
   await page.getByRole('button', { name: new RegExp(text['beacon.title'] + '.*' + text['hub.open']) }).click();
-  await beginStorm(page);
-  await expect.poll(() => state(page)).toBe('storm');
+  // The state label is translated too.
+  await beginStorm(page, { storm: page.locator('#state').filter({ hasText: new RegExp(`^${ui.states.storm}$`) }) });
   await clock.hold();
   await drain(page);
   return { clock, ui, text };

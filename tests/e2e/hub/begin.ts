@@ -1,11 +1,27 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 
-/** Presses Begin on a case's intro. It appears once the diorama and the collapse track are ready. */
-export async function beginStorm(page: Page) {
-  const begin = page.locator('[data-action=begin]');
-  // A cold start fetches the diorama, decodes its meshes and prepares Rapier and the track.
-  const outcome = begin.or(page.getByRole('alert')).first();
-  await outcome.waitFor({ state: 'visible', timeout: 90_000 });
-  expect(await outcome.getAttribute('data-action'), 'Case load: ' + await outcome.innerText()).toBe('begin');
-  await begin.click();
+// A cold start fetches the diorama, decodes its meshes and prepares Rapier and the track.
+const limit = { timeout: 90_000 };
+
+const stormState = (page: Page) => page.locator('#state').filter({ hasText: /^storm$/ });
+
+/** Waits for the storm of a case that is opening. A failed load ends the wait at once. */
+export async function expectStorm(page: Page, storm = stormState(page)) {
+  const failure = page.getByRole('alert');
+  await storm.or(failure).first().waitFor({ state: 'visible', ...limit });
+  expect(await storm.count(), 'Case load: ' + (await failure.allInnerTexts()).join(' ')).toBe(1);
+}
+
+/**
+ * Presses Begin when the case is ready, and waits for the storm. Both waits start together, so
+ * one time limit covers the load, the press and the storm. The state label is absent from release
+ * builds and translated in Chinese, so tests of those pass their own sign of the storm.
+ */
+export async function beginStorm(page: Page, { storm = stormState(page), press = begin => begin.click(limit) }: {
+  storm?: Locator; press?: (begin: Locator, options: typeof limit) => Promise<void>;
+} = {}) {
+  await Promise.all([
+    expectStorm(page, storm),
+    press(page.locator('[data-action=begin]'), limit),
+  ]);
 }

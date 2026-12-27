@@ -229,6 +229,23 @@ test('a key or gamepad button still held from before the intro does not begin th
   await expect(page.locator('#state')).toHaveText('storm');
 });
 
+test('a gamepad press in the moment Begin takes focus starts the storm, even while held', async ({ page }) => {
+  const scene = signal();
+  await open(page, { holdStorm: true, sceneArrives: scene.arrives });
+  await connectGamepad(page);
+  await openPumpHouse(page, true);
+  await expect(page.getByText('The scene is loading…')).toBeVisible();
+  // Press inside the focus event, before the next animation frame can read the gamepad.
+  await page.evaluate(() => document.addEventListener('focusin', ({ target }) => {
+    if (target instanceof HTMLElement && target.dataset.action === 'begin') {
+      (window as unknown as Pad).confirmButton.pressed = true;
+    }
+  }));
+  scene.arrive();
+  await expect(page.locator('#state')).toHaveText('storm');
+  expect(await page.evaluate(() => (window as unknown as Pad).confirmButton.pressed)).toBe(true);
+});
+
 test('Settings over a ready intro returns to its Settings button, and Begin waits', async ({ page }) => {
   await open(page, { holdStorm: true });
   await openPumpHouse(page, false);

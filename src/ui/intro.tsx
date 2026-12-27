@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'preact/hooks';
+import { useLayoutEffect, useRef } from 'preact/hooks';
 import type { UIStrings } from '../i18n';
 
 function gamepadConfirmPressed() {
@@ -12,10 +12,11 @@ function gamepadConfirmPressed() {
 }
 
 function useGamepadConfirm(active: boolean, confirm: () => void) {
-  useEffect(() => {
+  // Read the button before Begin takes focus, so a press from then on counts. A button that is
+  // already down must come up first.
+  useLayoutEffect(() => {
     if (!active) return;
-    // A button that is already down must come up before it counts as a press.
-    let down = true;
+    let down = gamepadConfirmPressed();
     let frame = requestAnimationFrame(function poll() {
       frame = requestAnimationFrame(poll);
       const pressed = gamepadConfirmPressed();

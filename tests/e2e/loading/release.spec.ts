@@ -16,11 +16,7 @@ async function waitForHubPreload(page: Page, paths: string[]) {
 async function expectCachedCase(page: Page, paths: string[]) {
   const opened = await page.evaluate(() => performance.now());
   await page.getByRole('button', { name: /^The pump house.*Open/i }).click();
-  await beginStorm(page);
-  const pause = page.getByRole('button', { name: 'Pause', exact: true });
-  const outcome = pause.or(page.getByRole('alert')).first();
-  await outcome.waitFor({ state: 'visible', timeout: 90_000 });
-  expect(await outcome.innerText(), 'Opening the cached case').toBe('Pause');
+  await beginStorm(page, { storm: page.getByRole('button', { name: 'Pause', exact: true }) });
   await expect(page.locator('progress')).toHaveJSProperty('value', 100, { timeout: 30_000 });
   const loads = await page.evaluate(({ paths, opened }) => paths.map(path => {
     const entries = performance.getEntriesByName(new URL(path, location.origin).href)

@@ -113,7 +113,7 @@ for (const mode of ['Chinese from title', 'switch in investigation', 'English th
       await page.waitForFunction(() => !document.querySelector('.works-routes [role=status]'));
       await audit('hub');
       await page.locator('[data-state=open]').click();
-      await expect(action('begin')).toBeFocused({ timeout: 90_000 });
+      await expect(action('begin')).toBeFocused();
       // The game clock is paused, but the browser still draws the diorama on every animation
       // frame. On a CI runner, software WebGL then starves every later action. Once the case
       // has loaded, let only explicit game steps redraw it.
@@ -124,7 +124,7 @@ for (const mode of ['Chinese from title', 'switch in investigation', 'English th
       await expect(action('begin')).toHaveText((chinese ? zh : en).begin);
       await audit('intro');
       await action('begin').click();
-      await expect.poll(() => page.evaluate(() => window.__salt!.state())).toBe('storm');
+      expect(await page.evaluate(() => window.__salt!.state())).toBe('storm');
       await page.evaluate(() => window.__salt!.step(1800));
       await expect(action('notebook')).toBeVisible();
       await audit();
@@ -325,7 +325,7 @@ for (const continued of [false, true]) {
       await expect(page.getByRole('heading', { name: zh.settings })).toBeVisible();
       release();
       if (continued) await page.waitForFunction(() => window.__salt!.state() === 'pause');
-      else await expect(page.locator('.salt-loading')).toBeHidden({ timeout: 90_000 });
+      else await expect(page.locator('.salt-loading')).toBeHidden();
       // Longer than the whole storm. Nothing moves while Settings covers it.
       await page.evaluate(() => window.__salt!.step(1800));
       expect(await state()).toBe(held);
