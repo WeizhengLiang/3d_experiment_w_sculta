@@ -70,7 +70,8 @@ const filesIn = (folder: string): string[] => readdirSync(folder).filter(name =>
 const unlisted = (files: string[]) => files.filter(file => !assets.some(asset => asset.path === file));
 
 function run(script: string, ...args: string[]) {
-  const { status, stdout, stderr } = spawnSync(process.execPath, ['tools/licences/' + script, ...args], { encoding: 'utf8' });
+  // A tool that hangs is stopped, and then has no status.
+  const { status, stdout, stderr } = spawnSync(process.execPath, ['tools/licences/' + script, ...args], { encoding: 'utf8', timeout: 20_000 });
   return { status, output: stdout + stderr };
 }
 
@@ -228,6 +229,25 @@ it('fails when a dependency of a dependency is not installed, unless it is optio
   expect(status).toBe(1);
 }, 30_000);
 
+it.each([
+  ['an optional dependency', { optionalDependencies: { both: '1.0.0' } }, 0],
+  ['an optional peer', { peerDependencies: { both: '1.0.0' }, peerDependenciesMeta: { both: { optional: true } } }, 0],
+  ['a dependency', { dependencies: { both: '1.0.0' } }, 1],
+  ['a peer', { peerDependencies: { both: '1.0.0' } }, 1],
+])('checks a development tool that is %s too, and lets only an optional one be absent', (_, lists, absent) => {
+  const root = project({}, { both: 'MIT' });
+  write(root, 'package.json', { name: 'test-game', version: '1.0.0', devDependencies: { both: '1.0.0' }, ...lists });
+  expect(run('report.mjs', root).output).toContain('| both | 1.0.0 | MIT |');
+  write(root, 'node_modules/both/package.json', { name: 'both', version: '1.0.0', license: 'GPL-3.0-only' });
+  const planted = run('report.mjs', root);
+  expect(planted.output).toMatch(/- both@1\.0\.0: GPL-3\.0-only/);
+  expect(planted.status).toBe(1);
+  rmSync(join(root, 'node_modules/both'), { recursive: true });
+  const { status, output } = run('report.mjs', root);
+  expect(output.includes('- both: not installed')).toBe(absent === 1);
+  expect(status).toBe(absent);
+}, 30_000);
+
 it('fails when the checker leaves out an installed dependency', () => {
   const root = project({ fine: 'MIT' });
   write(root, 'node_modules/fine/package.json', { name: 'fine', version: '1.0.0', license: 'MIT', dependencies: { planted: '*' } });
@@ -317,6 +337,27 @@ it('accepts two copies of the same version under the same licence', () => {
   secondCopy(root, { license: 'MIT' });
   const { status, output } = run('report.mjs', root);
   expect(output).toContain('PASS');
+  expect(status).toBe(0);
+}, 30_000);
+
+it.each([
+  [{ license: 'MIT OR ISC AND Zlib' }, { licenses: ['MIT OR ISC', 'Zlib'] }],
+  [{ license: 'MIT OR ISC AND Zlib' }, { license: '(MIT OR ISC) AND Zlib' }],
+  [{ license: 'MIT OR ISC' }, { licenses: ['MIT', 'ISC'] }],
+])('fails when two copies group the same licences differently: %j and %j', (first, second) => {
+  const root = project({ parent: 'MIT', shared: 'MIT' });
+  write(root, 'node_modules/shared/package.json', { name: 'shared', version: '1.0.0', ...first });
+  secondCopy(root, second);
+  const { status, output } = run('report.mjs', root);
+  expect(output).toMatch(/- shared@1\.0\.0: its installed copies declare different licences/);
+  expect(status).toBe(1);
+}, 30_000);
+
+it('accepts two copies that write the same licences in different ways', () => {
+  const root = project({ parent: 'MIT', shared: '(MIT OR ISC) AND Zlib' });
+  secondCopy(root, { licenses: ['Zlib', '(ISC OR MIT)'] });
+  const { status, output } = run('report.mjs', root);
+  expect(output).toContain('| shared | 1.0.0 | ((ISC OR MIT) AND Zlib) |');
   expect(status).toBe(0);
 }, 30_000);
 
@@ -484,6 +525,59 @@ it.each(Object.keys(completeTexts))('accepts the complete text of %s, and refuse
   expect(output).toContain(`other (${license}) has no licence text`);
   expect(status).toBe(1);
 }, 30_000);
+
+it.each<[string, string, string | RegExp, string]>([
+  ['0BSD', 'no name', /THE AUTHOR/g, ''],
+  ['0BSD', 'no name in one place', 'SHALL THE AUTHOR BE', 'SHALL BE'],
+  ['0BSD', 'half a name', 'AND THE AUTHOR DISCLAIMS', 'AND THE DISCLAIMS'],
+  ['0BSD', 'a refusal', 'Permission to use', 'No permission to use'],
+  ['0BSD', 'no right to distribute', 'and/or distribute', 'but not distribute'],
+  ['0BSD', 'no conjunction', 'and/or distribute', 'distribute'],
+  ['0BSD', 'a statement for a name', 'AND THE AUTHOR DISCLAIMS', 'AND THE AUTHOR NEVER DISCLAIMS'],
+  ['ISC', 'an exception for a name', 'SHALL SOMEONE BE', 'SHALL ANYONE EXCEPT SOMEONE BE'],
+  ['BSD-2-Clause', 'no name', /PROVIDED BY[^]*?"AS IS"/, 'PROVIDED BY "AS IS"'],
+  ['BSD-2-Clause', 'no end of a name', 'HOLDERS AND CONTRIBUTORS', 'HOLDERS AND'],
+  ['BSD-2-Clause', 'no start of a name', 'THE COPYRIGHT HOLDERS AND CONTRIBUTORS', 'AND CONTRIBUTORS'],
+  ['BSD-3-Clause', 'no name in its last condition', /Neither the name of[^]*?nor/, 'Neither the name of nor'],
+  ['BSD-3-Clause', 'no subject', 'THIS SOFTWARE IS PROVIDED', 'THIS IS PROVIDED'],
+  ['BSD-3-Clause', 'words for a list mark', /\* (?=Redistributions in binary)/, 'Only if you like: '],
+  ['Zlib', 'words for a list mark', '2. Altered', 'Ignore this: Altered'],
+  ['Apache-2.0', 'words for a list mark', '(b) You must', 'It is not true that You must'],
+])('refuses a text of %s that has %s', (license, _, from, to) => {
+  const text = completeTexts[license]();
+  const changed = text.replace(from, to);
+  expect(changed).not.toBe(text);
+  const { status, output } = run('credits.mjs', licensedProject(license, changed));
+  expect(output).toContain(`other (${license}) has no licence text`);
+  expect(status).toBe(1);
+}, 30_000);
+
+it.each<[string, string, string | RegExp, string]>([
+  ['0BSD', 'another conjunction', 'and/or distribute', 'and distribute'],
+  ['ISC', 'a name in other letters', /SOMEONE/g, '梁伟 AND JOSÉ NÚÑEZ'],
+  // css-select, entities and other packages have this wording.
+  ['BSD-2-Clause', 'no word for the software', /(?<=THIS\s+)SOFTWARE(?= IS PROVIDED|, EVEN)/g, ''],
+  ['BSD-2-Clause', 'a long name', 'THE COPYRIGHT HOLDERS AND', 'THE REGENTS OF THE UNIVERSITY OF CALIFORNIA, THE COPYRIGHT HOLDERS AND'],
+  ['BSD-3-Clause', 'no list marks', /^\s*\* /gm, ''],
+  ['Apache-2.0', 'other list marks', /\(([a-d])\) (?=You must|If the)/g, 'ii. '],
+])('accepts a text of %s that has %s', (license, _, from, to) => {
+  const text = completeTexts[license]();
+  const changed = text.replace(from, to);
+  expect(changed).not.toBe(text);
+  expect(generate(licensedProject(license, changed)).notices).toEqual([{ works: ['other'], text: changed }]);
+}, 30_000);
+
+it('soon refuses a long file of incomplete notices, and finds a complete one after them', () => {
+  const incomplete = bsdText.replace(/,?\s*EVEN IF ADVISED[^]*/, '');
+  expect(incomplete).not.toBe(bsdText);
+  const text = Array(200).fill(incomplete).join('\n\n');
+  const root = licensedProject('BSD-3-Clause', text);
+  const { status, output } = run('credits.mjs', root);
+  expect(output).toContain('other (BSD-3-Clause) has no licence text');
+  expect(status).toBe(1);
+  write(root, 'node_modules/other/LICENSE', text + '\n\n' + bsdText);
+  expect(generate(root).notices).toHaveLength(1);
+}, 60_000);
 
 it('has the terms of every licence on the allow list', () => {
   const [, list] = run('report.mjs', project({})).output.match(/^Allowed: (.*)\.$/m)!;

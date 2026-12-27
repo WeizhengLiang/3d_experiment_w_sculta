@@ -13,10 +13,24 @@ const parseLicence = checkerRequire('spdx-expression-parse');
 
 const read = path => readFile(new URL(path, import.meta.url), 'utf8');
 const { mitTerms } = JSON.parse(await read('notices.json'));
-/** Only the words count. Files differ in their line breaks, bullets, quotes and capitals. */
-const wordsOf = text => text.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
-/** Finds a text that has all of these terms, in order. A "…" in the terms stands for words that differ, such as an author's name. */
-const matcher = terms => new RegExp(terms.split('…').map(wordsOf).join(' (?:.* )?'));
+/** Only the words count, each with a space after it. Files differ in their line breaks, bullets, quotes and capitals. */
+const wordsOf = text => (text.toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu) ?? []).map(word => word + ' ').join('');
+/** Words that deny, limit or state something. No name has them, so a name cannot turn the terms into their opposite. */
+const notInNames = `no not nor none nobody nothing never neither cannot but except excepting excluding unless without
+  than save apart only if when while until however although though be is are am was were been being
+  do does did has have had can could may might must shall should will would`.split(/\s+/).join('|');
+/**
+ * The places in the terms where files differ: {mark} is a list number or nothing, {name} is a complete name, and {a|b} is
+ * one of these wordings, or nothing in {a|}. None can take many words, so the search never tries one notice against the
+ * end of another.
+ */
+const places = {
+  mark: '(?:(?:\\d{1,2}|[a-z]|[ivx]{1,4}) )?',
+  name: `(?!(?:and|or|of) )(?:(?!(?:${notInNames}) )\\S+ ){1,20}(?<! (?:the|and|or|of|its|any) )`,
+};
+/** Finds a text that has all of these terms, in order, with no word before them that denies them. */
+const matcher = terms => new RegExp('(?<!\\S)(?<!(?<!\\S)(?:no|not) )' + terms.split(/\{(.*?)\}/)
+  .map((part, i) => i % 2 ? places[part] ?? `(?:${part.split('|').map(wordsOf).join('|')})` : wordsOf(part)).join(''));
 
 /**
  * The allow list of issue #30, as SPDX ids. "BSD" covers the forms without an advertising clause.
@@ -34,14 +48,32 @@ function accepts({ conjunction, left, right, license, plus, exception }, test) {
   return allowed.has(license) && !plus && !exception && test(license);
 }
 
-/** Anything unclear fails, such as a licence that is not an SPDX expression. */
-function isAllowed(licence, test = () => true) {
+/** Text that is not an SPDX expression counts as one licence with that name, which no allow list has. */
+function parsed(licence) {
   try {
-    return accepts(parseLicence(licence), test);
+    return parseLicence(licence);
   } catch {
-    return false;
+    return { license: licence };
   }
 }
+
+/** The members of "A AND B AND C", or of the same with OR. */
+const membersOf = (tree, conjunction) =>
+  tree.conjunction === conjunction ? [tree.left, tree.right].flatMap(side => membersOf(side, conjunction)) : [spelled(tree)];
+
+/** One spelling for each expression, whatever the order of its members. The brackets keep each group apart. */
+function spelled(tree) {
+  const { conjunction, license, plus, exception } = tree;
+  if (!conjunction) return license + (plus ? '+' : '') + (exception ? ' WITH ' + exception : '');
+  const members = [...new Set(membersOf(tree, conjunction))].sort();
+  return members.length > 1 ? `(${members.join(` ${conjunction.toUpperCase()} `)})` : members[0];
+}
+
+/** All of these licences as one expression. */
+const joined = licences => spelled(licences.map(parsed).reduce((left, right) => ({ conjunction: 'and', left, right })));
+
+/** Anything unclear fails, such as a licence that is not an SPDX expression. */
+const isAllowed = (licence, test = () => true) => accepts(parsed(licence), test);
 
 /** Whether a text has the complete terms of these licences, and not only a name, a heading or a part. Every licence must be allowed. */
 export function hasTerms(licences, text) {
@@ -56,12 +88,6 @@ async function declaredLicences(path) {
   return names.length ? [...new Set(names.map(name => typeof name === 'string' && name ? name : 'UNKNOWN'))] : ['UNKNOWN'];
 }
 
-/** Arborist marks a dependency as a development tool even when package.json lists it for production too. */
-function ships({ dev, name, from }) {
-  const { dependencies, optionalDependencies, peerDependencies } = from.package;
-  return !dev || [dependencies, optionalDependencies, peerDependencies].some(list => list && Object.hasOwn(list, name));
-}
-
 /**
  * Follows every dependency to each installed copy, and reads its own package.json. npm's lock data can misstate a licence,
  * and the checker reports only one copy of a name and version. A package that the checker leaves out is a gap.
@@ -72,13 +98,15 @@ async function readInstalled(root, found) {
   const installed = new Map();
   const shipped = new Set([game]);
   for (const node of shipped) { // The loop also visits the packages that it adds.
+    // Arborist lets the list of development tools hide that a package is in another list too, and whether it is optional there.
+    const { devDependencies, ...production } = node.package;
+    if (devDependencies) node.package = production;
     const id = `${node.packageName}@${node.version}`;
     if (node !== game) {
       installed.set(id, [...installed.get(id) ?? [], { path: node.path, licences: await declaredLicences(node.path) }]);
       if (!found[id]) gaps.push(`${node.name}: the checker did not report it, so check ${id} by hand`);
     }
     for (const edge of node.edgesOut.values()) {
-      if (!ships(edge)) continue;
       if (edge.to) shipped.add(edge.to.target);
       else if (edge.missing) gaps.push(`${edge.name}: not installed, so its licence is unknown (needed by ${id})`);
     }
@@ -87,7 +115,7 @@ async function readInstalled(root, found) {
     if (!installed.has(id)) gaps.push(`${id}: the checker reported it, but no dependency leads to it`);
   }
   for (const [id, copies] of installed) {
-    const declared = new Set(copies.map(({ licences }) => licences.join(' AND ')));
+    const declared = new Set(copies.map(({ licences }) => joined(licences)));
     if (declared.size > 1) gaps.push(`${id}: its installed copies declare different licences (${[...declared].join(', ')})`);
   }
   return { gaps, installed };
@@ -104,7 +132,7 @@ export async function readPackages(root) {
     return {
       name: id.slice(0, id.lastIndexOf('@')),
       version: id.slice(id.lastIndexOf('@') + 1),
-      licence: licences.join(' AND '),
+      licence: licences.length > 1 ? joined(licences) : licences[0],
       licences,
       allowed: licences.every(licence => isAllowed(licence)),
       repository: found[id]?.repository ?? '',
