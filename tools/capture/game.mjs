@@ -77,78 +77,91 @@ async function graphics() {
   };
 }
 
-/** The first browser that offers WebGPU, or else the first that offers WebGL 2. */
-async function choose() {
-  const refused = [];
-  let fallback;
-  for (const options of browsers) {
-    let browser;
-    try {
-      browser = await chromium.launch({ ...options, timeout: 30_000 });
-      const page = await browser.newPage();
-      await page.route(origin, route => route.fulfill({ contentType: 'text/html', body: '' }));
-      await page.goto(origin);
-      const found = { options, version: browser.version(), graphics: await page.evaluate(graphics) };
-      if (found.graphics.webgpu) return found;
-      if (found.graphics.webgl2) fallback ??= found;
-    } catch (error) {
-      refused.push(error.message.split('\n')[0]);
-    } finally {
-      await browser?.close().catch(() => {});
-    }
+/** What a browser offers. Throws if it cannot start here. */
+async function inspect(options) {
+  const browser = await chromium.launch({ ...options, timeout: 30_000 });
+  try {
+    const page = await browser.newPage();
+    await page.route(origin, route => route.fulfill({ contentType: 'text/html', body: '' }));
+    await page.goto(origin);
+    return { options, version: browser.version(), offers: await page.evaluate(graphics) };
+  } finally {
+    await browser.close().catch(() => {});
   }
-  if (fallback) return fallback;
-  throw new Error('No Chromium could draw the game. Run npx playwright install chromium\n' + refused.join('\n'));
 }
 
 class TierError extends Error {}
+
+async function open(options, outDir, tier, save) {
+  // A new browser each time: no capture inherits another's cache, storage or GPU state.
+  const browser = await chromium.launch(options);
+  try {
+    const game = await Game.open(browser, outDir, tier, save);
+    const runs = await game.page.evaluate(() => window.__salt.tier);
+    if (runs !== tier) throw new TierError(`The game runs ${runs}, not ${tier}`);
+    return game;
+  } catch (error) {
+    await browser.close();
+    throw error;
+  }
+}
+
+/** The game falls back to WebGL 2 where WebGPU does not start. That can pass, so ask three times. */
+async function openAt(options, outDir, tier, save) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await open(options, outDir, tier, save);
+    } catch (error) {
+      if (!(error instanceof TierError) || attempt === 3) throw error;
+    }
+  }
+}
+
+/** The first browser in which the game runs WebGPU, or else the first that offers WebGL 2. */
+async function choose(outDir, requested) {
+  const wanted = requested ?? 'webgpu-high';
+  const refused = [];
+  let fallback;
+  for (const options of browsers) {
+    let found;
+    try {
+      found = await inspect(options);
+    } catch (error) {
+      refused.push(error.message.split('\n')[0]);
+      continue;
+    }
+    if (found.offers.webgl2) fallback ??= found;
+    if (wanted === 'webgl2') {
+      if (fallback) break;
+      continue;
+    }
+    if (!found.offers.webgpu) continue;
+    try {
+      // An adapter on offer does not prove that the game can use it, so open the game once to see.
+      await (await openAt(options, outDir, wanted)).close();
+      return { ...found, tier: wanted };
+    } catch (error) {
+      if (!(error instanceof TierError)) throw error;
+      refused.push(`${error.message}, on ${found.offers.webgpu}`);
+    }
+  }
+  if (!fallback || (requested && requested !== 'webgl2')) {
+    throw new Error(`No Chromium here could run the game${requested ? ` at ${requested}` : ''}. ` +
+      `If none is installed, run npx playwright install chromium\n${refused.join('\n')}`);
+  }
+  if (!requested) console.warn('The game could not start WebGPU here. Every capture of this run uses webgl2.');
+  return { ...fallback, tier: 'webgl2' };
+}
 
 /** @param {string} [requested] a lower tier for quick drafts; by default the highest that the game can run. */
 export async function openStudio(requested) {
   const { outDir, remove } = await bundle();
   try {
-    const { options, version, graphics } = await choose();
-
-    async function open(tier, save) {
-      // A new browser each time: no capture inherits another's cache, storage or GPU state.
-      const browser = await chromium.launch(options);
-      try {
-        const game = await Game.open(browser, outDir, tier, save);
-        const runs = await game.page.evaluate(() => window.__salt.tier);
-        if (runs !== tier) throw new TierError(`The game runs ${runs}, not ${tier}`);
-        return game;
-      } catch (error) {
-        await browser.close();
-        throw error;
-      }
-    }
-
-    /** The game falls back to WebGL 2 where WebGPU does not start. That can pass, so ask three times. */
-    async function openAt(tier, save) {
-      for (let attempt = 1; ; attempt++) {
-        try {
-          return await open(tier, save);
-        } catch (error) {
-          if (!(error instanceof TierError) || attempt === 3) throw error;
-        }
-      }
-    }
-
-    /** An adapter on offer does not prove that the game can use it, so open the game once to see. */
-    async function highest() {
-      if (!graphics.webgpu) return 'webgl2';
-      try {
-        await (await openAt('webgpu-high')).close();
-        return 'webgpu-high';
-      } catch (error) {
-        if (!(error instanceof TierError)) throw error;
-        console.warn('The game could not start WebGPU here. Every capture of this run uses webgl2.');
-        return 'webgl2';
-      }
-    }
-
-    // Settled once, before the first job, so that one run never mixes tiers.
-    const tier = requested ?? await highest();
+    // Settled once, before the first job, so that one run never mixes browsers or tiers.
+    const { options, version, offers, tier } = await choose(outDir, requested);
+    // Only the renderer in use. A browser can offer a WebGPU adapter that the game does not draw with.
+    const graphics = tier === 'webgl2' ? offers.webgl2 : offers.webgpu;
+    console.log(`Capturing ${tier} on ${graphics}`);
     return {
       about: { ...source(), browser: version, graphics, tier },
       /** Runs one job. Every browser that the job opens closes when it ends, also when it fails. */
@@ -158,7 +171,7 @@ export async function openStudio(requested) {
           return await run({
             /** Opens the game on its title screen, on a first visit or with saved progress. */
             async open(save) {
-              const game = await openAt(tier, save);
+              const game = await openAt(options, outDir, tier, save);
               games.push(game);
               return game;
             },
@@ -252,6 +265,8 @@ export class Game {
 
   /** The drawn frame with the interface over it, as a lossless PNG. */
   async picture() {
+    // A late font would swap the lettering between two frames, or between two runs.
+    await this.stage('fonts');
     const notices = await this.page.locator('[role=alert]').allTextContents();
     if (notices.length) this.errors.push(...notices);
     this.check();

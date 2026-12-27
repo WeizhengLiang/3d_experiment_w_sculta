@@ -35,9 +35,10 @@ node --test tools/capture/*.test.mjs    # the schedule, this table, and the tool
 ```
 
 - The output goes to `captures/`, which git ignores. Its `about.json` files name the commit, browser, graphics and tier.
-- The tools open the game once to find the best tier that it can run, print that tier, and hold every capture of the
-  run to it. A browser that falls back to a lower tier is replaced. After three tries, that capture fails.
-- If the tools print `swiftshader`, the browser had no GPU: the picture is the same tier, drawn slowly in software.
+- The tools start the game in each Chromium setup they know, best first, until one runs the highest tier. They print
+  that tier and the renderer that draws it, and hold every capture of the run to both. If the game falls back to a
+  lower tier, the tools open it again. After three tries, that capture fails.
+- If that renderer is SwiftShader, the browser had no GPU: the picture is the same tier, drawn slowly in software.
   Run the final capture where Chromium can reach the GPU.
 - It needs ffmpeg, and Chromium from `npx playwright install chromium`.
 

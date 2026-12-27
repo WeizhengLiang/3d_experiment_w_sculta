@@ -39,7 +39,7 @@ try {
 }
 
 const count = result => Object.values(results).filter(value => value === result).length;
-console.log(`${Object.keys(results).length} images, ${studio.about.tier} on ${studio.about.graphics.webgpu || studio.about.graphics.webgl2}: ` +
+console.log(`${Object.keys(results).length} images, ${studio.about.tier} on ${studio.about.graphics}: ` +
   `${count('same')} same as the last run, ${count('changed')} changed, ${count('new')} new`);
 if (!check) await writeFile(folder + 'about.json', JSON.stringify({ ...studio.about, size, files: Object.keys(results).sort() }, null, 2) + '\n');
 else if (count('same') < Object.keys(results).length) process.exitCode = 1;

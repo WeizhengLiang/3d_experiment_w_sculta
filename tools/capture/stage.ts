@@ -67,6 +67,8 @@ function takeOver(ctx: GameContext) {
         await new Promise<void>(resolve => { queueMicrotask(resolve); });
       }
     },
+    /** Waits for the web fonts of the text on the page. Reading `ready` starts any that new text needs. */
+    async fonts() { await document.fonts.ready; },
     /** Moves the camera as a player's drag and wheel do, within the diorama's limits. */
     turn({ yaw, pitch, zoom }: Turn) {
       const rig = rigFor(ctx.camera);
