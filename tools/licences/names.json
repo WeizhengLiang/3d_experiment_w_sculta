@@ -1,0 +1,69 @@
+{
+  "about": [
+    "The names and Chinese text that the licence report and assets/LICENSES.json cannot supply. Run `node tools/licences/credits.mjs` after a change.",
+    "A library line names the packages that it credits, or one work from \"embedded\" in notices.json, which has its own licence.",
+    "The browser tests allow no Latin word of three or more letters in the Chinese game, so Chinese lines give a component's use instead of its name.",
+    "A Chinese section title takes the brush font only for the glyphs in tools/fonts/subset.mjs. Use a title that is all brush (人员) or all body font."
+  ],
+  "titles": {
+    "people": { "en": "People", "zh-Hans": "人员" },
+    "ownWork": { "en": "Made for this game", "zh-Hans": "原创" },
+    "fonts": { "en": "Fonts", "zh-Hans": "字体" },
+    "libraries": { "en": "Software libraries", "zh-Hans": "程序库" },
+    "tools": { "en": "Tools", "zh-Hans": "工具" },
+    "references": { "en": "Reference photographs", "zh-Hans": "参考照片" }
+  },
+  "people": [
+    { "en": "Weizheng Liang, project owner", "zh-Hans": "项目所有者" }
+  ],
+  "ownWork": {
+    "model": { "en": "Clay models", "zh-Hans": "黏土模型" },
+    "pieces": { "en": "Breakable pieces", "zh-Hans": "碎裂部件" },
+    "scene": { "en": "Scene layouts", "zh-Hans": "场景布局" },
+    "track": { "en": "Recorded collapses", "zh-Hans": "坍塌过程记录" },
+    "image": { "en": "Title picture and icon", "zh-Hans": "标题画面与图标" },
+    "sound": { "en": "Sound effects and music", "zh-Hans": "音效与音乐" }
+  },
+  "licences": {
+    "MIT": { "en": "MIT licence", "zh-Hans": "麻省理工学院许可证" },
+    "Apache-2.0": { "en": "Apache License 2.0", "zh-Hans": "阿帕奇许可证 2.0 版" },
+    "0BSD": { "en": "BSD Zero Clause licence", "zh-Hans": "零条款伯克利许可证" },
+    "OFL-1.1": { "en": "SIL Open Font License 1.1", "zh-Hans": "《开放字体许可证》1.1 版" }
+  },
+  "libraries": [
+    { "packages": ["three"], "credit": { "en": "three.js by the three.js authors", "zh-Hans": "三维图形引擎" } },
+    { "work": "MaterialX (in three)", "credit": { "en": "MaterialX noise functions by the Academy Software Foundation, included in three.js", "zh-Hans": "材质噪声函数，随三维图形引擎提供" } },
+    { "work": "meshoptimizer decoder (in three)", "credit": { "en": "meshoptimizer decoder by Arseny Kapoulkine, included in three.js", "zh-Hans": "模型解压模块，随三维图形引擎提供" } },
+    { "packages": ["@dimforge/rapier3d-deterministic"], "credit": { "en": "Rapier by Dimforge", "zh-Hans": "刚体物理引擎" } },
+    { "packages": ["preact"], "credit": { "en": "Preact by Jason Miller", "zh-Hans": "界面库" } },
+    { "packages": ["zod"], "credit": { "en": "zod by Colin McDonnell", "zh-Hans": "数据校验库" } },
+    { "packages": ["tone"], "credit": { "en": "Tone.js by Yotam Mann", "zh-Hans": "音乐合成库" } },
+    { "work": "MicroEvent (in tone)", "credit": { "en": "MicroEvent by Jerome Etienne, included in Tone.js", "zh-Hans": "事件模块，随音乐合成库提供" } },
+    { "work": "Automation curves (in tone)", "credit": { "en": "Automation curves by Jordan Santell, included in Tone.js", "zh-Hans": "音频参数曲线，随音乐合成库提供" } },
+    { "packages": ["zzfx"], "credit": { "en": "ZzFX by Frank Force", "zh-Hans": "音效合成库" } },
+    { "packages": ["standardized-audio-context", "automation-events"], "credit": { "en": "standardized-audio-context and automation-events by Christoph Guttandin", "zh-Hans": "音频接口兼容库与音频自动化库" } },
+    { "packages": ["@sentry/browser", "@sentry/browser-utils", "@sentry/conventions", "@sentry/core", "@sentry/feedback", "@sentry/replay", "@sentry/replay-canvas"], "credit": { "en": "Sentry browser SDK by Functional Software, Inc.", "zh-Hans": "错误报告组件" } },
+    { "packages": ["web-vitals"], "credit": { "en": "web-vitals by Google LLC", "zh-Hans": "网页性能指标库" } },
+    { "packages": ["stats-gl"], "credit": { "en": "stats-gl by Renaud Rohlinger", "zh-Hans": "帧率监视组件" } },
+    { "packages": ["@babel/runtime"], "credit": { "en": "Babel runtime by Sebastian McKenzie and contributors", "zh-Hans": "脚本兼容运行库" } },
+    { "packages": ["tslib"], "credit": { "en": "tslib by Microsoft Corporation", "zh-Hans": "脚本辅助函数库" } }
+  ],
+  "tools": [
+    { "en": "Sculta: clay models and clean cuts", "zh-Hans": "黏土模型与平整切面：脚本建模工具" },
+    { "en": "Blender: jagged breaks", "zh-Hans": "参差断面：开源三维制作软件" },
+    { "en": "Sculta and Blender are GPL software. The game includes what they made and none of their code.", "zh-Hans": "以上两款建模软件依《通用公共许可证》发布。本游戏只收录其产出，不含其代码。" },
+    { "en": "glTF-Transform: model compression", "zh-Hans": "模型压缩工具" },
+    { "en": "subset-font: font subsetting", "zh-Hans": "字体裁剪工具" },
+    { "en": "Vite and TypeScript: game build", "zh-Hans": "游戏构建工具与编程语言" },
+    { "en": "Vitest, Playwright and axe-core: tests", "zh-Hans": "单元测试、浏览器测试与无障碍检查工具" },
+    { "en": "Claude and Codex: AI agents that helped to build the game", "zh-Hans": "协助制作本游戏的人工智能助手" }
+  ],
+  "references": [
+    { "en": "Marakkanam Salt Pans by Sandip Dey, CC BY 3.0", "zh-Hans": "盐田，桑迪普·戴伊摄，依《知识共享 署名 3.0》许可" },
+    { "en": "Salineras de Maras by Diego Delso, CC BY-SA 4.0", "zh-Hans": "马拉斯盐田，迭戈·德尔索摄，依《知识共享 署名—相同方式共享 4.0》许可" },
+    { "en": "The photographs guided the models and are not part of the game.", "zh-Hans": "照片仅供建模参考，未收录于游戏。" }
+  ],
+  "closing": [
+    { "en": "Thank you to everyone who makes and maintains this work.", "zh-Hans": "感谢以上作品的所有作者与维护者。各软件的原名与作者见英文版名单。" }
+  ]
+}
