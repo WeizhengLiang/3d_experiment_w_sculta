@@ -83,6 +83,54 @@ test('release scene and collapse loaders reuse files warmed by the loading compo
   await expectCachedCase(page, data);
 });
 
+type Covered = Window & { coverChanges: boolean[] };
+
+test('a hub preload that fails after the case opens leaves the loading screen up until the picture', async ({ page }) => {
+  let failPreload!: () => void, release!: () => void;
+  const preload = new Promise<void>(resolve => { failPreload = resolve; });
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  // The hub preloads the track with XMLHttpRequest, and the case itself loads it with fetch.
+  await page.route('**' + track, async route => {
+    if (route.request().resourceType() === 'xhr') {
+      await preload;
+      await route.fulfill({ status: 503, body: 'Unavailable' });
+    } else {
+      await gate;
+      await route.continue();
+    }
+  });
+  const trackRequest = (type: string) => page.waitForRequest(request =>
+    request.resourceType() === type && request.url().endsWith(track), { timeout: 90_000 });
+  const screen = page.locator('.salt-loading');
+  const begin = page.locator('[data-action=begin]');
+  try {
+    await page.goto('/?tier=webgl2');
+    await Promise.all([trackRequest('xhr'), page.getByRole('button', { name: 'Start', exact: true }).click()]);
+    await Promise.all([trackRequest('fetch'), page.getByRole('button', { name: /^The pump house.*Open/i }).click()]);
+    await expect(screen).toBeVisible();
+    // Record each time the screen closes (true) or comes back (false).
+    await page.evaluate(() => {
+      const screen = document.querySelector<HTMLElement>('.salt-loading')!;
+      const changes: boolean[] = (window as unknown as Covered).coverChanges = [];
+      new MutationObserver(() => changes.push(screen.hasAttribute('hidden')))
+        .observe(screen, { attributes: true, attributeFilter: ['hidden'] });
+    });
+    const failed = page.waitForResponse(response => response.status() === 503);
+    failPreload();
+    await (await failed).finished();
+    // Time for the page to handle the failure while the case still waits for its own request.
+    await page.waitForTimeout(500);
+    await expect(screen).toBeVisible();
+    await expect(begin).toHaveCount(0);
+    release();
+    await expect(begin).toBeVisible({ timeout: 90_000 });
+    expect(await page.evaluate(() => (window as unknown as Covered).coverChanges)).toEqual([true]);
+  } finally {
+    failPreload();
+    release();
+  }
+});
+
 interface StormOpening { draws: number; coveredFrames: number; caption: string; drawsWhenOpen?: number }
 type Watched = Window & { stormOpening: StormOpening };
 

@@ -114,8 +114,8 @@ export function installLoading({ events, uiRoot }: Pick<GameContext, 'events' | 
       if (request.signal.aborted) return;
       request.abort();
       active = undefined;
-      // The foreground loader owns its error message and retry action.
-      if (downloading()) hide();
+      // The case makes its own requests, which can still succeed, so the screen stays. It closes
+      // after caseReady(), or through dismiss() when the case fails to open.
     });
   }
 
