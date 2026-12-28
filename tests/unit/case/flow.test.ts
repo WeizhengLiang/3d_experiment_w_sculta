@@ -1,4 +1,5 @@
 import { expect, it, onTestFinished, vi } from 'vitest';
+import { holdAtIntro } from '../../../src/case/flow';
 import * as weather from '../../../src/vfx/cases';
 import effects from '../../../src/vfx/system';
 import world from '../../../src/world/system';
@@ -16,6 +17,28 @@ function stormGame() {
   });
   return gameState;
 }
+
+it('holds a ready case at its intro until the player begins the storm', async () => {
+  const { ctx, runtime, data } = stormGame();
+  onTestFinished(holdAtIntro(ctx));
+  const collapse = ctx.services.get('collapse');
+  const prepare = vi.spyOn(collapse, 'prepare');
+  const play = vi.spyOn(collapse, 'play');
+  const phases: string[] = [];
+  ctx.events.on('storm:phase', ({ phase }) => phases.push(phase));
+  await runtime.start(data.id);
+  expect(prepare).toHaveBeenCalledOnce();
+  // Longer than the whole storm. Reading takes as long as the player likes.
+  ctx.clock.step(600);
+  expect(ctx.state.state).toBe('caseIntro');
+  expect(ctx.save.load().save.currentState).toBe('caseIntro');
+  expect(play).not.toHaveBeenCalled();
+  expect(phases).toEqual([]);
+  ctx.state.goto('storm');
+  expect(play).toHaveBeenCalledOnce();
+  ctx.clock.step(60);
+  expect(phases).toEqual(['calm', 'build']);
+});
 
 it('starts playback on storm entry and skips the running track when leaving early', async () => {
   const { ctx, runtime, data } = stormGame();

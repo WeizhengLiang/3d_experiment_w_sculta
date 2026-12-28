@@ -32,7 +32,12 @@ async function visit(context, url, mbps, locale) {
     }
     await page.locator('[data-action=start]').click({ force: true });
     await page.locator('button[data-state=open]').first().click({ force: true });
-    const caseMs = await milestone('storm');
+    // The case intro holds the storm until Begin is pressed. Both waits start together, so the
+    // milestone's time limit still covers the load, and its alert check still ends a failed one.
+    const [caseMs] = await Promise.all([
+      milestone('storm'),
+      page.locator('[data-action=begin]').click({ force: true, timeout: 90_000 }),
+    ]);
     const { metrics } = await session.send('Performance.getMetrics');
     const origin = metrics.find(metric => metric.name === 'NavigationStart')?.value;
     if (!origin) throw new Error('Chromium did not report the navigation clock origin');

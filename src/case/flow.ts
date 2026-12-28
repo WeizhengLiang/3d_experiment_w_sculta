@@ -28,6 +28,18 @@ function moveHoldToOpening(track: CollapseTrack, start: number, end: number) {
   }
 }
 
+// Contexts whose screen shows the intro and lets the player start the storm.
+const introScreens = new WeakSet<GameContext>();
+
+/**
+ * Leave every loaded case at its intro until the caller moves the state to `storm`.
+ * Without such a screen, as in a headless run, the storm follows the load.
+ */
+export function holdAtIntro(ctx: GameContext) {
+  introScreens.add(ctx);
+  return () => { introScreens.delete(ctx); };
+}
+
 export class CaseFlow {
   private ticks = 0;
   private storm: 'waiting' | 'active' | 'ended' = 'waiting';
@@ -43,6 +55,7 @@ export class CaseFlow {
     ];
   }
 
+  /** Resolves when the storm can begin. */
   async start() {
     const { events, services, state } = this.ctx;
     if (state.state !== 'caseIntro' && !state.goto('caseIntro')) {
@@ -55,7 +68,7 @@ export class CaseFlow {
     look.setLight('calm');
     look.setFocus(scene.camera.target);
     await this.prepareCollapse();
-    if (!this.disposed) state.goto('storm');
+    if (!this.disposed && !introScreens.has(this.ctx)) state.goto('storm');
   }
 
   private async prepareCollapse() {

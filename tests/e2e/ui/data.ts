@@ -1,3 +1,4 @@
+import strings from '../../../content/strings/en.json' with { type: 'json' };
 import pump from '../../fixtures/pump-house.json';
 import { caseSchema } from '../../../src/case/schema';
 import { makeCaseText } from '../../../src/ui/case-text';
@@ -11,7 +12,8 @@ export const data = caseSchema.parse({
 });
 
 export const caseText = makeCaseText([data], {
-  'case.pump.title': 'The pump house',
+  // The shipped introduction, so the layout checks measure a real length.
+  'case.pump.title': 'The pump house', 'case.pump.intro': strings['pump.intro'],
   'clue.latch': 'Broken latch', 'clue.latch.text': 'The brass tongue is bent towards the door.',
   'character.keeper': 'Mara', 'statement.locked': 'I locked the pump house before the wind came.',
   'cause.wind': 'Wind pressure', 'cause.flood': 'Rising water',

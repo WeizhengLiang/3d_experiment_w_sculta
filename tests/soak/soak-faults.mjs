@@ -3,6 +3,7 @@
 // itself unchanged.
 import { chmod, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
 import { chromium } from '@playwright/test';
 
 // The browser process starts 75 s late: after the runner's 60 s launch deadline and
@@ -39,6 +40,14 @@ const faults = {
         evaluate.call(page, () => { for (;;) { /* A hung page. */ } }).catch(() => { /* Closed. */ });
         return evaluate.apply(page, args);
       };
+    },
+  },
+  // The page closes one second into case 1's storm, which lasts far longer. By then the
+  // runner has seen the storm and is waiting for the investigation.
+  'storm-close': {
+    page: page => {
+      page.getByRole('navigation', { name: 'Investigation' }).waitFor({ timeout: 0 })
+        .then(() => delay(1_000)).then(() => page.close()).catch(() => { /* The run ended first. */ });
     },
   },
   'slow-launch': { launch: slowBrowser },

@@ -59,10 +59,15 @@ async function playCase(page, first) {
     localStorage.setItem('salt.save', JSON.stringify(save));
   }, caseOne.id));
   await step('open case 1', () => pumpHouse(page).click());
+  // The intro holds the storm until the player presses Begin (#63). Both waits start together,
+  // so one time limit still covers the load and the storm.
   // Release builds have no state label (#64): the storm toolbar holds only Pause.
-  await step('storm', () => page.getByRole('navigation', { name: 'Investigation' })
-    .filter({ has: button(page, 'Pause') }).filter({ hasNot: button(page, 'Explore scene') })
-    .waitFor({ timeout: 90_000 }), 120_000);
+  await step('storm', () => Promise.all([
+    button(page, 'Begin').click({ timeout: 90_000 }),
+    page.getByRole('navigation', { name: 'Investigation' })
+      .filter({ has: button(page, 'Pause') }).filter({ hasNot: button(page, 'Explore scene') })
+      .waitFor({ timeout: 90_000 }),
+  ]), 120_000);
   await step('investigation', () => button(page, 'Explore scene').waitFor({ timeout: 180_000 }), 210_000);
   await step('pause', () => button(page, 'Pause').click());
   await step('resume', () => button(page, 'Resume').click());

@@ -6,7 +6,7 @@ The beam’s landing tests Nell’s account of a westward push. Its torn ends te
 
 ## Playwright and solver
 
-Run `npx playwright test -c tests/e2e/case1/playwright.config.ts --reporter=list` from the project root. The Chromium runs use the built game on WebGL 2. The fresh runs use Start and step 1,800 game frames. One collects the five fragments with the pointer. The other uses the keyboard, submits the saw hypothesis, reads Ivo’s feedback and corrects the cause. Both check all six statements, the notebook, the three contradictions and the solved result.
+Run `npx playwright test -c tests/e2e/case1/playwright.config.ts --reporter=list` from the project root. The Chromium runs use the built game on WebGL 2. The fresh runs use Start and Begin, then step 1,800 game frames. One collects the five fragments with the pointer. The other uses the keyboard, submits the saw hypothesis, reads Ivo’s feedback and corrects the cause. Both check all six statements, the notebook, the three contradictions and the solved result.
 
 Once the storm has loaded, Playwright pauses browser timers. The game hook draws the storm, the settled wreck and the result on demand. A local diagnostic counted WebGL `drawElements` calls from the first interview through the third board link. The count fell from 90,009 to zero on the fresh pointer run.
 
@@ -48,7 +48,13 @@ At frame 843 the three shards form the horizontal beam just below the front gabl
 
 The scene material test reads every baked inner face from the shipped pieces GLB and compares its linear RGB channels with the material used for drawing. This covers clay wall pieces as well as wood and metal. For example, the first clay wall shard previously rendered its red channel at 0.173. It now retains the baked value of 0.332.
 
-The case title and introduction resolve in the English catalog. The current intro screen displays a loading heading while the diorama opens. [Case intro](../../../../src/ui/overlay.tsx)
+## Case intro
+
+The intro shows the case title and what to watch while the diorama and the collapse track load. Begin replaces the loading line, and takes focus, once both are ready and the first frames of the scene are drawn. Until then the loading screen stays, because a slow renderer can take seconds to compile the shaders of a new scene. The storm waits for it: the case test steps 1,800 game frames on the ready intro and finds no storm phase and no break. After Begin, the loading screen covers the first storm frame, which can block the page for a second or more. Pause appears once that frame is on show. The first image was taken with the track download held. [Case intro](../../../../src/ui/intro.tsx)
+
+![The pump house intro with its introduction, the line "The scene is loading…" and the download progress](intro-loading.webp)
+
+![The same intro when the scene is ready, with the Begin button](intro-ready.webp)
 
 ## Project checks
 

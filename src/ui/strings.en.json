@@ -44,6 +44,8 @@
   "resume": "Resume",
   "hub": "The salt works",
   "loading": "Opening the case…",
+  "sceneLoading": "The scene is loading…",
+  "begin": "Begin",
   "loadError": "The case could not be opened.",
   "retry": "Try again",
   "investigate": "Investigation",

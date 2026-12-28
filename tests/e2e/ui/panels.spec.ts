@@ -2,12 +2,19 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page, type TestInfo } from '@playwright/test';
 import { defaultSettings, type Settings } from '../../../src/core/settings';
 import { freshSave, type SaveData } from '../../../src/core/save';
+import strings from '../../../content/strings/en.json' with { type: 'json' };
 import diorama from '../../unit/scene/fixtures/three-boxes.json' with { type: 'json' };
 
 type FixtureOptions = {
   size?: number; save?: SaveData; reducedMotion?: boolean; holdStorm?: boolean; keyBindings?: Settings['keyBindings'];
+  /** A loaded case draws no frame until the test calls `drawPicture`. */
+  holdPicture?: boolean;
+  /** Case 1 stays on its loading intro until this resolves. */
+  sceneArrives?: Promise<void>;
 };
-async function open(page: Page, { size = 1, save, reducedMotion = true, holdStorm = false, keyBindings = {} }: FixtureOptions = {}) {
+async function open(page: Page, {
+  size = 1, save, reducedMotion = true, holdStorm = false, holdPicture = false, keyBindings = {}, sceneArrives,
+}: FixtureOptions = {}) {
   await page.addInitScript(({ settings, save }) => {
     if (sessionStorage.getItem('ui-fixture')) return;
     sessionStorage.setItem('ui-fixture', '1');
@@ -17,9 +24,12 @@ async function open(page: Page, { size = 1, save, reducedMotion = true, holdStor
     // These panels assert English copy. Node's default follows the host locale.
     settings: { ...defaultSettings(), language: 'en', keyBindings, textSize: size, reducedMotion }, save,
   });
-  await page.route(url => url.pathname.endsWith('/content/dioramas/pump-house.json') && !url.searchParams.has('import'), route => route.fulfill({
-    json: { ...diorama, id: 'pump-house', models: [{ ...diorama.models[1], id: 'keeper' }, diorama.models[0]] },
-  }));
+  await page.route(url => url.pathname.endsWith('/content/dioramas/pump-house.json') && !url.searchParams.has('import'), async route => {
+    await sceneArrives;
+    await route.fulfill({
+      json: { ...diorama, id: 'pump-house', models: [{ ...diorama.models[1], id: 'keeper' }, diorama.models[0]] },
+    });
+  });
   for (const [path, replacement] of [
     ['case/system', 'caseSystem as default'], ['audio/system', 'audioSystem as default'],
     ['ui/catalog', 'caseText'],
@@ -29,7 +39,7 @@ async function open(page: Page, { size = 1, save, reducedMotion = true, holdStor
       contentType: 'text/javascript', body: 'export { ' + replacement + ' } from "/tests/e2e/ui/' + file + '.ts";',
     }));
   }
-  await page.goto(holdStorm ? '/?tier=webgl2&holdStorm' : '/?tier=webgl2');
+  await page.goto('/?tier=webgl2' + (holdStorm ? '&holdStorm' : '') + (holdPicture ? '&holdPicture' : ''));
   await page.waitForFunction(() => window.__salt?.ready());
   await expect(page.getByRole('heading', { name: 'After the Salt Storm' })).toBeVisible();
 }
@@ -53,10 +63,10 @@ async function activate(page: Page, name: string) {
 const line = 'I locked the pump house before the wind came.';
 const pumpHouse = (page: Page) => page.getByRole('button', { name: /^The pump house/ });
 
-// Start opens the salt works; the pump-house marker opens case 1.
-async function startPumpHouse(page: Page, keyboard: boolean) {
+// Start opens the salt works; the pump-house marker opens case 1 at its intro.
+async function openPumpHouse(page: Page, keyboard: boolean) {
   if (keyboard) {
-    await activate(page, 'Start');
+    if (await button(page, 'Start').isVisible()) await activate(page, 'Start');
     await tabTo(page, pumpHouse(page));
     await page.keyboard.press('Enter');
   } else {
@@ -64,6 +74,34 @@ async function startPumpHouse(page: Page, keyboard: boolean) {
     await pumpHouse(page).click();
   }
 }
+
+async function startPumpHouse(page: Page, keyboard: boolean) {
+  await openPumpHouse(page, keyboard);
+  await expect(button(page, 'Begin')).toBeFocused();
+  if (keyboard) await page.keyboard.press('Enter');
+  else await button(page, 'Begin').click();
+}
+
+function signal() {
+  let arrive!: () => void;
+  const arrives = new Promise<void>(resolve => { arrive = resolve; });
+  return { arrive, arrives };
+}
+
+/** A gamepad whose confirm button the test holds and releases. */
+type Pad = Window & { confirmButton: { pressed: boolean } };
+async function connectGamepad(page: Page) {
+  await page.evaluate(() => {
+    const confirmButton = (window as unknown as Pad).confirmButton = { pressed: false };
+    // Browsers leave empty slots in the list.
+    Object.defineProperty(navigator, 'getGamepads', { value: () => [null, { buttons: [confirmButton] }] });
+  });
+}
+const holdConfirm = (page: Page, pressed: boolean) => page.evaluate(async pressed => {
+  (window as unknown as Pad).confirmButton.pressed = pressed;
+  // The game reads gamepads once a frame.
+  for (let n = 0; n < 3; n++) await new Promise(requestAnimationFrame);
+}, pressed);
 
 test('the rendered canvas shows through the title, Settings and Credits', async ({ page }) => {
   await open(page);
@@ -151,6 +189,167 @@ test('keyboard only talks, links evidence, retries the cause and solves the case
   expect(submissions).toEqual(['flood', 'wind'].map(causeId => ({
     caseId: 'pump-house', causeId, links: [{ statementId: 'locked', clueId: 'latch' }],
   })));
+});
+
+for (const input of ['pointer', 'Enter', 'Space', 'gamepad'] as const) {
+  test('the storm starts when the player presses Begin, by ' + input, async ({ page }) => {
+    await open(page, { holdStorm: true });
+    await openPumpHouse(page, input !== 'pointer');
+    await expect(button(page, 'Begin')).toBeFocused();
+    await expect(page.locator('#state')).toHaveText('caseIntro');
+    if (input === 'pointer') await button(page, 'Begin').click();
+    else if (input === 'gamepad') {
+      await connectGamepad(page);
+      await holdConfirm(page, false);
+      await expect(page.locator('#state')).toHaveText('caseIntro');
+      await holdConfirm(page, true);
+    } else await page.keyboard.press(input);
+    await expect(page.locator('#state')).toHaveText('storm');
+  });
+}
+
+test('a key or gamepad button still held from before the intro does not begin the storm', async ({ page }) => {
+  const scene = signal();
+  await open(page, { holdStorm: true, sceneArrives: scene.arrives });
+  await connectGamepad(page);
+  await activate(page, 'Start');
+  await tabTo(page, pumpHouse(page));
+  await page.keyboard.down('Enter');
+  await expect(page.getByRole('heading', { name: strings['pump.title'] })).toBeVisible();
+  await holdConfirm(page, true);
+  scene.arrive();
+  await expect(button(page, 'Begin')).toBeFocused();
+  // A second keydown without a keyup is the key repeating.
+  await page.keyboard.down('Enter');
+  await page.keyboard.down('Enter');
+  await holdConfirm(page, true);
+  await expect(page.locator('#state')).toHaveText('caseIntro');
+  await page.keyboard.up('Enter');
+  await holdConfirm(page, false);
+  await expect(page.locator('#state')).toHaveText('caseIntro');
+  await holdConfirm(page, true);
+  await expect(page.locator('#state')).toHaveText('storm');
+});
+
+test('a gamepad press in the moment Begin takes focus starts the storm, even while held', async ({ page }) => {
+  const scene = signal();
+  await open(page, { holdStorm: true, sceneArrives: scene.arrives });
+  await connectGamepad(page);
+  await openPumpHouse(page, true);
+  await expect(page.getByText('The scene is loading…')).toBeVisible();
+  // Press inside the focus event, before the next animation frame can read the gamepad.
+  await page.evaluate(() => document.addEventListener('focusin', ({ target }) => {
+    if (target instanceof HTMLElement && target.dataset.action === 'begin') {
+      (window as unknown as Pad).confirmButton.pressed = true;
+    }
+  }));
+  scene.arrive();
+  await expect(page.locator('#state')).toHaveText('storm');
+  expect(await page.evaluate(() => (window as unknown as Pad).confirmButton.pressed)).toBe(true);
+});
+
+test('Settings over a ready intro returns to its Settings button, and Begin waits', async ({ page }) => {
+  await open(page, { holdStorm: true });
+  await openPumpHouse(page, false);
+  await expect(button(page, 'Begin')).toBeFocused();
+  await activate(page, 'Settings');
+  await connectGamepad(page);
+  await holdConfirm(page, false);
+  await holdConfirm(page, true);
+  await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
+  await expect(page.locator('#state')).toHaveText('caseIntro');
+  await holdConfirm(page, false);
+  await activate(page, 'Back');
+  await expect(button(page, 'Settings')).toBeFocused();
+  await activate(page, 'Begin');
+  await expect(page.locator('#state')).toHaveText('storm');
+});
+
+/** Opens case 1 and waits until its files have loaded, with no frame of it drawn. */
+async function openUndrawnCase(page: Page) {
+  const loaded = page.locator('#ui[data-loaded-case="pump-house"]');
+  await page.evaluate(() => { delete document.querySelector<HTMLElement>('#ui')!.dataset.loadedCase; });
+  await openPumpHouse(page, true);
+  await expect(loaded).toHaveCount(1);
+  await expect(page.locator('.salt-loading')).toBeVisible();
+  await expect(page.getByText('The scene is loading…')).toBeVisible();
+  await expect(button(page, 'Begin')).toHaveCount(0);
+}
+
+const drawPicture = (page: Page) => page.evaluate(async () => {
+  for (let n = 0; n < 3; n++) {
+    window.__salt!.step(0);
+    await new Promise(requestAnimationFrame);
+  }
+});
+
+for (const close of ['before', 'after'] as const) {
+  test(`Settings opened over an undrawn case and closed ${close} its picture gives Begin the focus`, async ({ page }) => {
+    await open(page, { holdStorm: true, holdPicture: true });
+    await openUndrawnCase(page);
+    await activate(page, 'Settings');
+    if (close === 'before') {
+      await activate(page, 'Back');
+      await expect(button(page, 'Settings')).toBeFocused();
+      await expect(button(page, 'Begin')).toHaveCount(0);
+    }
+    await drawPicture(page);
+    await expect(page.locator('.salt-loading')).toBeHidden();
+    if (close === 'after') {
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText('Settings');
+      await expect(button(page, 'Begin')).toHaveCount(0);
+      await activate(page, 'Back');
+    }
+    await expect(button(page, 'Begin')).toBeFocused();
+    await expect(page.locator('#state')).toHaveText('caseIntro');
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#state')).toHaveText('storm');
+  });
+}
+
+test('a player who leaves an undrawn case finds the salt works as usual and can open the case again', async ({ page }) => {
+  await open(page, { holdStorm: true, holdPicture: true });
+  await openUndrawnCase(page);
+  await page.evaluate(() => window.__salt!.goto('hub'));
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('The salt works');
+  await expect(page.locator('.salt-loading')).toBeHidden();
+  // The frames that the case waited for now show the salt works.
+  await drawPicture(page);
+  await expect(page.locator('#state')).toHaveText('hub');
+  await expect(button(page, 'Begin')).toHaveCount(0);
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await openUndrawnCase(page);
+  await drawPicture(page);
+  await expect(button(page, 'Begin')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#state')).toHaveText('storm');
+});
+
+for (const currentState of ['storm', 'investigate', 'deduce', 'caseResult', 'pause'] as const) {
+  test('Continue does not show the intro again after ' + currentState, async ({ page }) => {
+    const scene = signal();
+    const save = { ...freshSave(), currentState, casesSolved: currentState === 'caseResult' ? ['pump-house'] : [] };
+    await open(page, { save, holdStorm: currentState === 'storm', sceneArrives: scene.arrives });
+    await button(page, 'Continue').click();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Opening the case…');
+    await expect(page.getByText('The scene is loading…')).toBeVisible();
+    await expect(page.getByText(strings['pump.intro'])).toHaveCount(0);
+    scene.arrive();
+    await expect(page.locator('#state')).toHaveText(currentState);
+    const states = await page.evaluate(() => window.__salt!.events.flatMap(e => e.type === 'state:change' ? [e.payload.to] : []));
+    expect(states.slice(0, 4)).toEqual(['title', 'hub', 'caseIntro', 'storm']);
+  });
+}
+
+test('Continue from a save at the intro shows the intro and waits for Begin', async ({ page }) => {
+  await open(page, { save: { ...freshSave(), currentState: 'caseIntro' }, holdStorm: true });
+  await button(page, 'Continue').click();
+  await expect(button(page, 'Begin')).toBeFocused();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(strings['pump.title']);
+  await expect(page.getByText(strings['pump.intro'], { exact: true })).toBeVisible();
+  await expect(page.locator('#state')).toHaveText('caseIntro');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#state')).toHaveText('storm');
 });
 
 test('Continue restores the saved board through the case runtime', async ({ page }) => {
@@ -265,6 +464,7 @@ async function inspect(page: Page, info: TestInfo, panel: string, size: number) 
     await expect(page.getByRole('heading', { level: 1 })).toHaveText({
       title: 'After the Salt Storm', hub: 'The salt works', settings: 'Settings', credits: 'Credits', pause: 'Paused',
       dialogue: 'Mara', notebook: 'Notebook', board: 'Deduction board', result: 'Case result',
+      'intro-loading': strings['pump.title'], intro: strings['pump.title'],
     }[panel] ?? panel);
   }
   expect(await page.evaluate(async () => (await document.fonts.load('700 1em Kalam')).length)).toBeGreaterThan(0);
@@ -307,7 +507,8 @@ async function inspect(page: Page, info: TestInfo, panel: string, size: number) 
 
 for (const size of [1, 2]) {
   test('pointer tour, axe and screenshots at ' + size * 100 + '%', async ({ page }, info) => {
-    await open(page, { size });
+    const scene = signal();
+    await open(page, { size, sceneArrives: scene.arrives });
     const check = (name: string) => inspect(page, info, name, size);
     const click = (name: string) => button(page, name).click();
     await check('title');
@@ -322,6 +523,12 @@ for (const size of [1, 2]) {
     await expect(pumpHouse(page)).toBeVisible();
     await check('hub');
     await pumpHouse(page).click();
+    await expect(page.getByText('The scene is loading…')).toBeVisible();
+    await check('intro-loading');
+    scene.arrive();
+    await expect(button(page, 'Begin')).toBeFocused();
+    await check('intro');
+    await click('Begin');
     await check('investigate');
     await click('Pause');
     await check('pause');

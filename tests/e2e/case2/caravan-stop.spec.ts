@@ -3,6 +3,7 @@ import type { Scene } from 'three/webgpu';
 import puzzle from '../../../content/cases/case2.json' with { type: 'json' };
 import strings from '../../../content/strings/en.json' with { type: 'json' };
 import { freshSave } from '../../../src/core/save';
+import { beginStorm } from '../hub/begin';
 import { examineClues } from '../hub/examine-clues';
 
 const text: Record<string, string> = strings;
@@ -54,7 +55,7 @@ async function openCaravan(page: Page) {
   await button(page, 'Continue').click();
   await expect(page.getByRole('heading', { name: 'The salt works' })).toBeVisible();
   await page.getByRole('button', { name: /The caravan stop.*Open/i }).click();
-  await expect(page.locator('#state')).toHaveText('storm', { timeout: 90_000 });
+  await beginStorm(page);
   await page.clock.pauseAt(new Date('2026-01-01T01:00:00Z'));
 }
 
