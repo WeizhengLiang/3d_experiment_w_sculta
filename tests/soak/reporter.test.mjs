@@ -33,6 +33,15 @@ const beginStorm = (page, options) => Promise.all([
   landmarks.storm(page).waitFor(options),
 ]);
 
+/** Moves the page's paused clock until the condition is true. */
+async function runUntil(page, condition) {
+  const end = Date.now() + 90_000;
+  while (!await condition()) {
+    assert.ok(Date.now() < end, 'The page did not get there within 90 s');
+    await page.clock.runFor(100);
+  }
+}
+
 for (const enabled of [false, true]) {
   test(`crash survives reload and restores saved progress (DSN ${enabled ? 'set' : 'unset'})`, async t => {
     const envelopes = [];
@@ -139,9 +148,16 @@ test('a delayed case load is quiet and a subsequent gameplay frame gap is report
   // Start opens the salt works (#65); its pump-house marker opens case 1.
   await page.getByRole('button', { name: /^The pump house/ }).click();
   await landmarks.caseIntro(page).waitFor();
-  await page.clock.fastForward(12_000);
+  // The running test clock calls animation frames without waiting for the renderer, so on a slow
+  // machine real time would decide the length of a frame gap. From here only the test moves it.
+  await page.clock.pauseAt(await page.evaluate(() => Date.now()) + 12_000);
   track.resolve();
-  await beginStorm(page, { timeout: 90_000 });
+  const begin = page.getByRole('button', { name: 'Begin', exact: true });
+  await runUntil(page, () => begin.isVisible());
+  assert.deepEqual(hangs, []);
+  // A pointer click waits for animation frames, which stand still between the steps of the clock.
+  await begin.dispatchEvent('click');
+  await runUntil(page, async () => await landmarks.storm(page).isVisible() && await page.locator('.salt-loading').isHidden());
   assert.deepEqual(hangs, []);
   // The watchdog re-arms once the loading screen closes and the first storm frames are drawn.
   await page.locator('.salt-loading').waitFor({ state: 'hidden', timeout: browserTimeout });
@@ -467,7 +483,10 @@ test('a long first frame after a scene load compiles shaders and is not a hang',
   assert.deepEqual(reports, []);
 });
 
-test('a case that loads for over 10 s without one frame is quiet, and a later gap on its intro is reported', async t => {
+// Go to the salt works with case 1's collapse track held back. `dioramaLoaded` resolves when the
+// case asks for that track, which it does once its diorama has loaded. The hub's preload asks for
+// the track too, but not with fetch.
+async function atHubWithTrackHeld(t) {
   const preview = await plainPreview();
   const browser = await chromium.launch(launchOptions);
   t.after(() => browser.close());
@@ -480,7 +499,9 @@ test('a case that loads for over 10 s without one frame is quiet, and a later ga
   await page.addInitScript(frameGate);
   const track = Promise.withResolvers();
   t.after(() => track.resolve());
+  const dioramaLoaded = Promise.withResolvers();
   await page.route('**/assets/tracks/case1.json', async route => {
+    if (route.request().resourceType() === 'fetch') dioramaLoaded.resolve();
     await track.promise;
     await route.continue();
   });
@@ -489,29 +510,61 @@ test('a case that loads for over 10 s without one frame is quiet, and a later ga
   await page.getByText('Opening the salt works…').waitFor({ state: 'hidden', timeout: 90_000 });
   // Let the hub draw ordinary frames so the watchdog is watching.
   await page.waitForTimeout(1_000);
+  return { page, reports, track, dioramaLoaded: dioramaLoaded.promise };
+}
+
+// The held frames would also stop Playwright's own waits, so these read the page at once.
+async function assertCovered(page) {
+  assert.equal(await page.locator('[data-action=begin]').count(), 0, 'Begin came before the picture');
+  assert.equal(await landmarks.caseIntro(page).isVisible(), true);
+  assert.equal(await page.locator('.salt-loading').isVisible(), true);
+}
+
+test('a case that loads for over 10 s without one frame is quiet, and a later gap on its intro is reported', async t => {
+  const { page, reports, track } = await atHubWithTrackHeld(t);
   await page.getByRole('button', { name: /^The pump house/ }).evaluate(marker => {
     window.frameGate.hold();
     marker.click();
   });
   await page.waitForTimeout(11_000);
   assert.deepEqual(reports, []);
+  const arrived = page.waitForEvent('requestfinished', request =>
+    request.resourceType() === 'fetch' && request.url().endsWith('/assets/tracks/case1.json'));
   track.resolve();
-  // The held frames would also stop Playwright's own waits, so poll on a timer.
-  await page.waitForFunction(() => document.querySelector('[data-action=begin]'), undefined,
-    { polling: 100, timeout: 90_000 });
-  // The game's own timer looks for a hang once a second.
+  await arrived;
+  // The load ends, and the game's own timer looks for a hang once a second.
   await page.waitForTimeout(2_500);
   assert.deepEqual(reports, []);
+  await assertCovered(page);
   await page.evaluate(() => window.frameGate.release());
+  await page.getByRole('button', { name: 'Begin', exact: true }).waitFor({ timeout: 90_000 });
   await page.waitForTimeout(1_000);
   assert.deepEqual(reports, []);
-  // The ready intro is play: the deadline started again when the load ended.
+  // The ready intro is play: the deadline started again when the loading screen closed.
   await page.evaluate(() => {
     const end = performance.now() + 11_000;
     while (performance.now() < end) { /* A stalled intro. */ }
   });
   await t.waitFor(() => assert.equal(reports.length, 1), { timeout: browserTimeout });
   assert.match(reports[0], / caseIntro hang Error No game frame for \d+ ms$/);
+});
+
+test('a track that arrives while no frame runs leaves the loading screen up until the picture, and is not a hang', async t => {
+  const { page, reports, track, dioramaLoaded } = await atHubWithTrackHeld(t);
+  await page.getByRole('button', { name: /^The pump house/ }).click();
+  await dioramaLoaded;
+  // As when the renderer compiles the shaders of the new diorama.
+  await page.evaluate(() => window.frameGate.hold());
+  track.resolve();
+  // A deadline that started at the end of the load would pass within this time.
+  await page.waitForTimeout(13_000);
+  assert.deepEqual(reports, []);
+  await assertCovered(page);
+  await page.evaluate(() => window.frameGate.release());
+  await page.getByRole('button', { name: 'Begin', exact: true }).waitFor({ timeout: 90_000 });
+  assert.equal(await page.locator('.salt-loading').isVisible(), false);
+  await page.waitForTimeout(2_500);
+  assert.deepEqual(reports, []);
 });
 
 test('a frame gap on the screen of a case that failed to open is reported', async t => {

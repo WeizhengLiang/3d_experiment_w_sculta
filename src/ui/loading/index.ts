@@ -6,6 +6,9 @@ import { format, number, uiStrings } from '../../i18n';
 import { byteCount } from './format';
 import './loading.css';
 
+// The renderer can compile the shaders of a new diorama for seconds after its files have arrived.
+const firstFrames = 2;
+
 export function installLoading({ events, uiRoot }: Pick<GameContext, 'events' | 'uiRoot'>) {
   let language = loadSettings().language;
   let ui = uiStrings(language);
@@ -36,9 +39,10 @@ export function installLoading({ events, uiRoot }: Pick<GameContext, 'events' | 
   let state: GameStateId = 'boot';
   let bytes: AssetProgress = { loaded: 0 };
   let received = false;
-  // The case has loaded, so only its first storm frame can bring the screen back. Downloads
-  // that arrive later stay quiet.
+  // The case has loaded, so the screen waits only for the renderer: for the first frames of the
+  // scene, then for the first storm frame. Downloads that arrive later stay quiet.
   let loaded = false;
+  let framesToDraw = 0;
   let active: { id: string; request: AbortController } | undefined;
   let frame = 0;
   const hideListeners = new Set<() => void>();
@@ -75,8 +79,10 @@ export function installLoading({ events, uiRoot }: Pick<GameContext, 'events' | 
   const downloading = () => !loaded && (state === 'caseIntro' || state === 'storm');
 
   function frameDrawn() {
-    // The storm of a loaded case waited only for this frame.
-    if (loaded && !screen.hidden) hideNextFrame();
+    if (loaded && !screen.hidden) {
+      framesToDraw--;
+      if (framesToDraw <= 0) hideNextFrame();
+    }
     if (bar.value === 100) return;
     if (state !== 'title' && !(state === 'storm' && received)) return;
     titleResources.disconnect();
@@ -134,7 +140,10 @@ export function installLoading({ events, uiRoot }: Pick<GameContext, 'events' | 
       loaded = false;
       showCase();
     } else if (from === 'caseIntro' && to === 'storm') {
-      if (loaded) showCase();
+      if (loaded) {
+        framesToDraw = 1;
+        showCase();
+      }
     } else if (to !== 'title' && !(loaded && (to === 'pause' || to === 'storm'))) {
       // Settings can hold a new storm in pause. The screen stays until a frame is drawn, there or
       // back in the storm.
@@ -152,10 +161,14 @@ export function installLoading({ events, uiRoot }: Pick<GameContext, 'events' | 
       hideListeners.add(listener);
       return () => { hideListeners.delete(listener); };
     },
-    /** The case has loaded. The screen returns when its storm starts, until the first frame of it is drawn. */
+    /**
+     * The case has loaded. The screen stays until its first frames are drawn and the browser asks
+     * for one more. It returns when the storm starts, until the first frame of that is drawn.
+     */
     caseReady() {
       loaded = true;
-      hide();
+      framesToDraw = firstFrames;
+      showCase();
     },
     dismiss() {
       titleResources.disconnect();

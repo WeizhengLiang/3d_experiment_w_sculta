@@ -84,7 +84,7 @@ for (const rapier of ['**/assets/rapier-*.js', '**/assets/rapier*.wasm']) {
   });
 }
 
-test('a case ready to begin hides progress until its storm, and a late download does not bring it back', async ({ page }) => {
+test('a loaded case hides progress after its first frames until its storm, and a late download does not bring it back', async ({ page }) => {
   let release!: () => void;
   const gate = new Promise<void>(resolve => { release = resolve; });
   await page.route('**' + track, async route => { await gate; await route.continue(); });
@@ -95,7 +95,18 @@ test('a case ready to begin hides progress until its storm, and a late download 
     await page.getByText('Open case').click();
     const progress = page.locator('.salt-loading');
     await expect(progress).toBeVisible();
-    await page.getByText('Show Begin').click();
+    await page.getByText('Finish load').click();
+    // The renderer can take long over the first frames, so the screen stays until they are drawn
+    // and the browser asks for one more.
+    const coveredAfterDraw = () => page.evaluate(() => {
+      document.querySelector<HTMLElement>('#frame')!.click();
+      return !document.querySelector<HTMLElement>('.salt-loading')!.hidden;
+    });
+    expect(await coveredAfterDraw()).toBe(true);
+    await page.evaluate(async () => { for (let n = 0; n < 3; n++) await new Promise(requestAnimationFrame); });
+    await expect(progress).toBeVisible();
+    await expect(progress).toContainText('Preparing the scene…');
+    expect(await coveredAfterDraw()).toBe(true);
     await expect(progress).toBeHidden();
     // The screen covers the first storm frame, and only that: the case itself has loaded.
     await page.getByText('Enter storm').click();

@@ -79,8 +79,9 @@ export function Overlay({ ctx, loading }: { ctx: GameContext; loading: ReturnTyp
 
   const modal = panel !== null || layer !== null;
   const failed = visit?.status === 'failed';
-  const canBegin = screen === 'caseIntro' && visit?.status === 'ready' && !skipsIntro(visit);
-  // The first storm frame blocks the page while it is prepared. Offer no control until it is drawn.
+  // The first frames of the scene, and the first of the storm, can block the page while they are
+  // prepared. The loading screen covers both. Offer no control until it has closed.
+  const canBegin = screen === 'caseIntro' && visit?.status === 'ready' && !skipsIntro(visit) && !loading.visible();
   const preparing = state === 'storm' && loading.visible();
 
   function speak(id: string) {

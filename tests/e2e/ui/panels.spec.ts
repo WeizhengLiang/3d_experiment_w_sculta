@@ -7,11 +7,13 @@ import diorama from '../../unit/scene/fixtures/three-boxes.json' with { type: 'j
 
 type FixtureOptions = {
   size?: number; save?: SaveData; reducedMotion?: boolean; holdStorm?: boolean; keyBindings?: Settings['keyBindings'];
+  /** A loaded case draws no frame until the test calls `drawPicture`. */
+  holdPicture?: boolean;
   /** Case 1 stays on its loading intro until this resolves. */
   sceneArrives?: Promise<void>;
 };
 async function open(page: Page, {
-  size = 1, save, reducedMotion = true, holdStorm = false, keyBindings = {}, sceneArrives,
+  size = 1, save, reducedMotion = true, holdStorm = false, holdPicture = false, keyBindings = {}, sceneArrives,
 }: FixtureOptions = {}) {
   await page.addInitScript(({ settings, save }) => {
     if (sessionStorage.getItem('ui-fixture')) return;
@@ -37,7 +39,7 @@ async function open(page: Page, {
       contentType: 'text/javascript', body: 'export { ' + replacement + ' } from "/tests/e2e/ui/' + file + '.ts";',
     }));
   }
-  await page.goto(holdStorm ? '/?tier=webgl2&holdStorm' : '/?tier=webgl2');
+  await page.goto('/?tier=webgl2' + (holdStorm ? '&holdStorm' : '') + (holdPicture ? '&holdPicture' : ''));
   await page.waitForFunction(() => window.__salt?.ready());
   await expect(page.getByRole('heading', { name: 'After the Salt Storm' })).toBeVisible();
 }
@@ -64,7 +66,7 @@ const pumpHouse = (page: Page) => page.getByRole('button', { name: /^The pump ho
 // Start opens the salt works; the pump-house marker opens case 1 at its intro.
 async function openPumpHouse(page: Page, keyboard: boolean) {
   if (keyboard) {
-    await activate(page, 'Start');
+    if (await button(page, 'Start').isVisible()) await activate(page, 'Start');
     await tabTo(page, pumpHouse(page));
     await page.keyboard.press('Enter');
   } else {
@@ -260,6 +262,66 @@ test('Settings over a ready intro returns to its Settings button, and Begin wait
   await activate(page, 'Back');
   await expect(button(page, 'Settings')).toBeFocused();
   await activate(page, 'Begin');
+  await expect(page.locator('#state')).toHaveText('storm');
+});
+
+/** Opens case 1 and waits until its files have loaded, with no frame of it drawn. */
+async function openUndrawnCase(page: Page) {
+  const loaded = page.locator('#ui[data-loaded-case="pump-house"]');
+  await page.evaluate(() => { delete document.querySelector<HTMLElement>('#ui')!.dataset.loadedCase; });
+  await openPumpHouse(page, true);
+  await expect(loaded).toHaveCount(1);
+  await expect(page.locator('.salt-loading')).toBeVisible();
+  await expect(page.getByText('The scene is loading…')).toBeVisible();
+  await expect(button(page, 'Begin')).toHaveCount(0);
+}
+
+const drawPicture = (page: Page) => page.evaluate(async () => {
+  for (let n = 0; n < 3; n++) {
+    window.__salt!.step(0);
+    await new Promise(requestAnimationFrame);
+  }
+});
+
+for (const close of ['before', 'after'] as const) {
+  test(`Settings opened over an undrawn case and closed ${close} its picture gives Begin the focus`, async ({ page }) => {
+    await open(page, { holdStorm: true, holdPicture: true });
+    await openUndrawnCase(page);
+    await activate(page, 'Settings');
+    if (close === 'before') {
+      await activate(page, 'Back');
+      await expect(button(page, 'Settings')).toBeFocused();
+      await expect(button(page, 'Begin')).toHaveCount(0);
+    }
+    await drawPicture(page);
+    await expect(page.locator('.salt-loading')).toBeHidden();
+    if (close === 'after') {
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText('Settings');
+      await expect(button(page, 'Begin')).toHaveCount(0);
+      await activate(page, 'Back');
+    }
+    await expect(button(page, 'Begin')).toBeFocused();
+    await expect(page.locator('#state')).toHaveText('caseIntro');
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#state')).toHaveText('storm');
+  });
+}
+
+test('a player who leaves an undrawn case finds the salt works as usual and can open the case again', async ({ page }) => {
+  await open(page, { holdStorm: true, holdPicture: true });
+  await openUndrawnCase(page);
+  await page.evaluate(() => window.__salt!.goto('hub'));
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('The salt works');
+  await expect(page.locator('.salt-loading')).toBeHidden();
+  // The frames that the case waited for now show the salt works.
+  await drawPicture(page);
+  await expect(page.locator('#state')).toHaveText('hub');
+  await expect(button(page, 'Begin')).toHaveCount(0);
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await openUndrawnCase(page);
+  await drawPicture(page);
+  await expect(button(page, 'Begin')).toBeFocused();
+  await page.keyboard.press('Enter');
   await expect(page.locator('#state')).toHaveText('storm');
 });
 
